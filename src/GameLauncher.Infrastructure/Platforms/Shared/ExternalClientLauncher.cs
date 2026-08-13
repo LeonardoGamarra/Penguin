@@ -19,33 +19,72 @@ public static class ExternalClientLauncher
     /// </summary>
     public static void EnsureRunning(string[] clientProcessNames, Func<string?> findExecutable, TimeSpan? warmupDelay = null)
     {
-        if (clientProcessNames.Any(name => Process.GetProcessesByName(name).Length > 0))
-        {
-            FileLogger.Log($"[ExternalClientLauncher] Client já rodando ({string.Join("/", clientProcessNames)}). Nada a fazer.");
-            return;
-        }
+        var hasVisibleWindow = HasRunningProcessWithVisibleWindow(clientProcessNames);
+        FileLogger.Log($"[ExternalClientLauncher] Client com janela visível no início: {hasVisibleWindow}.");
 
-        FileLogger.Log($"[ExternalClientLauncher] Client não está rodando ({string.Join("/", clientProcessNames)}). Procurando executável...");
         var executablePath = findExecutable();
         if (executablePath is null)
         {
-            FileLogger.Log("[ExternalClientLauncher] Executável do client não encontrado. Seguindo sem abrir o client.");
+            FileLogger.Log("[ExternalClientLauncher] Executável do client não encontrado. Seguindo sem abrir/focar o client.");
             return; // Sem o caminho, quem chamou tenta a ação mesmo assim como último recurso.
         }
 
-        FileLogger.Log($"[ExternalClientLauncher] Executável encontrado: {executablePath}. Iniciando...");
+        // Sempre chama o executável, mesmo que um processo já pareça estar
+        // rodando: um simples "processo existe" não distingue uma instância
+        // funcional de uma minimizada na bandeja / zumbi — e apps
+        // single-instance apenas trazem a janela existente pra frente
+        // quando chamados de novo, o que ajuda a "acordar" esse caso.
+        FileLogger.Log($"[ExternalClientLauncher] Chamando executável: {executablePath}");
         Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = true });
 
-        for (var attempt = 0; attempt < 20 && clientProcessNames.All(name => Process.GetProcessesByName(name).Length == 0); attempt++)
+        const int maxAttempts = 40; // até ~20s esperando uma janela real aparecer
+        for (var attempt = 0; attempt < maxAttempts && !HasRunningProcessWithVisibleWindow(clientProcessNames); attempt++)
             Thread.Sleep(500);
 
-        var isRunningNow = clientProcessNames.Any(name => Process.GetProcessesByName(name).Length > 0);
-        FileLogger.Log($"[ExternalClientLauncher] Após espera, client rodando: {isRunningNow}. Aguardando warmup...");
+        var isReadyNow = HasRunningProcessWithVisibleWindow(clientProcessNames);
+        FileLogger.Log($"[ExternalClientLauncher] Após espera, client com janela visível: {isReadyNow}. Aguardando warmup...");
 
-        // Tempo extra pro client terminar de subir a UI/autenticação —
-        // agir cedo demais faz a ação seguinte (deep link, abrir o jogo)
-        // ser perdida ou recusada pelo client.
-        Thread.Sleep(warmupDelay ?? TimeSpan.FromSeconds(3));
+        // Tempo extra pro client terminar de subir de verdade (login,
+        // checagem de update, etc.) — a janela aparecer não significa que
+        // ele já está pronto pra processar um deep link ou deixar o jogo
+        // abrir; agir cedo demais faz a ação seguinte falhar silenciosamente
+        // ou o jogo abrir e cair na hora.
+        Thread.Sleep(warmupDelay ?? TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>
+    /// "Processo existe" não é suficiente pra saber se o client está
+    /// realmente disponível — muitos ficam residentes em segundo plano
+    /// (bandeja do sistema, serviço zumbi) sem UI de verdade. Checa se
+    /// existe uma janela visível de fato.
+    /// </summary>
+    private static bool HasRunningProcessWithVisibleWindow(string[] processNames)
+    {
+        foreach (var name in processNames)
+        {
+            var processes = Process.GetProcessesByName(name);
+            try
+            {
+                foreach (var process in processes)
+                {
+                    try
+                    {
+                        if (process.MainWindowHandle != IntPtr.Zero)
+                            return true;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // Processo pode ter saído entre a listagem e a checagem.
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var p in processes) p.Dispose();
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

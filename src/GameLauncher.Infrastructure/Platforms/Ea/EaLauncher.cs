@@ -50,7 +50,7 @@ public class EaLauncher : IGameLauncher
                         ClientDisplayNameCandidates,
                         installLocation => ClientExecutableNameCandidates.Select(name => Path.Combine(installLocation, name)),
                         ClientFallbackPaths),
-                    warmupDelay: TimeSpan.FromSeconds(5));
+                    warmupDelay: TimeSpan.FromSeconds(15));
 
                 FileLogger.Log($"[EA] Iniciando o jogo: {game.ExecutablePath}");
                 Process.Start(new ProcessStartInfo
