@@ -5,22 +5,24 @@ using Microsoft.Win32;
 namespace GameLauncher.Infrastructure.Platforms.Ea;
 
 /// <summary>
-/// Descobre jogos instalados da EA (EA App, antigo Origin) lendo o registro
-/// do Windows em HKLM\SOFTWARE\WOW6432Node\Origin Games\{offerId}.
+/// Descobre jogos instalados da EA. Diferente do que a documentação da
+/// comunidade sugeria, a chave HKLM\...\Origin Games só lista jogos que o
+/// usuário *possui* (entitlements), não os que estão *instalados* — e o
+/// EA App atual não deixa mais manifests .mfst como o Origin antigo.
 ///
-/// Esse é o scanner mais "frágil" dos quatro: diferente da Steam (.acf) e
-/// da Epic (.item em JSON), a EA não expõe um manifest limpo e documentado
-/// — o registro só garante de forma confiável o diretório de instalação
-/// ("Install Dir"), então o nome de exibição e o executável são inferidos.
-/// Se algum jogo não for detectado corretamente, é aqui que se ajusta.
+/// A fonte confiável de verdade é o registro padrão de "Programas
+/// Instalados" do Windows (Uninstall), onde jogos instalados via EA App
+/// se registram com Publisher = "Electronic Arts", InstallLocation, e
+/// DisplayIcon apontando pro executável do jogo.
 /// </summary>
 public class EaScanner : IPlatformScanner
 {
-    private const string GamesRegistryPath = @"SOFTWARE\WOW6432Node\Origin Games";
+    private const string UninstallRegistryPath = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+    private const string EaPublisher = "Electronic Arts";
 
     private static readonly string[] ExcludedExecutableKeywords =
     {
-        "unins", "eacore", "easyanticheat", "vc_redist", "dxsetup", "directx", "crashreport", "battlelog"
+        "unins", "eacore", "easyanticheat", "vc_redist", "dxsetup", "directx", "crashreport", "cleanup"
     };
 
     public Platform Platform => Platform.Ea;
@@ -28,56 +30,85 @@ public class EaScanner : IPlatformScanner
     public IReadOnlyList<Game> ScanInstalledGames()
     {
         var games = new List<Game>();
+        var seenIds = new HashSet<string>();
 
-        using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
-        using var gamesKey = baseKey.OpenSubKey(GamesRegistryPath);
-        if (gamesKey is null)
-            return games;
-
-        foreach (var offerId in gamesKey.GetSubKeyNames())
+        foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
         {
-            using var gameKey = gamesKey.OpenSubKey(offerId);
-            var installDir = gameKey?.GetValue("Install Dir") as string;
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using var uninstallKey = baseKey.OpenSubKey(UninstallRegistryPath);
+            if (uninstallKey is null)
+                continue;
 
-            var game = TryBuildGame(offerId, installDir, FindLikelyExecutable);
-            if (game is not null)
-                games.Add(game);
+            foreach (var entryId in uninstallKey.GetSubKeyNames())
+            {
+                using var entryKey = uninstallKey.OpenSubKey(entryId);
+                if (entryKey is null || !seenIds.Add(entryId))
+                    continue;
+
+                var game = TryBuildGame(
+                    entryId,
+                    entryKey.GetValue("Publisher") as string,
+                    entryKey.GetValue("DisplayName") as string,
+                    entryKey.GetValue("InstallLocation") as string,
+                    entryKey.GetValue("DisplayIcon") as string,
+                    FindLikelyExecutable);
+
+                if (game is not null)
+                    games.Add(game);
+            }
         }
 
         return games;
     }
 
     /// <summary>
-    /// Monta o Game a partir do offerId e do diretório de instalação —
-    /// recebe a busca do executável como delegate para poder ser testado
-    /// sem precisar de um diretório real no disco.
+    /// Monta o Game a partir dos valores da entrada de "Programas
+    /// Instalados" — separado do acesso ao registro para ser testável.
     /// </summary>
-    internal static Game? TryBuildGame(string offerId, string? installDir, Func<string, string?> findExecutable)
+    internal static Game? TryBuildGame(
+        string entryId,
+        string? publisher,
+        string? displayName,
+        string? installLocation,
+        string? displayIcon,
+        Func<string, string?> findExecutable)
     {
-        if (string.IsNullOrWhiteSpace(installDir))
+        if (publisher is null || !publisher.Contains(EaPublisher, StringComparison.OrdinalIgnoreCase))
             return null;
 
-        var executablePath = findExecutable(installDir);
+        if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(installLocation))
+            return null;
+
+        var executablePath = TryGetExecutableFromDisplayIcon(displayIcon) ?? findExecutable(installLocation);
 
         return new Game
         {
-            Name = DeriveDisplayName(installDir),
+            Name = displayName,
             Platform = Platform.Ea,
-            PlatformGameId = offerId,
+            PlatformGameId = entryId,
             ExecutablePath = executablePath,
             ProcessName = executablePath is null ? null : Path.GetFileName(executablePath),
         };
     }
 
     /// <summary>
-    /// Sem um nome de exibição confiável no registro, usa o nome da pasta
-    /// de instalação como aproximação (é o que a própria EA usa na maioria
-    /// dos casos, ex.: "Battlefield 4", "Star Wars Squadrons").
+    /// DisplayIcon costuma ser o próprio executável do jogo (às vezes entre
+    /// aspas, às vezes com ",0" de índice de ícone no final) — mas pode
+    /// apontar para um .ico separado, caso em que ignoramos e caímos na
+    /// heurística de busca no diretório de instalação.
     /// </summary>
-    internal static string DeriveDisplayName(string installDir)
+    internal static string? TryGetExecutableFromDisplayIcon(string? displayIcon)
     {
-        var folderName = new DirectoryInfo(installDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)).Name;
-        return folderName.Replace('_', ' ').Trim();
+        if (string.IsNullOrWhiteSpace(displayIcon))
+            return null;
+
+        var path = displayIcon.Trim('"');
+
+        var lastComma = path.LastIndexOf(',');
+        if (lastComma > 0 && int.TryParse(path[(lastComma + 1)..], out _))
+            path = path[..lastComma];
+
+        return path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? path : null;
     }
 
     private static string? FindLikelyExecutable(string installDir)
