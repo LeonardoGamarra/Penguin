@@ -1,0 +1,130 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Threading;
+using GameLauncher.App.Infrastructure;
+using GameLauncher.Core.Entities;
+using GameLauncher.Core.Interfaces;
+
+namespace GameLauncher.App.ViewModels;
+
+public class MainViewModel : ObservableObject
+{
+    private readonly IPlatformScanner _steamScanner;
+    private readonly IGameLauncher _steamLauncher;
+    private readonly IGameRepository _gameRepository;
+    private readonly ISessionRepository _sessionRepository;
+    private readonly IProcessWatcher _processWatcher;
+
+    public ObservableCollection<GameViewModel> Games { get; } = new();
+
+    public RelayCommand RefreshLibraryCommand { get; }
+    public RelayCommand<GameViewModel> LaunchGameCommand { get; }
+
+    private string _statusMessage = "Pronto.";
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        set => SetField(ref _statusMessage, value);
+    }
+
+    public MainViewModel(
+        IPlatformScanner steamScanner,
+        IGameLauncher steamLauncher,
+        IGameRepository gameRepository,
+        ISessionRepository sessionRepository,
+        IProcessWatcher processWatcher)
+    {
+        _steamScanner = steamScanner;
+        _steamLauncher = steamLauncher;
+        _gameRepository = gameRepository;
+        _sessionRepository = sessionRepository;
+        _processWatcher = processWatcher;
+
+        RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
+        LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
+
+        _processWatcher.GameStarted += OnGameStarted;
+        _processWatcher.GameStopped += OnGameStopped;
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        _processWatcher.Start();
+    }
+
+    private void RefreshLibrary()
+    {
+        StatusMessage = "Procurando jogos instalados...";
+
+        var discoveredGames = _steamScanner.ScanInstalledGames();
+        foreach (var game in discoveredGames)
+            _gameRepository.Upsert(game);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"{discoveredGames.Count} jogo(s) encontrado(s) na Steam.";
+    }
+
+    private void LoadFromDatabase()
+    {
+        Games.Clear();
+        foreach (var game in _gameRepository.GetAll())
+        {
+            var totalPlaytime = _sessionRepository.GetTotalPlaytime(game.Id);
+            Games.Add(new GameViewModel(game, totalPlaytime));
+        }
+    }
+
+    private void LaunchGame(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        switch (gameViewModel.Game.Platform)
+        {
+            case Platform.Steam:
+                _steamLauncher.Launch(gameViewModel.Game);
+                StatusMessage = $"Iniciando {gameViewModel.Name}...";
+                break;
+            default:
+                StatusMessage = $"Plataforma {gameViewModel.Game.Platform} ainda não suportada para lançamento.";
+                break;
+        }
+    }
+
+    private void OnGameStarted(object? sender, Game game)
+    {
+        RunOnUiThread(() =>
+        {
+            var vm = Games.FirstOrDefault(g => g.Game.Id == game.Id);
+            if (vm is not null)
+            {
+                vm.IsRunning = true;
+                StatusMessage = $"{vm.Name} está em execução.";
+            }
+        });
+    }
+
+    private void OnGameStopped(object? sender, GameSession session)
+    {
+        _sessionRepository.Add(session);
+
+        RunOnUiThread(() =>
+        {
+            var vm = Games.FirstOrDefault(g => g.Game.Id == session.GameId);
+            if (vm is not null)
+            {
+                vm.IsRunning = false;
+                vm.TotalPlaytime = _sessionRepository.GetTotalPlaytime(session.GameId);
+                StatusMessage = $"{vm.Name}: sessão de {session.Duration:hh\\:mm\\:ss} registrada.";
+            }
+        });
+    }
+
+    private static void RunOnUiThread(Action action)
+    {
+        if (Application.Current?.Dispatcher is Dispatcher dispatcher && !dispatcher.CheckAccess())
+            dispatcher.Invoke(action);
+        else
+            action();
+    }
+}

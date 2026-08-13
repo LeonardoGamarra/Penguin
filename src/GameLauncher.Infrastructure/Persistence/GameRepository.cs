@@ -1,0 +1,84 @@
+using GameLauncher.Core.Entities;
+using GameLauncher.Core.Interfaces;
+using Microsoft.Data.Sqlite;
+
+namespace GameLauncher.Infrastructure.Persistence;
+
+public class GameRepository : IGameRepository
+{
+    private readonly string _connectionString;
+
+    public GameRepository(string connectionString)
+    {
+        _connectionString = connectionString;
+    }
+
+    public void Upsert(Game game)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO games (id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at)
+            VALUES ($id, $name, $platform, $platformGameId, $executablePath, $processName, $coverImagePath, $installedAt)
+            ON CONFLICT(platform, platform_game_id) DO UPDATE SET
+                name = excluded.name,
+                executable_path = excluded.executable_path,
+                process_name = excluded.process_name,
+                cover_image_path = excluded.cover_image_path;
+            """;
+
+        command.Parameters.AddWithValue("$id", game.Id.ToString());
+        command.Parameters.AddWithValue("$name", game.Name);
+        command.Parameters.AddWithValue("$platform", game.Platform.ToString());
+        command.Parameters.AddWithValue("$platformGameId", game.PlatformGameId);
+        command.Parameters.AddWithValue("$executablePath", (object?)game.ExecutablePath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$processName", (object?)game.ProcessName ?? DBNull.Value);
+        command.Parameters.AddWithValue("$coverImagePath", (object?)game.CoverImagePath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$installedAt", game.InstalledAt.ToString("O"));
+
+        command.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<Game> GetAll()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at FROM games ORDER BY name;";
+
+        using var reader = command.ExecuteReader();
+        var games = new List<Game>();
+        while (reader.Read())
+            games.Add(ReadGame(reader));
+
+        return games;
+    }
+
+    public Game? GetById(Guid id)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at FROM games WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadGame(reader) : null;
+    }
+
+    private static Game ReadGame(SqliteDataReader reader) => new()
+    {
+        Id = Guid.Parse(reader.GetString(0)),
+        Name = reader.GetString(1),
+        Platform = Enum.Parse<Platform>(reader.GetString(2)),
+        PlatformGameId = reader.GetString(3),
+        ExecutablePath = reader.IsDBNull(4) ? null : reader.GetString(4),
+        ProcessName = reader.IsDBNull(5) ? null : reader.GetString(5),
+        CoverImagePath = reader.IsDBNull(6) ? null : reader.GetString(6),
+        InstalledAt = DateTime.Parse(reader.GetString(7)),
+    };
+}
