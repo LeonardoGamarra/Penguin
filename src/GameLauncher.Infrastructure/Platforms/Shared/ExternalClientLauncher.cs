@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameLauncher.Infrastructure.Diagnostics;
 using Microsoft.Win32;
 
 namespace GameLauncher.Infrastructure.Platforms.Shared;
@@ -19,16 +20,27 @@ public static class ExternalClientLauncher
     public static void EnsureRunning(string[] clientProcessNames, Func<string?> findExecutable, TimeSpan? warmupDelay = null)
     {
         if (clientProcessNames.Any(name => Process.GetProcessesByName(name).Length > 0))
+        {
+            FileLogger.Log($"[ExternalClientLauncher] Client já rodando ({string.Join("/", clientProcessNames)}). Nada a fazer.");
             return;
+        }
 
+        FileLogger.Log($"[ExternalClientLauncher] Client não está rodando ({string.Join("/", clientProcessNames)}). Procurando executável...");
         var executablePath = findExecutable();
         if (executablePath is null)
+        {
+            FileLogger.Log("[ExternalClientLauncher] Executável do client não encontrado. Seguindo sem abrir o client.");
             return; // Sem o caminho, quem chamou tenta a ação mesmo assim como último recurso.
+        }
 
+        FileLogger.Log($"[ExternalClientLauncher] Executável encontrado: {executablePath}. Iniciando...");
         Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = true });
 
         for (var attempt = 0; attempt < 20 && clientProcessNames.All(name => Process.GetProcessesByName(name).Length == 0); attempt++)
             Thread.Sleep(500);
+
+        var isRunningNow = clientProcessNames.Any(name => Process.GetProcessesByName(name).Length > 0);
+        FileLogger.Log($"[ExternalClientLauncher] Após espera, client rodando: {isRunningNow}. Aguardando warmup...");
 
         // Tempo extra pro client terminar de subir a UI/autenticação —
         // agir cedo demais faz a ação seguinte (deep link, abrir o jogo)

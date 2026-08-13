@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 using GameLauncher.Infrastructure.Platforms.Shared;
 
 namespace GameLauncher.Infrastructure.Platforms.Epic;
@@ -37,12 +38,15 @@ public class EpicLauncher : IGameLauncher
         var (catalogNamespace, catalogItemId, appName) = (parts[0], parts[1], parts[2]);
         var uri = $"com.epicgames.launcher://apps/{catalogNamespace}%3A{catalogItemId}%3A{appName}?action=launch&silent=true";
 
+        FileLogger.Log($"[Epic] Launch iniciado para '{game.Name}'. URI: {uri}");
+
         // Não bloqueia a UI: abrir a Epic (se necessário) e esperar ela subir
         // pode levar alguns segundos.
         Task.Run(() =>
         {
             try
             {
+                FileLogger.Log("[Epic] Verificando se o client já está rodando / localizando executável...");
                 ExternalClientLauncher.EnsureRunning(
                     ClientProcessNames,
                     () => ExternalClientLauncher.FindInstalledExecutable(
@@ -50,10 +54,13 @@ public class EpicLauncher : IGameLauncher
                         installLocation => new[] { Path.Combine(installLocation, "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe") },
                         ClientFallbackPaths));
 
+                FileLogger.Log($"[Epic] Disparando deep link: {uri}");
                 Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+                FileLogger.Log("[Epic] Process.Start(uri) retornou sem exceção.");
             }
             catch (Exception ex)
             {
+                FileLogger.LogException("[Epic] Launch", ex);
                 LaunchFailed?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela Epic: {ex.Message}");
             }
         });

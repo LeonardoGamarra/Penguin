@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.App.ViewModels;
 
@@ -109,6 +110,7 @@ public class MainViewModel : ObservableObject
 
     private void OnLaunchFailed(object? sender, string message)
     {
+        FileLogger.Log($"[MainViewModel] LaunchFailed recebido: {message}");
         RunOnUiThread(() => StatusMessage = message);
     }
 

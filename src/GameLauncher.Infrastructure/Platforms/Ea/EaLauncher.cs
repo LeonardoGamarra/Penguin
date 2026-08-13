@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 using GameLauncher.Infrastructure.Platforms.Shared;
 
 namespace GameLauncher.Infrastructure.Platforms.Ea;
@@ -34,12 +35,15 @@ public class EaLauncher : IGameLauncher
             throw new InvalidOperationException(
                 $"Executável de '{game.Name}' não encontrado em '{game.ExecutablePath}'.");
 
+        FileLogger.Log($"[EA] Launch iniciado para '{game.Name}'. Executável: {game.ExecutablePath}");
+
         // Não bloqueia a UI: abrir o client da EA (se necessário) e esperar
         // ele subir pode levar alguns segundos.
         Task.Run(() =>
         {
             try
             {
+                FileLogger.Log("[EA] Verificando se o client já está rodando / localizando executável...");
                 ExternalClientLauncher.EnsureRunning(
                     ClientProcessNames,
                     () => ExternalClientLauncher.FindInstalledExecutable(
@@ -48,15 +52,18 @@ public class EaLauncher : IGameLauncher
                         ClientFallbackPaths),
                     warmupDelay: TimeSpan.FromSeconds(5));
 
+                FileLogger.Log($"[EA] Iniciando o jogo: {game.ExecutablePath}");
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = game.ExecutablePath,
                     WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
                     UseShellExecute = true,
                 });
+                FileLogger.Log("[EA] Process.Start(jogo) retornou sem exceção.");
             }
             catch (Exception ex)
             {
+                FileLogger.LogException("[EA] Launch", ex);
                 LaunchFailed?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela EA: {ex.Message}");
             }
         });
