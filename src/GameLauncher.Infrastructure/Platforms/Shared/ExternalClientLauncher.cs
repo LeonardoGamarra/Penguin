@@ -35,7 +35,17 @@ public static class ExternalClientLauncher
         // single-instance apenas trazem a janela existente pra frente
         // quando chamados de novo, o que ajuda a "acordar" esse caso.
         FileLogger.Log($"[ExternalClientLauncher] Chamando executável: {executablePath}");
-        Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = true });
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = executablePath,
+            // Sem isso, o processo herda o WorkingDirectory do NOSSO app
+            // (não o do client) — diferente de abrir pelo ícone/Menu
+            // Iniciar, onde o shell sempre define o CWD como a própria
+            // pasta do executável. Alguns clients dependem disso pra achar
+            // seus próprios arquivos locais na inicialização.
+            WorkingDirectory = Path.GetDirectoryName(executablePath),
+            UseShellExecute = true,
+        });
 
         const int maxAttempts = 40; // até ~20s esperando uma janela real aparecer
         for (var attempt = 0; attempt < maxAttempts && !HasRunningProcessWithVisibleWindow(clientProcessNames); attempt++)
