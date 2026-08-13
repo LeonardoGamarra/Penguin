@@ -3,19 +3,49 @@ using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
+using Microsoft.Win32;
 using EaPlatform = GameLauncher.Infrastructure.Platforms.Ea;
 using EpicPlatform = GameLauncher.Infrastructure.Platforms.Epic;
 using GogPlatform = GameLauncher.Infrastructure.Platforms.Gog;
+using ManualPlatform = GameLauncher.Infrastructure.Platforms.Manual;
 using SteamPlatform = GameLauncher.Infrastructure.Platforms.Steam;
 
 namespace GameLauncher.App;
 
 public partial class MainWindow : Window
 {
+    private readonly MainViewModel _viewModel;
+
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = BuildMainViewModel();
+        _viewModel = BuildMainViewModel();
+        DataContext = _viewModel;
+    }
+
+    /// <summary>
+    /// Escolher o arquivo e nomear o jogo são interações de UI (diálogos),
+    /// então ficam aqui no code-behind — o ViewModel só recebe o resultado
+    /// já pronto via AddManualGame().
+    /// </summary>
+    private void OnAddManualGameClick(object sender, RoutedEventArgs e)
+    {
+        var fileDialog = new OpenFileDialog
+        {
+            Title = "Selecione o executável do jogo",
+            Filter = "Executáveis (*.exe)|*.exe",
+        };
+
+        if (fileDialog.ShowDialog(this) != true)
+            return;
+
+        var suggestedName = System.IO.Path.GetFileNameWithoutExtension(fileDialog.FileName);
+        var nameDialog = new AddManualGameWindow(fileDialog.FileName, suggestedName) { Owner = this };
+
+        if (nameDialog.ShowDialog() != true)
+            return;
+
+        _viewModel.AddManualGame(nameDialog.ExecutablePath, nameDialog.GameName);
     }
 
     /// <summary>
@@ -42,6 +72,7 @@ public partial class MainWindow : Window
             new EpicPlatform.EpicLauncher(),
             new GogPlatform.GogLauncher(),
             new EaPlatform.EaLauncher(),
+            new ManualPlatform.ManualLauncher(),
         };
         IGameRepository gameRepository = new GameRepository(connectionString);
         ISessionRepository sessionRepository = new SessionRepository(connectionString);

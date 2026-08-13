@@ -20,6 +20,7 @@
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
             <TextBlock Text="Minha Biblioteca" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <Button Content="Atualizar biblioteca" Command="{Binding RefreshLibraryCommand}"/>
+            <Button Content="Adicionar jogo manualmente" Click="OnAddManualGameClick" Margin="8,0,0,0"/>
         </StackPanel>
 
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding StatusMessage}" Margin="0,12,0,0" FontStyle="Italic" Opacity="0.8"/>

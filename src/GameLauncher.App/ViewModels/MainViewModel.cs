@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
@@ -73,6 +74,30 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
         StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
+    }
+
+    /// <summary>
+    /// Registra um jogo apontado manualmente pelo usuário (fora de
+    /// qualquer scanner automático) e recarrega a biblioteca. A escolha do
+    /// arquivo/nome é responsabilidade da UI (code-behind) — o ViewModel só
+    /// recebe o resultado já validado.
+    /// </summary>
+    public void AddManualGame(string executablePath, string name)
+    {
+        var game = new Game
+        {
+            Name = name,
+            Platform = Platform.Manual,
+            PlatformGameId = executablePath,
+            ExecutablePath = executablePath,
+            ProcessName = Path.GetFileName(executablePath),
+        };
+
+        _gameRepository.Upsert(game);
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"'{name}' adicionado à biblioteca.";
     }
 
     private void LoadFromDatabase()
