@@ -1,18 +1,29 @@
 using System.Diagnostics;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Platforms.Shared;
 
 namespace GameLauncher.Infrastructure.Platforms.Ea;
 
 /// <summary>
-/// Inicia jogos da EA diretamente pelo executável. Sem um identificador de
-/// oferta (offerId) confiável vindo do EaScanner (ver comentário lá), o
-/// protocolo origin2://game/launch não dá pra ser montado com segurança —
-/// e como boa parte dos jogos da EA roda normalmente sem o EA App aberto,
-/// lançar o .exe direto é a opção mais simples e confiável.
+/// Inicia jogos da EA lançando o executável diretamente (sem um offerId
+/// confiável, não dá pra montar o protocolo origin2://game/launch com
+/// segurança — ver EaScanner). Mas, na prática, o próprio jogo depende do
+/// client da EA (EA App/Origin) estar rodando em segundo plano mesmo
+/// quando lançado direto — sem ele, o jogo acusa erro ao abrir. Por isso,
+/// assim como na Epic, garantimos que o client esteja de pé antes.
 /// </summary>
 public class EaLauncher : IGameLauncher
 {
+    private static readonly string[] ClientProcessNames = { "EADesktop", "Origin" };
+    private static readonly string[] ClientDisplayNameCandidates = { "EA app", "EA Desktop", "Origin" };
+    private static readonly string[] ClientExecutableNameCandidates = { "EADesktop.exe", "Origin.exe" };
+    private static readonly string[] ClientFallbackPaths =
+    {
+        @"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe",
+        @"C:\Program Files (x86)\Origin\Origin.exe",
+    };
+
     public Platform Platform => Platform.Ea;
 
     public void Launch(Game game)
@@ -21,11 +32,24 @@ public class EaLauncher : IGameLauncher
             throw new InvalidOperationException(
                 $"Executável de '{game.Name}' não encontrado em '{game.ExecutablePath}'.");
 
-        Process.Start(new ProcessStartInfo
+        // Não bloqueia a UI: abrir o client da EA (se necessário) e esperar
+        // ele subir pode levar alguns segundos.
+        Task.Run(() =>
         {
-            FileName = game.ExecutablePath,
-            WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
-            UseShellExecute = true,
+            ExternalClientLauncher.EnsureRunning(
+                ClientProcessNames,
+                () => ExternalClientLauncher.FindInstalledExecutable(
+                    ClientDisplayNameCandidates,
+                    installLocation => ClientExecutableNameCandidates.Select(name => Path.Combine(installLocation, name)),
+                    ClientFallbackPaths),
+                warmupDelay: TimeSpan.FromSeconds(5));
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = game.ExecutablePath,
+                WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
+                UseShellExecute = true,
+            });
         });
     }
 }
