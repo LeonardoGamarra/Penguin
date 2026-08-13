@@ -52,7 +52,7 @@ public class ProcessWatcher : IProcessWatcher, IDisposable
             if (string.IsNullOrWhiteSpace(game.ProcessName))
                 continue;
 
-            var isRunning = IsProcessRunning(game.ProcessName);
+            var isRunning = IsGameProcessRunning(game);
             var hasActiveSession = _activeSessions.ContainsKey(game.Id);
 
             if (isRunning && !hasActiveSession)
@@ -71,17 +71,59 @@ public class ProcessWatcher : IProcessWatcher, IDisposable
         }
     }
 
-    private static bool IsProcessRunning(string processName)
+    /// <summary>
+    /// Confere se o jogo está rodando. O filtro inicial é pelo nome do
+    /// processo (rápido), mas a confirmação é pelo caminho completo do
+    /// executável — só o nome não basta, porque dois jogos diferentes podem
+    /// ter processos com o mesmo nome (ex.: heurística de detecção do
+    /// executável principal pegando um nome genérico, ou coincidência entre
+    /// jogos de plataformas diferentes). Sem essa checagem, uma sessão podia
+    /// ser atribuída ao jogo errado.
+    /// </summary>
+    private static bool IsGameProcessRunning(Game game)
     {
-        var nameWithoutExtension = Path.GetFileNameWithoutExtension(processName);
+        var nameWithoutExtension = Path.GetFileNameWithoutExtension(game.ProcessName);
         var processes = Process.GetProcessesByName(nameWithoutExtension);
         try
         {
-            return processes.Length > 0;
+            if (processes.Length == 0)
+                return false;
+
+            // Sem caminho do executável conhecido, não há como confirmar —
+            // cai no comportamento antigo (só pelo nome) como último recurso.
+            if (string.IsNullOrWhiteSpace(game.ExecutablePath))
+                return true;
+
+            foreach (var process in processes)
+            {
+                if (TryGetExecutablePath(process, out var path) &&
+                    string.Equals(path, game.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
         finally
         {
             foreach (var p in processes) p.Dispose();
+        }
+    }
+
+    private static bool TryGetExecutablePath(Process process, out string? path)
+    {
+        try
+        {
+            path = process.MainModule?.FileName;
+            return path is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            // Acesso negado (ex.: processo de outra arquitetura/elevado) —
+            // não dá pra confirmar o caminho, trata como "não é este jogo".
+            path = null;
+            return false;
         }
     }
 
