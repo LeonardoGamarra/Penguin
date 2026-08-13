@@ -13,10 +13,11 @@ public interface IGameLauncher
     void Launch(Game game);
 
     /// <summary>
-    /// Disparado quando o lançamento falha em background (ex.: dentro de um
-    /// Task.Run) — Launch() em si pode retornar sem erro imediato porque o
-    /// trabalho de verificar/abrir o client externo acontece de forma
-    /// assíncrona. Sem esse evento, falhas nessa parte ficavam silenciosas.
+    /// Disparado com uma mensagem de status vinda de trabalho em background
+    /// (ex.: dentro de um Task.Run) — tanto falhas quanto avisos ("abri o
+    /// client, tente jogar de novo quando ele carregar"). Launch() em si
+    /// pode retornar sem erro imediato porque esse trabalho é assíncrono;
+    /// sem esse evento, essas mensagens ficavam silenciosas.
     /// </summary>
-    event EventHandler<string>? LaunchFailed;
+    event EventHandler<string>? LaunchStatusChanged;
 }

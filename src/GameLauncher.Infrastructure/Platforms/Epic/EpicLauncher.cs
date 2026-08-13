@@ -26,7 +26,7 @@ public class EpicLauncher : IGameLauncher
 
     public Platform Platform => Platform.EpicGames;
 
-    public event EventHandler<string>? LaunchFailed;
+    public event EventHandler<string>? LaunchStatusChanged;
 
     public void Launch(Game game)
     {
@@ -61,7 +61,7 @@ public class EpicLauncher : IGameLauncher
             catch (Exception ex)
             {
                 FileLogger.LogException("[Epic] Launch", ex);
-                LaunchFailed?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela Epic: {ex.Message}");
+                LaunchStatusChanged?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela Epic: {ex.Message}");
             }
         });
     }

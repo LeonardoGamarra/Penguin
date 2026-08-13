@@ -13,7 +13,7 @@ public class SteamLauncher : IGameLauncher
     public Platform Platform => Platform.Steam;
 
     /// <summary>Steam lança de forma síncrona e confiável; nunca dispara este evento.</summary>
-    public event EventHandler<string>? LaunchFailed;
+    public event EventHandler<string>? LaunchStatusChanged;
 
     public void Launch(Game game)
     {

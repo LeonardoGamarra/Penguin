@@ -7,12 +7,15 @@ using GameLauncher.Infrastructure.Platforms.Shared;
 namespace GameLauncher.Infrastructure.Platforms.Ea;
 
 /// <summary>
-/// Inicia jogos da EA lançando o executável diretamente (sem um offerId
-/// confiável, não dá pra montar o protocolo origin2://game/launch com
-/// segurança — ver EaScanner). Mas, na prática, o próprio jogo depende do
-/// client da EA (EA App/Origin) estar rodando em segundo plano mesmo
-/// quando lançado direto — sem ele, o jogo acusa erro ao abrir. Por isso,
-/// assim como na Epic, garantimos que o client esteja de pé antes.
+/// Inicia jogos da EA lançando o executável diretamente. A EA não expõe
+/// nenhum jeito confiável de saber "de fora" quando o client dela terminou
+/// de inicializar (login, sincronização) — tentamos automatizar isso com
+/// tempos de espera fixos, mas mesmo esperando bastante o jogo às vezes
+/// falhava com um erro genérico do lado da EA. Em vez de continuar
+/// chutando um número, a estratégia agora é: se o client já estiver com
+/// uma janela visível, assume que está pronto e lança o jogo direto (é o
+/// que comprovadamente funciona); se não estiver, só abre o client e pede
+/// pro usuário confirmar quando estiver pronto, clicando em "Jogar" de novo.
 /// </summary>
 public class EaLauncher : IGameLauncher
 {
@@ -27,7 +30,7 @@ public class EaLauncher : IGameLauncher
 
     public Platform Platform => Platform.Ea;
 
-    public event EventHandler<string>? LaunchFailed;
+    public event EventHandler<string>? LaunchStatusChanged;
 
     public void Launch(Game game)
     {
@@ -35,36 +38,46 @@ public class EaLauncher : IGameLauncher
             throw new InvalidOperationException(
                 $"Executável de '{game.Name}' não encontrado em '{game.ExecutablePath}'.");
 
-        FileLogger.Log($"[EA] Launch iniciado para '{game.Name}'. Executável: {game.ExecutablePath}");
+        if (ExternalClientLauncher.HasVisibleWindow(ClientProcessNames))
+        {
+            FileLogger.Log($"[EA] Client já pronto. Iniciando o jogo: {game.ExecutablePath}");
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = game.ExecutablePath,
+                WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
+                UseShellExecute = true,
+            });
+            return;
+        }
 
-        // Não bloqueia a UI: abrir o client da EA (se necessário) e esperar
-        // ele subir pode levar alguns segundos.
+        // Client fechado (ou sem janela visível ainda): só abre e devolve o
+        // controle pro usuário — tentar automatizar a espera se provou
+        // pouco confiável na prática.
         Task.Run(() =>
         {
             try
             {
-                FileLogger.Log("[EA] Verificando se o client já está rodando / localizando executável...");
-                ExternalClientLauncher.EnsureRunning(
-                    ClientProcessNames,
-                    () => ExternalClientLauncher.FindInstalledExecutable(
-                        ClientDisplayNameCandidates,
-                        installLocation => ClientExecutableNameCandidates.Select(name => Path.Combine(installLocation, name)),
-                        ClientFallbackPaths),
-                    warmupDelay: TimeSpan.FromSeconds(15));
+                FileLogger.Log("[EA] Client sem janela visível. Localizando executável para abrir...");
+                var executablePath = ExternalClientLauncher.FindInstalledExecutable(
+                    ClientDisplayNameCandidates,
+                    installLocation => ClientExecutableNameCandidates.Select(name => Path.Combine(installLocation, name)),
+                    ClientFallbackPaths);
 
-                FileLogger.Log($"[EA] Iniciando o jogo: {game.ExecutablePath}");
-                Process.Start(new ProcessStartInfo
+                if (executablePath is null)
                 {
-                    FileName = game.ExecutablePath,
-                    WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
-                    UseShellExecute = true,
-                });
-                FileLogger.Log("[EA] Process.Start(jogo) retornou sem exceção.");
+                    FileLogger.Log("[EA] Executável do client não encontrado.");
+                    LaunchStatusChanged?.Invoke(this, "Não encontrei a EA App instalada. Abra-a manualmente e tente jogar de novo.");
+                    return;
+                }
+
+                FileLogger.Log($"[EA] Abrindo client: {executablePath}");
+                ExternalClientLauncher.StartClient(executablePath);
+                LaunchStatusChanged?.Invoke(this, $"Abrindo a EA App... quando ela terminar de carregar, clique em \"Jogar\" de novo em '{game.Name}'.");
             }
             catch (Exception ex)
             {
                 FileLogger.LogException("[EA] Launch", ex);
-                LaunchFailed?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela EA: {ex.Message}");
+                LaunchStatusChanged?.Invoke(this, $"Falha ao abrir a EA App: {ex.Message}");
             }
         });
     }

@@ -48,7 +48,7 @@ public class MainViewModel : ObservableObject
         _processWatcher.GameStopped += OnGameStopped;
 
         foreach (var launcher in launchers)
-            launcher.LaunchFailed += OnLaunchFailed;
+            launcher.LaunchStatusChanged += OnLaunchStatusChanged;
 
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
@@ -108,9 +108,9 @@ public class MainViewModel : ObservableObject
         }
     }
 
-    private void OnLaunchFailed(object? sender, string message)
+    private void OnLaunchStatusChanged(object? sender, string message)
     {
-        FileLogger.Log($"[MainViewModel] LaunchFailed recebido: {message}");
+        FileLogger.Log($"[MainViewModel] LaunchStatusChanged recebido: {message}");
         RunOnUiThread(() => StatusMessage = message);
     }
 

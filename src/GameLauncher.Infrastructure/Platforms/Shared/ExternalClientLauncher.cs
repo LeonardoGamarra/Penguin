@@ -19,7 +19,7 @@ public static class ExternalClientLauncher
     /// </summary>
     public static void EnsureRunning(string[] clientProcessNames, Func<string?> findExecutable, TimeSpan? warmupDelay = null)
     {
-        var hasVisibleWindow = HasRunningProcessWithVisibleWindow(clientProcessNames);
+        var hasVisibleWindow = HasVisibleWindow(clientProcessNames);
         FileLogger.Log($"[ExternalClientLauncher] Client com janela visível no início: {hasVisibleWindow}.");
 
         var executablePath = findExecutable();
@@ -35,23 +35,13 @@ public static class ExternalClientLauncher
         // single-instance apenas trazem a janela existente pra frente
         // quando chamados de novo, o que ajuda a "acordar" esse caso.
         FileLogger.Log($"[ExternalClientLauncher] Chamando executável: {executablePath}");
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = executablePath,
-            // Sem isso, o processo herda o WorkingDirectory do NOSSO app
-            // (não o do client) — diferente de abrir pelo ícone/Menu
-            // Iniciar, onde o shell sempre define o CWD como a própria
-            // pasta do executável. Alguns clients dependem disso pra achar
-            // seus próprios arquivos locais na inicialização.
-            WorkingDirectory = Path.GetDirectoryName(executablePath),
-            UseShellExecute = true,
-        });
+        StartClient(executablePath);
 
         const int maxAttempts = 40; // até ~20s esperando uma janela real aparecer
-        for (var attempt = 0; attempt < maxAttempts && !HasRunningProcessWithVisibleWindow(clientProcessNames); attempt++)
+        for (var attempt = 0; attempt < maxAttempts && !HasVisibleWindow(clientProcessNames); attempt++)
             Thread.Sleep(500);
 
-        var isReadyNow = HasRunningProcessWithVisibleWindow(clientProcessNames);
+        var isReadyNow = HasVisibleWindow(clientProcessNames);
         FileLogger.Log($"[ExternalClientLauncher] Após espera, client com janela visível: {isReadyNow}. Aguardando warmup...");
 
         // Tempo extra pro client terminar de subir de verdade (login,
@@ -68,7 +58,7 @@ public static class ExternalClientLauncher
     /// (bandeja do sistema, serviço zumbi) sem UI de verdade. Checa se
     /// existe uma janela visível de fato.
     /// </summary>
-    private static bool HasRunningProcessWithVisibleWindow(string[] processNames)
+    public static bool HasVisibleWindow(string[] processNames)
     {
         foreach (var name in processNames)
         {
@@ -95,6 +85,21 @@ public static class ExternalClientLauncher
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Inicia o executável de um client, com o WorkingDirectory correto
+    /// (a própria pasta do executável — sem isso, ele herda o CWD de quem
+    /// chamou, o que pode fazer alguns clients falharem ao inicializar).
+    /// </summary>
+    public static void StartClient(string executablePath)
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = executablePath,
+            WorkingDirectory = Path.GetDirectoryName(executablePath),
+            UseShellExecute = true,
+        });
     }
 
     /// <summary>
