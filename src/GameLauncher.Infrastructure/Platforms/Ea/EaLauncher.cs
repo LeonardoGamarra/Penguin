@@ -26,6 +26,8 @@ public class EaLauncher : IGameLauncher
 
     public Platform Platform => Platform.Ea;
 
+    public event EventHandler<string>? LaunchFailed;
+
     public void Launch(Game game)
     {
         if (string.IsNullOrWhiteSpace(game.ExecutablePath) || !File.Exists(game.ExecutablePath))
@@ -36,20 +38,27 @@ public class EaLauncher : IGameLauncher
         // ele subir pode levar alguns segundos.
         Task.Run(() =>
         {
-            ExternalClientLauncher.EnsureRunning(
-                ClientProcessNames,
-                () => ExternalClientLauncher.FindInstalledExecutable(
-                    ClientDisplayNameCandidates,
-                    installLocation => ClientExecutableNameCandidates.Select(name => Path.Combine(installLocation, name)),
-                    ClientFallbackPaths),
-                warmupDelay: TimeSpan.FromSeconds(5));
-
-            Process.Start(new ProcessStartInfo
+            try
             {
-                FileName = game.ExecutablePath,
-                WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
-                UseShellExecute = true,
-            });
+                ExternalClientLauncher.EnsureRunning(
+                    ClientProcessNames,
+                    () => ExternalClientLauncher.FindInstalledExecutable(
+                        ClientDisplayNameCandidates,
+                        installLocation => ClientExecutableNameCandidates.Select(name => Path.Combine(installLocation, name)),
+                        ClientFallbackPaths),
+                    warmupDelay: TimeSpan.FromSeconds(5));
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = game.ExecutablePath,
+                    WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath),
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception ex)
+            {
+                LaunchFailed?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela EA: {ex.Message}");
+            }
         });
     }
 }

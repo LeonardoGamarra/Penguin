@@ -15,6 +15,9 @@ public class GogLauncher : IGameLauncher
 {
     public Platform Platform => Platform.Gog;
 
+    /// <summary>GOG lança de forma síncrona; falhas (ex.: exe não encontrado) viram exceção direto no Launch(), não este evento.</summary>
+    public event EventHandler<string>? LaunchFailed;
+
     public void Launch(Game game)
     {
         if (string.IsNullOrWhiteSpace(game.ExecutablePath) || !File.Exists(game.ExecutablePath))

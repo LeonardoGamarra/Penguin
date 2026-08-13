@@ -25,6 +25,8 @@ public class EpicLauncher : IGameLauncher
 
     public Platform Platform => Platform.EpicGames;
 
+    public event EventHandler<string>? LaunchFailed;
+
     public void Launch(Game game)
     {
         var parts = game.PlatformGameId.Split(':');
@@ -39,14 +41,21 @@ public class EpicLauncher : IGameLauncher
         // pode levar alguns segundos.
         Task.Run(() =>
         {
-            ExternalClientLauncher.EnsureRunning(
-                ClientProcessNames,
-                () => ExternalClientLauncher.FindInstalledExecutable(
-                    ClientDisplayNameCandidates,
-                    installLocation => new[] { Path.Combine(installLocation, "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe") },
-                    ClientFallbackPaths));
+            try
+            {
+                ExternalClientLauncher.EnsureRunning(
+                    ClientProcessNames,
+                    () => ExternalClientLauncher.FindInstalledExecutable(
+                        ClientDisplayNameCandidates,
+                        installLocation => new[] { Path.Combine(installLocation, "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe") },
+                        ClientFallbackPaths));
 
-            Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+                Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                LaunchFailed?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela Epic: {ex.Message}");
+            }
         });
     }
 }

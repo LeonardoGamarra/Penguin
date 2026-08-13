@@ -59,18 +59,29 @@ public static class ExternalClientLauncher
 
             foreach (var subKeyName in uninstallKey.GetSubKeyNames())
             {
-                using var subKey = uninstallKey.OpenSubKey(subKeyName);
-                var displayName = subKey?.GetValue("DisplayName") as string;
-                if (displayName is null || !candidateDisplayNames.Any(c => displayName.Contains(c, StringComparison.OrdinalIgnoreCase)))
-                    continue;
+                // Algumas entradas (ex.: pacotes MSIX/Store, ou chaves com
+                // ACL restrita) lançam exceção só de tentar abrir — sem
+                // isso, uma única entrada problemática interrompe a busca
+                // inteira e nenhum client é encontrado.
+                try
+                {
+                    using var subKey = uninstallKey.OpenSubKey(subKeyName);
+                    var displayName = subKey?.GetValue("DisplayName") as string;
+                    if (displayName is null || !candidateDisplayNames.Any(c => displayName.Contains(c, StringComparison.OrdinalIgnoreCase)))
+                        continue;
 
-                var installLocation = subKey?.GetValue("InstallLocation") as string;
-                if (string.IsNullOrWhiteSpace(installLocation))
-                    continue;
+                    var installLocation = subKey?.GetValue("InstallLocation") as string;
+                    if (string.IsNullOrWhiteSpace(installLocation))
+                        continue;
 
-                var exePath = candidateExecutablePaths(installLocation).FirstOrDefault(File.Exists);
-                if (exePath is not null)
-                    return exePath;
+                    var exePath = candidateExecutablePaths(installLocation).FirstOrDefault(File.Exists);
+                    if (exePath is not null)
+                        return exePath;
+                }
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+                {
+                    continue;
+                }
             }
         }
 
