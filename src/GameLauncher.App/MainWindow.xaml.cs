@@ -3,6 +3,7 @@ using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
+using EpicPlatform = GameLauncher.Infrastructure.Platforms.Epic;
 using SteamPlatform = GameLauncher.Infrastructure.Platforms.Steam;
 
 namespace GameLauncher.App;
@@ -26,12 +27,20 @@ public partial class MainWindow : Window
         var connectionString = $"Data Source={dbPath}";
         DatabaseInitializer.Initialize(connectionString);
 
-        IPlatformScanner steamScanner = new SteamPlatform.SteamScanner();
-        IGameLauncher steamLauncher = new SteamPlatform.SteamLauncher();
+        var scanners = new List<IPlatformScanner>
+        {
+            new SteamPlatform.SteamScanner(),
+            new EpicPlatform.EpicScanner(),
+        };
+        var launchers = new List<IGameLauncher>
+        {
+            new SteamPlatform.SteamLauncher(),
+            new EpicPlatform.EpicLauncher(),
+        };
         IGameRepository gameRepository = new GameRepository(connectionString);
         ISessionRepository sessionRepository = new SessionRepository(connectionString);
         IProcessWatcher processWatcher = new ProcessWatcher();
 
-        return new MainViewModel(steamScanner, steamLauncher, gameRepository, sessionRepository, processWatcher);
+        return new MainViewModel(scanners, launchers, gameRepository, sessionRepository, processWatcher);
     }
 }

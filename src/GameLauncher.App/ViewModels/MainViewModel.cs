@@ -9,8 +9,8 @@ namespace GameLauncher.App.ViewModels;
 
 public class MainViewModel : ObservableObject
 {
-    private readonly IPlatformScanner _steamScanner;
-    private readonly IGameLauncher _steamLauncher;
+    private readonly IReadOnlyList<IPlatformScanner> _scanners;
+    private readonly IReadOnlyDictionary<Platform, IGameLauncher> _launchersByPlatform;
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
     private readonly IProcessWatcher _processWatcher;
@@ -28,14 +28,14 @@ public class MainViewModel : ObservableObject
     }
 
     public MainViewModel(
-        IPlatformScanner steamScanner,
-        IGameLauncher steamLauncher,
+        IReadOnlyList<IPlatformScanner> scanners,
+        IReadOnlyList<IGameLauncher> launchers,
         IGameRepository gameRepository,
         ISessionRepository sessionRepository,
         IProcessWatcher processWatcher)
     {
-        _steamScanner = steamScanner;
-        _steamLauncher = steamLauncher;
+        _scanners = scanners;
+        _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
         _processWatcher = processWatcher;
@@ -55,14 +55,20 @@ public class MainViewModel : ObservableObject
     {
         StatusMessage = "Procurando jogos instalados...";
 
-        var discoveredGames = _steamScanner.ScanInstalledGames();
-        foreach (var game in discoveredGames)
-            _gameRepository.Upsert(game);
+        var totalDiscovered = 0;
+        foreach (var scanner in _scanners)
+        {
+            var discoveredGames = scanner.ScanInstalledGames();
+            foreach (var game in discoveredGames)
+                _gameRepository.Upsert(game);
+
+            totalDiscovered += discoveredGames.Count;
+        }
 
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
-        StatusMessage = $"{discoveredGames.Count} jogo(s) encontrado(s) na Steam.";
+        StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
     }
 
     private void LoadFromDatabase()
@@ -79,15 +85,14 @@ public class MainViewModel : ObservableObject
     {
         if (gameViewModel is null) return;
 
-        switch (gameViewModel.Game.Platform)
+        if (_launchersByPlatform.TryGetValue(gameViewModel.Game.Platform, out var launcher))
         {
-            case Platform.Steam:
-                _steamLauncher.Launch(gameViewModel.Game);
-                StatusMessage = $"Iniciando {gameViewModel.Name}...";
-                break;
-            default:
-                StatusMessage = $"Plataforma {gameViewModel.Game.Platform} ainda não suportada para lançamento.";
-                break;
+            launcher.Launch(gameViewModel.Game);
+            StatusMessage = $"Iniciando {gameViewModel.Name}...";
+        }
+        else
+        {
+            StatusMessage = $"Plataforma {gameViewModel.Game.Platform} ainda não suportada para lançamento.";
         }
     }
 
