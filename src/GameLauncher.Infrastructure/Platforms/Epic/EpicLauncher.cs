@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
-using Microsoft.Win32;
+using GameLauncher.Infrastructure.Diagnostics;
+using GameLauncher.Infrastructure.Platforms.Shared;
 
 namespace GameLauncher.Infrastructure.Platforms.Epic;
 
@@ -16,9 +17,16 @@ namespace GameLauncher.Infrastructure.Platforms.Epic;
 /// </summary>
 public class EpicLauncher : IGameLauncher
 {
-    private const string ProcessName = "EpicGamesLauncher";
+    private static readonly string[] ClientProcessNames = { "EpicGamesLauncher" };
+    private static readonly string[] ClientDisplayNameCandidates = { "Epic Games Launcher" };
+    private static readonly string[] ClientFallbackPaths =
+    {
+        @"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe",
+    };
 
     public Platform Platform => Platform.EpicGames;
+
+    public event EventHandler<string>? LaunchStatusChanged;
 
     public void Launch(Game game)
     {
@@ -30,66 +38,31 @@ public class EpicLauncher : IGameLauncher
         var (catalogNamespace, catalogItemId, appName) = (parts[0], parts[1], parts[2]);
         var uri = $"com.epicgames.launcher://apps/{catalogNamespace}%3A{catalogItemId}%3A{appName}?action=launch&silent=true";
 
+        FileLogger.Log($"[Epic] Launch iniciado para '{game.Name}'. URI: {uri}");
+
         // Não bloqueia a UI: abrir a Epic (se necessário) e esperar ela subir
         // pode levar alguns segundos.
         Task.Run(() =>
         {
-            EnsureLauncherIsRunning();
-            Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
-        });
-    }
-
-    private static void EnsureLauncherIsRunning()
-    {
-        if (Process.GetProcessesByName(ProcessName).Length > 0)
-            return;
-
-        var executablePath = FindLauncherExecutable();
-        if (executablePath is null)
-            return; // Sem o caminho, tentamos o deep link mesmo assim como último recurso.
-
-        Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = true });
-
-        // Espera o processo aparecer e dá um tempo extra para a UI/login
-        // dela terminar de subir antes de mandar o deep link — mandar cedo
-        // demais faz o comando de "play" ser perdido silenciosamente.
-        for (var attempt = 0; attempt < 20 && Process.GetProcessesByName(ProcessName).Length == 0; attempt++)
-            Thread.Sleep(500);
-
-        Thread.Sleep(3000);
-    }
-
-    /// <summary>
-    /// Acha o executável da Epic Games Launcher pelo registro de programas
-    /// instalados do Windows, com um caminho padrão como último recurso.
-    /// </summary>
-    private static string? FindLauncherExecutable()
-    {
-        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-        {
-            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
-            using var uninstallKey = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
-            if (uninstallKey is null)
-                continue;
-
-            foreach (var subKeyName in uninstallKey.GetSubKeyNames())
+            try
             {
-                using var subKey = uninstallKey.OpenSubKey(subKeyName);
-                var displayName = subKey?.GetValue("DisplayName") as string;
-                if (displayName is null || !displayName.Contains("Epic Games Launcher", StringComparison.OrdinalIgnoreCase))
-                    continue;
+                FileLogger.Log("[Epic] Verificando se o client já está rodando / localizando executável...");
+                ExternalClientLauncher.EnsureRunning(
+                    ClientProcessNames,
+                    () => ExternalClientLauncher.FindInstalledExecutable(
+                        ClientDisplayNameCandidates,
+                        installLocation => new[] { Path.Combine(installLocation, "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe") },
+                        ClientFallbackPaths));
 
-                var installLocation = subKey?.GetValue("InstallLocation") as string;
-                if (string.IsNullOrWhiteSpace(installLocation))
-                    continue;
-
-                var exePath = Path.Combine(installLocation, "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe");
-                if (File.Exists(exePath))
-                    return exePath;
+                FileLogger.Log($"[Epic] Disparando deep link: {uri}");
+                Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+                FileLogger.Log("[Epic] Process.Start(uri) retornou sem exceção.");
             }
-        }
-
-        const string defaultPath = @"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe";
-        return File.Exists(defaultPath) ? defaultPath : null;
+            catch (Exception ex)
+            {
+                FileLogger.LogException("[Epic] Launch", ex);
+                LaunchStatusChanged?.Invoke(this, $"Falha ao iniciar '{game.Name}' pela Epic: {ex.Message}");
+            }
+        });
     }
 }

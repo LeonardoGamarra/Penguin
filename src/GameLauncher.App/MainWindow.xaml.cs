@@ -3,6 +3,7 @@ using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
+using EaPlatform = GameLauncher.Infrastructure.Platforms.Ea;
 using EpicPlatform = GameLauncher.Infrastructure.Platforms.Epic;
 using GogPlatform = GameLauncher.Infrastructure.Platforms.Gog;
 using SteamPlatform = GameLauncher.Infrastructure.Platforms.Steam;
@@ -33,12 +34,14 @@ public partial class MainWindow : Window
             new SteamPlatform.SteamScanner(),
             new EpicPlatform.EpicScanner(),
             new GogPlatform.GogScanner(),
+            new EaPlatform.EaScanner(),
         };
         var launchers = new List<IGameLauncher>
         {
             new SteamPlatform.SteamLauncher(),
             new EpicPlatform.EpicLauncher(),
             new GogPlatform.GogLauncher(),
+            new EaPlatform.EaLauncher(),
         };
         IGameRepository gameRepository = new GameRepository(connectionString);
         ISessionRepository sessionRepository = new SessionRepository(connectionString);

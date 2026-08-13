@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.App.ViewModels;
 
@@ -46,6 +47,9 @@ public class MainViewModel : ObservableObject
         _processWatcher.GameStarted += OnGameStarted;
         _processWatcher.GameStopped += OnGameStopped;
 
+        foreach (var launcher in launchers)
+            launcher.LaunchStatusChanged += OnLaunchStatusChanged;
+
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
         _processWatcher.Start();
@@ -85,15 +89,29 @@ public class MainViewModel : ObservableObject
     {
         if (gameViewModel is null) return;
 
-        if (_launchersByPlatform.TryGetValue(gameViewModel.Game.Platform, out var launcher))
+        if (!_launchersByPlatform.TryGetValue(gameViewModel.Game.Platform, out var launcher))
+        {
+            StatusMessage = $"Plataforma {gameViewModel.Game.Platform} ainda não suportada para lançamento.";
+            return;
+        }
+
+        try
         {
             launcher.Launch(gameViewModel.Game);
             StatusMessage = $"Iniciando {gameViewModel.Name}...";
         }
-        else
+        catch (Exception ex)
         {
-            StatusMessage = $"Plataforma {gameViewModel.Game.Platform} ainda não suportada para lançamento.";
+            // Falhas síncronas (ex.: executável não encontrado) não podem
+            // derrubar a UI inteira — viram mensagem de status.
+            StatusMessage = $"Falha ao iniciar {gameViewModel.Name}: {ex.Message}";
         }
+    }
+
+    private void OnLaunchStatusChanged(object? sender, string message)
+    {
+        FileLogger.Log($"[MainViewModel] LaunchStatusChanged recebido: {message}");
+        RunOnUiThread(() => StatusMessage = message);
     }
 
     private void OnGameStarted(object? sender, Game game)
