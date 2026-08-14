@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.Core.Entities;
@@ -21,15 +23,126 @@ public class MainViewModel : ObservableObject
     private readonly IScreenshotRepository _screenshotRepository;
     private readonly GameScreenshotService _screenshotService;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
+    private readonly ISteamDescriptionService _descriptionService;
+    private readonly ICoverArtService _coverArtService;
+    private readonly ICoverArtService _steamCdnCoverArtService;
+    private readonly IAppSettingsStore _settingsStore;
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
+
+    /// <summary>
+    /// View filtrada/ordenada sobre Games — é o que a grade da biblioteca
+    /// deve exibir. Continua sendo a mesma coleção por baixo, então o
+    /// código que atualiza um jogo específico (tempo jogado, status de
+    /// execução) não precisa saber nada sobre filtro/ordenação.
+    /// </summary>
+    public ICollectionView GamesView { get; }
 
     public RelayCommand RefreshLibraryCommand { get; }
     public RelayCommand<GameViewModel> LaunchGameCommand { get; }
     public RelayCommand<GameViewModel> OpenScreenshotsFolderCommand { get; }
+    public RelayCommand<GameViewModel> ShowGameDetailCommand { get; }
+    public RelayCommand SaveSteamGridDbApiKeyCommand { get; }
+    public RelayCommand FetchMissingCoverArtCommand { get; }
+
+    private string _steamGridDbApiKey = string.Empty;
+    public string SteamGridDbApiKey
+    {
+        get => _steamGridDbApiKey;
+        set => SetField(ref _steamGridDbApiKey, value);
+    }
+
+    private GameDetailViewModel? _selectedGameDetail;
+    public GameDetailViewModel? SelectedGameDetail
+    {
+        get => _selectedGameDetail;
+        private set
+        {
+            SetField(ref _selectedGameDetail, value);
+            RaisePropertyChanged(nameof(IsShowingDetail));
+        }
+    }
+
+    public bool IsShowingDetail => SelectedGameDetail is not null;
 
     /// <summary>Opções de intervalo pro screenshot automático, em minutos.</summary>
     public IReadOnlyList<int> AutoScreenshotIntervalOptions { get; } = new[] { 5, 10, 15, 30, 60 };
+
+    public IReadOnlyList<SortOptionItem> SortOptions { get; } = new[]
+    {
+        new SortOptionItem("Nome (A-Z)", LibrarySortOption.NameAscending),
+        new SortOptionItem("Mais jogado", LibrarySortOption.PlaytimeDescending),
+        new SortOptionItem("Adicionado recentemente", LibrarySortOption.RecentlyAdded),
+    };
+
+    public IReadOnlyList<PlatformFilterItem> PlatformFilterOptions { get; } = new[]
+    {
+        new PlatformFilterItem("Todas as plataformas", null),
+        new PlatformFilterItem("Steam", Platform.Steam),
+        new PlatformFilterItem("Epic Games", Platform.EpicGames),
+        new PlatformFilterItem("GOG", Platform.Gog),
+        new PlatformFilterItem("EA", Platform.Ea),
+        new PlatformFilterItem("Manual", Platform.Manual),
+    };
+
+    private string _searchText = string.Empty;
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            SetField(ref _searchText, value);
+            GamesView.Refresh();
+        }
+    }
+
+    private PlatformFilterItem _selectedPlatformFilter = null!;
+    public PlatformFilterItem SelectedPlatformFilter
+    {
+        get => _selectedPlatformFilter;
+        set
+        {
+            SetField(ref _selectedPlatformFilter, value);
+            GamesView.Refresh();
+        }
+    }
+
+    private SortOptionItem _selectedSortOption = null!;
+    public SortOptionItem SelectedSortOption
+    {
+        get => _selectedSortOption;
+        set
+        {
+            SetField(ref _selectedSortOption, value);
+            ApplySort();
+        }
+    }
+
+    public IReadOnlyList<GamesPerRowOption> GamesPerRowOptions { get; } = new[]
+    {
+        new GamesPerRowOption("4 por linha", 350),
+        new GamesPerRowOption("5 por linha", 275),
+        new GamesPerRowOption("6 por linha", 228),
+        new GamesPerRowOption("7 por linha", 193),
+    };
+
+    private GamesPerRowOption _selectedGamesPerRow = null!;
+    public GamesPerRowOption SelectedGamesPerRow
+    {
+        get => _selectedGamesPerRow;
+        set
+        {
+            SetField(ref _selectedGamesPerRow, value);
+            TileWidth = value.TileWidth;
+        }
+    }
+
+    private double _tileWidth = 228;
+    public double TileWidth
+    {
+        get => _tileWidth;
+        private set => SetField(ref _tileWidth, value);
+    }
 
     private string _statusMessage = "Pronto.";
     public string StatusMessage
@@ -77,7 +190,11 @@ public class MainViewModel : ObservableObject
         IProcessWatcher processWatcher,
         IScreenshotRepository screenshotRepository,
         GameScreenshotService screenshotService,
-        AutoScreenshotScheduler autoScreenshotScheduler)
+        AutoScreenshotScheduler autoScreenshotScheduler,
+        ISteamDescriptionService descriptionService,
+        ICoverArtService coverArtService,
+        ICoverArtService steamCdnCoverArtService,
+        IAppSettingsStore settingsStore)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
@@ -87,10 +204,34 @@ public class MainViewModel : ObservableObject
         _screenshotRepository = screenshotRepository;
         _screenshotService = screenshotService;
         _autoScreenshotScheduler = autoScreenshotScheduler;
+        _descriptionService = descriptionService;
+        _coverArtService = coverArtService;
+        _steamCdnCoverArtService = steamCdnCoverArtService;
+        _settingsStore = settingsStore;
 
         RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
         LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
+        ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
+        SaveSteamGridDbApiKeyCommand = new RelayCommand(SaveSteamGridDbApiKey);
+        FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt());
+
+        _steamGridDbApiKey = _settingsStore.Load().SteamGridDbApiKey ?? string.Empty;
+
+        GamesView = CollectionViewSource.GetDefaultView(Games);
+        GamesView.Filter = FilterGame;
+        if (GamesView is ListCollectionView liveView)
+        {
+            // Sem isso, a grade só reordena por "mais jogado" quando algo
+            // dispara um Refresh() manual — com live sorting, ela já
+            // reordena sozinha assim que o tempo total de um jogo muda.
+            liveView.IsLiveSorting = true;
+            liveView.LiveSortingProperties.Add(nameof(GameViewModel.TotalPlaytime));
+        }
+        _selectedPlatformFilter = PlatformFilterOptions[0];
+        _selectedSortOption = SortOptions[0];
+        _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha, 228px
+        ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
         _processWatcher.GameStopped += OnGameStopped;
@@ -100,9 +241,102 @@ public class MainViewModel : ObservableObject
 
         _autoScreenshotScheduler.ScreenshotCaptured += OnAutoScreenshotCaptured;
 
-        LoadFromDatabase();
-        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        // Atualiza a biblioteca já na inicialização, não só quando o
+        // usuário clica manualmente — RefreshLibrary() já cuida de
+        // carregar do banco e reescanear as plataformas.
+        RefreshLibrary();
         _processWatcher.Start();
+    }
+
+    private bool FilterGame(object item)
+    {
+        var game = (GameViewModel)item;
+
+        if (_selectedPlatformFilter?.Value is { } platform && game.Game.Platform != platform)
+            return false;
+
+        return string.IsNullOrWhiteSpace(SearchText)
+            || game.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ApplySort()
+    {
+        GamesView.SortDescriptions.Clear();
+        switch (SelectedSortOption?.Value)
+        {
+            case LibrarySortOption.PlaytimeDescending:
+                GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.TotalPlaytime), ListSortDirection.Descending));
+                break;
+            case LibrarySortOption.RecentlyAdded:
+                GamesView.SortDescriptions.Add(new SortDescription($"{nameof(GameViewModel.Game)}.{nameof(Game.InstalledAt)}", ListSortDirection.Descending));
+                break;
+            case LibrarySortOption.NameAscending:
+            default:
+                GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.Name), ListSortDirection.Ascending));
+                break;
+        }
+    }
+
+    private void SaveSteamGridDbApiKey()
+    {
+        _settingsStore.Save(new AppSettings { SteamGridDbApiKey = SteamGridDbApiKey });
+        StatusMessage = "API key da SteamGridDB salva.";
+    }
+
+    /// <summary>
+    /// Busca capa dos jogos que ainda não têm uma cacheada, em background.
+    /// Com uma API key da SteamGridDB configurada, ela decide a capa de
+    /// TODOS os jogos, Steam incluída (mais confiável — a busca faz
+    /// download de verdade e só marca "achou" se o arquivo realmente
+    /// baixou, ao contrário da tentativa antiga via URL direta da Steam,
+    /// que às vezes ficava com imagem quebrada em silêncio pra jogos sem
+    /// aquele asset específico). Sem key, só a Steam ganha capa (via CDN
+    /// pública, sem custo) — as demais plataformas ficam com placeholder
+    /// até uma key ser configurada.
+    /// </summary>
+    private void FetchMissingCoverArt(bool announceWhenNothingToDo = true)
+    {
+        var hasApiKey = !string.IsNullOrWhiteSpace(SteamGridDbApiKey);
+
+        var candidates = Games.Where(g => string.IsNullOrWhiteSpace(g.Game.CoverImagePath));
+        var targets = (hasApiKey ? candidates : candidates.Where(g => g.Game.Platform == Platform.Steam)).ToList();
+
+        if (targets.Count == 0)
+        {
+            if (announceWhenNothingToDo)
+                StatusMessage = "Todos os jogos elegíveis já têm capa.";
+            return;
+        }
+
+        StatusMessage = $"Buscando capas para {targets.Count} jogo(s)...";
+
+        Task.Run(async () =>
+        {
+            var foundCount = 0;
+            foreach (var gameViewModel in targets)
+            {
+                // Com key, ate a Steam passa pela SteamGridDB; sem key, so a
+                // Steam ganha capa (via CDN gratis) e o resto fica sem.
+                var service = hasApiKey ? _coverArtService : _steamCdnCoverArtService;
+
+                var coverPath = await service.FindCoverImagePathAsync(gameViewModel.Game);
+                if (coverPath is not null)
+                {
+                    gameViewModel.Game.CoverImagePath = coverPath;
+                    _gameRepository.Upsert(gameViewModel.Game);
+                    foundCount++;
+                }
+
+                await Task.Delay(hasApiKey ? 150 : 30);
+            }
+
+            RunOnUiThread(() =>
+            {
+                LoadFromDatabase();
+                _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+                StatusMessage = $"Capas encontradas para {foundCount} de {targets.Count} jogo(s).";
+            });
+        });
     }
 
     /// <summary>Disparado pelo atalho global de screenshot (ver GlobalHotkey) — tira foto de todos os jogos em execução no momento.</summary>
@@ -136,6 +370,27 @@ public class MainViewModel : ObservableObject
     /// <summary>Chamado ao fechar a janela principal — libera o timer do screenshot automático.</summary>
     public void Shutdown() => _autoScreenshotScheduler.Dispose();
 
+    private void ShowGameDetail(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        SelectedGameDetail = new GameDetailViewModel(
+            gameViewModel,
+            _screenshotRepository,
+            _descriptionService,
+            launch: () => LaunchGame(gameViewModel),
+            remove: () => RemoveGameFromDetail(gameViewModel),
+            back: CloseGameDetail);
+    }
+
+    public void CloseGameDetail() => SelectedGameDetail = null;
+
+    private void RemoveGameFromDetail(GameViewModel gameViewModel)
+    {
+        RemoveGame(gameViewModel);
+        CloseGameDetail();
+    }
+
     private void OpenScreenshotsFolder(GameViewModel? gameViewModel)
     {
         if (gameViewModel is null) return;
@@ -163,6 +418,11 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
         StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
+
+        // Preenche capa dos jogos que ainda não têm, sem precisar de clique
+        // manual — silencioso quando não há nada a fazer, pra não competir
+        // com a mensagem de status acima do scan.
+        FetchMissingCoverArt(announceWhenNothingToDo: false);
     }
 
     /// <summary>
@@ -205,6 +465,22 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
         StatusMessage = $"'{gameViewModel.Name}' removido da biblioteca.";
+    }
+
+    /// <summary>
+    /// Renomeia um jogo (hoje só oferecido pra jogos manuais na UI, mas
+    /// funciona pra qualquer um — útil se o usuário digitou o nome errado
+    /// ao adicionar, ou quer só ajustar como aparece na biblioteca).
+    /// </summary>
+    public void RenameGame(GameViewModel gameViewModel, string newName)
+    {
+        gameViewModel.Game.Name = newName;
+        _gameRepository.Upsert(gameViewModel.Game);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"Jogo renomeado para '{newName}'.";
     }
 
     private void LoadFromDatabase()
