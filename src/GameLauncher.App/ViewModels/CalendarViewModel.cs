@@ -236,6 +236,15 @@ public class CalendarViewModel : ObservableObject
             ReloadLocalizedOptions();
             _selectedViewModeOption = ViewModeOptions.First(o => o.Mode == currentMode);
             RaisePropertyChanged(nameof(SelectedViewModeOption));
+            // IsDayGridView/IsYearView não mudam de VALOR aqui (o modo
+            // continua o mesmo, só a Label do option trocou de idioma),
+            // mas os bindings de Visibility no XAML (grade do Mês vs.
+            // resumo do Ano) só reavaliam quando alguém dispara o
+            // PropertyChanged -- sem isso, o painel do modo antigo (se
+            // algum dia tiver ficado Visible por qualquer motivo) nunca
+            // reavalia e pode continuar aparecendo do lado do modo atual.
+            RaisePropertyChanged(nameof(IsDayGridView));
+            RaisePropertyChanged(nameof(IsYearView));
             RaisePropertyChanged(nameof(AverageLabel));
             RaisePropertyChanged(nameof(CountLabel));
             RaisePropertyChanged(nameof(ChartTitle));
