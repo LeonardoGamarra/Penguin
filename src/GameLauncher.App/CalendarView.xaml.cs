@@ -48,6 +48,26 @@ public partial class CalendarView : UserControl
         }
     }
 
+    private void OnMonthTileClick(object sender, MouseButtonEventArgs e)
+    {
+        try
+        {
+            if (DataContext is not CalendarViewModel viewModel)
+                return;
+            if (((FrameworkElement)sender).DataContext is not MonthTileViewModel tile)
+                return;
+
+            if (tile.IsFuture)
+                return;
+
+            viewModel.DrillIntoMonth(tile.MonthStart);
+        }
+        catch (Exception ex)
+        {
+            FileLogger.LogException("[CalendarView] OnMonthTileClick", ex);
+        }
+    }
+
     /// <summary>
     /// Rola até o painel de estatísticas quando a seleção muda — precisa
     /// de Dispatcher.BeginInvoke porque a Visibility do painel (que acabou

@@ -6,11 +6,23 @@ using GameLauncher.Core.Interfaces;
 
 namespace GameLauncher.App.ViewModels;
 
+public enum CalendarViewMode
+{
+    Month,
+    Week,
+    Year,
+}
+
+/// <summary>Item de exibição pro seletor Mês/Semana/Ano.</summary>
+public record CalendarViewModeOption(string Label, CalendarViewMode Mode)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
-/// Grade de mês (estilo agenda) mostrando, dentro de cada dia, os jogos
-/// mais jogados naquele dia — o "calendário de rotina gamer". Suporta
-/// selecionar um ou mais dias (clique/Ctrl+clique/Shift+clique) pra ver
-/// estatísticas do período selecionado.
+/// Calendário de rotina gamer, com três visões (Mês, Semana, Ano) que
+/// compartilham a mesma seleção de dias e o mesmo painel de estatísticas
+/// do período selecionado.
 /// </summary>
 public class CalendarViewModel : ObservableObject
 {
@@ -31,40 +43,68 @@ public class CalendarViewModel : ObservableObject
     private readonly ISessionRepository _sessionRepository;
 
     /// <summary>
-    /// Datas selecionadas — sobrevive à troca de mês exibido de propósito,
-    /// pra dar pra comparar dias de meses diferentes se o usuário quiser.
+    /// Datas selecionadas — sobrevive à troca de período exibido de
+    /// propósito, pra dar pra comparar dias de meses/semanas diferentes
+    /// se o usuário quiser.
     /// </summary>
     private readonly HashSet<DateTime> _selectedDates = new();
     private DateTime? _selectionAnchor;
 
+    /// <summary>
+    /// Data-âncora do período atualmente exibido — o significado depende
+    /// do modo: primeiro dia do mês (Mês), um dia qualquer da semana
+    /// (Semana), ou 1º de janeiro do ano (Ano).
+    /// </summary>
+    private DateTime _periodAnchor;
+
     public ObservableCollection<CalendarDayViewModel> Days { get; } = new();
+    public ObservableCollection<MonthTileViewModel> MonthTiles { get; } = new();
     public ObservableCollection<DayBarViewModel> DayBars { get; } = new();
     public ObservableCollection<GameDistributionViewModel> TopGamesInPeriod { get; } = new();
 
     /// <summary>Disparado sempre que a seleção muda — a view usa isso pra rolar até as estatísticas.</summary>
     public event EventHandler? SelectionChanged;
 
-    /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade).</summary>
+    /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade) — usado nas visões Mês e Semana.</summary>
     public IReadOnlyList<string> WeekdayHeaders { get; } =
         new[] { "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo" };
 
-    public RelayCommand PreviousMonthCommand { get; }
-    public RelayCommand NextMonthCommand { get; }
-    public RelayCommand TodayCommand { get; }
+    public IReadOnlyList<CalendarViewModeOption> ViewModeOptions { get; } =
+    [
+        new CalendarViewModeOption("Mês", CalendarViewMode.Month),
+        new CalendarViewModeOption("Semana", CalendarViewMode.Week),
+        new CalendarViewModeOption("Ano", CalendarViewMode.Year),
+    ];
 
-    private DateTime _displayedMonth;
-    public DateTime DisplayedMonth
+    private CalendarViewModeOption _selectedViewModeOption;
+    public CalendarViewModeOption SelectedViewModeOption
     {
-        get => _displayedMonth;
-        private set
+        get => _selectedViewModeOption;
+        set
         {
-            SetField(ref _displayedMonth, value);
-            RaisePropertyChanged(nameof(MonthLabel));
-            LoadMonth();
+            SetField(ref _selectedViewModeOption, value);
+            RaisePropertyChanged(nameof(IsDayGridView));
+            RaisePropertyChanged(nameof(IsYearView));
+            ReloadPeriod();
         }
     }
 
-    public string MonthLabel => DisplayedMonth.ToString("MMMM 'de' yyyy", PtBr);
+    private CalendarViewMode ViewMode => SelectedViewModeOption.Mode;
+
+    /// <summary>Visões Mês e Semana usam a mesma grade de dias; só Ano usa os blocos de mês.</summary>
+    public bool IsDayGridView => ViewMode != CalendarViewMode.Year;
+    public bool IsYearView => ViewMode == CalendarViewMode.Year;
+
+    public RelayCommand PreviousCommand { get; }
+    public RelayCommand NextCommand { get; }
+    public RelayCommand TodayCommand { get; }
+
+    public string PeriodLabel => ViewMode switch
+    {
+        CalendarViewMode.Week => FormatWeekLabel(StartOfWeek(_periodAnchor)),
+        CalendarViewMode.Year => _periodAnchor.Year.ToString(),
+        _ => _periodAnchor.ToString("MMMM 'de' yyyy", PtBr),
+    };
 
     private bool _hasSelection;
     public bool HasSelection
@@ -121,29 +161,67 @@ public class CalendarViewModel : ObservableObject
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
 
-        PreviousMonthCommand = new RelayCommand(() => DisplayedMonth = DisplayedMonth.AddMonths(-1));
-        NextMonthCommand = new RelayCommand(() => DisplayedMonth = DisplayedMonth.AddMonths(1));
-        TodayCommand = new RelayCommand(() => DisplayedMonth = FirstDayOfMonth(DateTime.Today));
+        _selectedViewModeOption = ViewModeOptions[0];
 
-        _displayedMonth = FirstDayOfMonth(DateTime.Today);
-        LoadMonth();
+        PreviousCommand = new RelayCommand(() => Navigate(-1));
+        NextCommand = new RelayCommand(() => Navigate(1));
+        TodayCommand = new RelayCommand(() =>
+        {
+            _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
+            ReloadPeriod();
+        });
+
+        _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
+        ReloadPeriod();
+    }
+
+    /// <summary>Troca pro mês clicado num bloco da visão Ano.</summary>
+    public void DrillIntoMonth(DateTime monthStart)
+    {
+        _periodAnchor = FirstDayOfMonth(monthStart);
+        SelectedViewModeOption = ViewModeOptions[0]; // "Mês" -- o setter já recarrega o período
     }
 
     private static DateTime FirstDayOfMonth(DateTime date) => new(date.Year, date.Month, 1);
 
+    private static DateTime AnchorFor(DateTime date, CalendarViewMode mode) => mode switch
+    {
+        CalendarViewMode.Year => new DateTime(date.Year, 1, 1),
+        _ => FirstDayOfMonth(date),
+    };
+
+    private void Navigate(int direction)
+    {
+        _periodAnchor = ViewMode switch
+        {
+            CalendarViewMode.Week => _periodAnchor.AddDays(7 * direction),
+            CalendarViewMode.Year => _periodAnchor.AddYears(direction),
+            _ => _periodAnchor.AddMonths(direction),
+        };
+        ReloadPeriod();
+    }
+
+    private void ReloadPeriod()
+    {
+        RaisePropertyChanged(nameof(PeriodLabel));
+
+        if (ViewMode == CalendarViewMode.Year)
+            LoadYear();
+        else if (ViewMode == CalendarViewMode.Week)
+            LoadDayGrid(StartOfWeek(_periodAnchor), StartOfWeek(_periodAnchor).AddDays(6), treatAllAsInPeriod: true);
+        else
+            LoadDayGrid(StartOfWeek(_periodAnchor), EndOfWeek(_periodAnchor.AddMonths(1).AddDays(-1)), treatAllAsInPeriod: false);
+    }
+
     /// <summary>
-    /// A grade sempre mostra semanas completas (segunda a domingo), então
-    /// alguns dias do mês anterior/seguinte aparecem esmaecidos preenchendo
-    /// a primeira/última semana — igual qualquer calendário de agenda.
+    /// Popula Days pra visão Mês (grade completa, semanas de fora do mês
+    /// esmaecidas) ou Semana (os 7 dias já são o período inteiro, nada
+    /// fica esmaecido por "estar fora do mês").
     /// </summary>
-    private void LoadMonth()
+    private void LoadDayGrid(DateTime gridStart, DateTime gridEnd, bool treatAllAsInPeriod)
     {
         var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
-
-        var firstOfMonth = DisplayedMonth;
-        var lastOfMonth = firstOfMonth.AddMonths(1).AddDays(-1);
-        var gridStart = StartOfWeek(firstOfMonth);
-        var gridEnd = EndOfWeek(lastOfMonth);
+        var currentMonth = FirstDayOfMonth(_periodAnchor).Month;
 
         Days.Clear();
         for (var date = gridStart; date <= gridEnd; date = date.AddDays(1))
@@ -157,12 +235,51 @@ public class CalendarViewModel : ObservableObject
 
             Days.Add(new CalendarDayViewModel(
                 date,
-                isInCurrentMonth: date.Month == firstOfMonth.Month,
+                isInCurrentMonth: treatAllAsInPeriod || date.Month == currentMonth,
                 isToday: date.Date == DateTime.Today,
                 isFuture: date.Date > DateTime.Today,
                 isSelected: _selectedDates.Contains(date.Date),
                 allGames,
                 GamesShownPerDay));
+        }
+    }
+
+    /// <summary>Popula MonthTiles pra visão Ano: um bloco por mês, com o total jogado e o jogo mais jogado daquele mês.</summary>
+    private void LoadYear()
+    {
+        var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
+        var year = _periodAnchor.Year;
+        var currentMonthAnchor = FirstDayOfMonth(DateTime.Today);
+
+        MonthTiles.Clear();
+        for (var month = 1; month <= 12; month++)
+        {
+            var monthStart = new DateTime(year, month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            var perGameTotals = new Dictionary<Guid, TimeSpan>();
+            var monthTotal = TimeSpan.Zero;
+
+            for (var date = monthStart; date <= monthEnd; date = date.AddDays(1))
+            {
+                if (date > DateTime.Today)
+                    break;
+
+                foreach (var playtime in _sessionRepository.GetPlaytimeByDay(date))
+                {
+                    monthTotal += playtime.Duration;
+                    perGameTotals[playtime.GameId] = perGameTotals.GetValueOrDefault(playtime.GameId) + playtime.Duration;
+                }
+            }
+
+            var topGame = perGameTotals.OrderByDescending(kv => kv.Value).FirstOrDefault();
+            var topGameName = topGame.Key != Guid.Empty ? GameName(games, topGame.Key) : null;
+
+            MonthTiles.Add(new MonthTileViewModel(
+                monthStart,
+                monthTotal,
+                topGameName,
+                isCurrentMonth: monthStart == currentMonthAnchor,
+                isFuture: monthStart > currentMonthAnchor));
         }
     }
 
@@ -269,6 +386,14 @@ public class CalendarViewModel : ObservableObject
     internal static string FormatDuration(TimeSpan duration) => duration.TotalHours >= 1
         ? $"{(int)duration.TotalHours}h {duration.Minutes:00}m"
         : $"{duration.Minutes}m";
+
+    private static string FormatWeekLabel(DateTime weekStart)
+    {
+        var weekEnd = weekStart.AddDays(6);
+        return weekStart.Month == weekEnd.Month
+            ? $"{weekStart:d} – {weekEnd:d 'de' MMMM 'de' yyyy}"
+            : $"{weekStart:d 'de' MMM} – {weekEnd:d 'de' MMM 'de' yyyy}";
+    }
 
     private static DateTime StartOfWeek(DateTime date)
     {
@@ -382,4 +507,29 @@ public class GameDistributionViewModel
     public string GameName { get; }
     public TimeSpan Duration { get; }
     public string DurationFormatted => CalendarViewModel.FormatDuration(Duration);
+}
+
+/// <summary>Um bloco de mês na visão Ano — clicável, entra na visão Mês daquele mês.</summary>
+public class MonthTileViewModel
+{
+    private static readonly CultureInfo PtBr = new("pt-BR");
+
+    public MonthTileViewModel(DateTime monthStart, TimeSpan totalPlaytime, string? topGameName, bool isCurrentMonth, bool isFuture)
+    {
+        MonthStart = monthStart;
+        MonthLabel = monthStart.ToString("MMMM", PtBr);
+        TotalPlaytime = totalPlaytime;
+        TopGameName = topGameName;
+        IsCurrentMonth = isCurrentMonth;
+        IsFuture = isFuture;
+    }
+
+    public DateTime MonthStart { get; }
+    public string MonthLabel { get; }
+    public TimeSpan TotalPlaytime { get; }
+    public bool HasPlaytime => TotalPlaytime > TimeSpan.Zero;
+    public string TotalPlaytimeFormatted => CalendarViewModel.FormatDuration(TotalPlaytime);
+    public string? TopGameName { get; }
+    public bool IsCurrentMonth { get; }
+    public bool IsFuture { get; }
 }

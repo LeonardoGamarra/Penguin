@@ -6,6 +6,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <app:RatioConverter x:Key="Ratio"/>
+        <app:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibility"/>
 
         <Style TargetType="Button">
             <Setter Property="Background" Value="#2D2D30"/>
@@ -94,6 +95,40 @@
                 </Grid>
             </Border>
         </DataTemplate>
+
+        <!-- Um bloco de mês na visão Ano: total jogado + jogo mais jogado.
+             Clicável (exceto meses futuros) — entra na visão Mês daquele mês. -->
+        <DataTemplate x:Key="MonthTileTemplate" DataType="{x:Type vm:MonthTileViewModel}">
+            <Border Margin="6" MinHeight="120" Padding="18" CornerRadius="8" BorderThickness="1"
+                    MouseLeftButtonUp="OnMonthTileClick">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#242428"/>
+                        <Setter Property="BorderBrush" Value="#2E2E33"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFuture}" Value="True">
+                                <Setter Property="Background" Value="#191919"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsCurrentMonth}" Value="True">
+                                <Setter Property="BorderBrush" Value="#3B82F6"/>
+                                <Setter Property="BorderThickness" Value="2"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{Binding MonthLabel}" FontSize="16" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Foreground="#3B82F6" Margin="0,12,0,0"
+                               Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock Text="Sem jogo registrado" FontSize="12" Foreground="#666666" Margin="0,12,0,0"
+                               Visibility="{Binding HasPlaytime, Converter={StaticResource InverseBoolToVisibility}}"/>
+                    <TextBlock Text="{Binding TopGameName}" FontSize="12" Foreground="#AAAAAA" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -105,21 +140,25 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding MonthLabel}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Button Content="◀" Command="{Binding PreviousMonthCommand}" Padding="10,6" Margin="20,0,0,0"/>
-                    <Button Content="▶" Command="{Binding NextMonthCommand}" Padding="10,6" Margin="6,0,0,0"/>
+                    <TextBlock Text="{Binding PeriodLabel}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Button Content="◀" Command="{Binding PreviousCommand}" Padding="10,6" Margin="20,0,0,0"/>
+                    <Button Content="▶" Command="{Binding NextCommand}" Padding="10,6" Margin="6,0,0,0"/>
                     <Button Content="Hoje" Command="{Binding TodayCommand}" Margin="12,0,0,0"/>
                 </StackPanel>
 
-                <ComboBox Grid.Column="1" Width="90" VerticalAlignment="Center" SelectedIndex="0">
-                    <ComboBoxItem Content="Mês"/>
-                </ComboBox>
+                <ComboBox Grid.Column="1" Width="100" VerticalAlignment="Center"
+                          ItemsSource="{Binding ViewModeOptions}" SelectedItem="{Binding SelectedViewModeOption}"/>
             </Grid>
 
             <TextBlock Text="Clique num dia pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo."
-                       Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"/>
+                       Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
+                       Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}"/>
+            <TextBlock Text="Clique num mês pra ver os dias dele."
+                       Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
+                       Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}"/>
 
-            <ItemsControl ItemsSource="{Binding WeekdayHeaders}" ItemTemplate="{StaticResource WeekdayHeaderTemplate}">
+            <ItemsControl ItemsSource="{Binding WeekdayHeaders}" ItemTemplate="{StaticResource WeekdayHeaderTemplate}"
+                          Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="7"/>
@@ -127,10 +166,20 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
 
-            <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource CalendarDayTemplate}">
+            <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource CalendarDayTemplate}"
+                          Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="7"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <ItemsControl ItemsSource="{Binding MonthTiles}" ItemTemplate="{StaticResource MonthTileTemplate}"
+                          Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
