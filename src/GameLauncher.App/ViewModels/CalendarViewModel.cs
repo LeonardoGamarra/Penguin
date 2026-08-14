@@ -40,6 +40,7 @@ public class CalendarViewModel : ObservableObject
 
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
+    private readonly ICampaignRepository _campaignRepository;
 
     /// <summary>
     /// Dias selecionados na visão Mês — sobrevive à troca de mês exibido de
@@ -66,6 +67,12 @@ public class CalendarViewModel : ObservableObject
 
     /// <summary>Ranking dos jogos mais jogados no ano inteiro exibido — sempre visível na visão Ano, independente de seleção.</summary>
     public ObservableCollection<GameDistributionViewModel> YearTopGames { get; } = new();
+
+    /// <summary>Jogos zerados (campanha concluída) no período selecionado — dia(s) na visão Mês, mês(es) na visão Ano.</summary>
+    public ObservableCollection<FinishedGameViewModel> FinishedGamesInPeriod { get; } = new();
+
+    /// <summary>Jogos zerados no ano inteiro exibido — sempre visível na visão Ano, independente de seleção.</summary>
+    public ObservableCollection<FinishedGameViewModel> YearFinishedGames { get; } = new();
 
     /// <summary>Disparado sempre que a seleção muda — a view usa isso pra rolar até as estatísticas.</summary>
     public event EventHandler? SelectionChanged;
@@ -188,10 +195,14 @@ public class CalendarViewModel : ObservableObject
     public bool HasYearOtherGames => YearOtherGamesCount > 0;
     public string YearOtherGamesText => YearOtherGamesCount == 1 ? "1 outro jogo" : $"{YearOtherGamesCount} outros jogos";
 
-    public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository)
+    public bool HasFinishedGames => FinishedGamesInPeriod.Count > 0;
+    public bool HasYearFinishedGames => YearFinishedGames.Count > 0;
+
+    public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository, ICampaignRepository campaignRepository)
     {
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
+        _campaignRepository = campaignRepository;
 
         _selectedViewModeOption = ViewModeOptions[0];
 
@@ -214,6 +225,14 @@ public class CalendarViewModel : ObservableObject
         CalendarViewMode.Year => new DateTime(date.Year, 1, 1),
         _ => FirstDayOfMonth(date),
     };
+
+    /// <summary>
+    /// Recarrega o período exibido do zero — chamado de fora (ver
+    /// ShellViewModel) sempre que algo que o Calendário não observa
+    /// diretamente muda os dados por trás dele, como uma campanha
+    /// concluída/resetada na página do jogo.
+    /// </summary>
+    public void Refresh() => ReloadPeriod();
 
     private void Navigate(int direction)
     {
@@ -256,6 +275,12 @@ public class CalendarViewModel : ObservableObject
                     games.TryGetValue(p.GameId, out var game) ? game.Name : "(jogo removido)", p.Duration))
                 .ToList();
 
+            var (dayStartUtc, dayEndUtc) = DayBoundsUtc(date);
+            var startedCampaigns = _campaignRepository.GetStartedBetween(dayStartUtc, dayEndUtc)
+                .Select(r => GameName(games, r.GameId)).ToList();
+            var completedCampaigns = _campaignRepository.GetCompletedBetween(dayStartUtc, dayEndUtc)
+                .Select(r => GameName(games, r.GameId)).ToList();
+
             Days.Add(new CalendarDayViewModel(
                 date,
                 isInCurrentMonth: date.Month == currentMonth,
@@ -263,8 +288,16 @@ public class CalendarViewModel : ObservableObject
                 isFuture: date.Date > DateTime.Today,
                 isSelected: _selectedDates.Contains(date.Date),
                 allGames,
-                GamesShownPerDay));
+                GamesShownPerDay,
+                startedCampaigns,
+                completedCampaigns));
         }
+    }
+
+    private static (DateTime Start, DateTime End) DayBoundsUtc(DateTime localDay)
+    {
+        var start = localDay.Date;
+        return (start.ToUniversalTime(), start.AddDays(1).ToUniversalTime());
     }
 
     /// <summary>Popula MonthTiles pra visão Ano e acumula o resumo do ano inteiro (sempre visível, independente de seleção).</summary>
@@ -309,6 +342,13 @@ public class CalendarViewModel : ObservableObject
             YearTopGames.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
         }
         YearOtherGamesCount = Math.Max(0, orderedYearGames.Count - TopGamesShownInPeriod);
+
+        var yearStartUtc = new DateTime(year, 1, 1).ToUniversalTime();
+        var yearEndUtc = new DateTime(year + 1, 1, 1).ToUniversalTime();
+        YearFinishedGames.Clear();
+        foreach (var run in _campaignRepository.GetCompletedBetween(yearStartUtc, yearEndUtc).OrderBy(r => r.EndedAt))
+            YearFinishedGames.Add(new FinishedGameViewModel(GameName(games, run.GameId), run.EndedAt!.Value));
+        RaisePropertyChanged(nameof(HasYearFinishedGames));
     }
 
     /// <summary>Soma o tempo jogado (e por jogo) de um mês inteiro, ignorando dias futuros.</summary>
@@ -429,6 +469,8 @@ public class CalendarViewModel : ObservableObject
             DayBars.Clear();
             TopGamesInPeriod.Clear();
             OtherGamesCount = 0;
+            FinishedGamesInPeriod.Clear();
+            RaisePropertyChanged(nameof(HasFinishedGames));
             return;
         }
 
@@ -436,6 +478,7 @@ public class CalendarViewModel : ObservableObject
         var perGameTotals = new Dictionary<Guid, TimeSpan>();
         var dayTotals = new List<(DateTime Date, TimeSpan Total)>();
         var daysWithPlay = 0;
+        var finishedGames = new List<FinishedGameViewModel>();
 
         foreach (var date in _selectedDates.OrderBy(d => d))
         {
@@ -448,6 +491,10 @@ public class CalendarViewModel : ObservableObject
 
             foreach (var playtime in playtimes)
                 perGameTotals[playtime.GameId] = perGameTotals.GetValueOrDefault(playtime.GameId) + playtime.Duration;
+
+            var (dayStartUtc, dayEndUtc) = DayBoundsUtc(date);
+            finishedGames.AddRange(_campaignRepository.GetCompletedBetween(dayStartUtc, dayEndUtc)
+                .Select(r => new FinishedGameViewModel(GameName(games, r.GameId), r.EndedAt!.Value)));
         }
 
         var totalPlaytime = TimeSpan.FromTicks(dayTotals.Sum(d => d.Total.Ticks));
@@ -474,6 +521,11 @@ public class CalendarViewModel : ObservableObject
             TopGamesInPeriod.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
         }
         OtherGamesCount = Math.Max(0, orderedGames.Count - TopGamesShownInPeriod);
+
+        FinishedGamesInPeriod.Clear();
+        foreach (var finishedGame in finishedGames.OrderBy(z => z.EndedAtLocal))
+            FinishedGamesInPeriod.Add(finishedGame);
+        RaisePropertyChanged(nameof(HasFinishedGames));
     }
 
     private void RecomputeMonthSelectionStats()
@@ -484,6 +536,8 @@ public class CalendarViewModel : ObservableObject
             DayBars.Clear();
             TopGamesInPeriod.Clear();
             OtherGamesCount = 0;
+            FinishedGamesInPeriod.Clear();
+            RaisePropertyChanged(nameof(HasFinishedGames));
             return;
         }
 
@@ -491,6 +545,7 @@ public class CalendarViewModel : ObservableObject
         var perGameTotals = new Dictionary<Guid, TimeSpan>();
         var monthTotals = new List<(DateTime MonthStart, TimeSpan Total)>();
         var monthsWithPlay = 0;
+        var finishedGames = new List<FinishedGameViewModel>();
 
         foreach (var monthStart in _selectedMonths.OrderBy(m => m))
         {
@@ -501,6 +556,10 @@ public class CalendarViewModel : ObservableObject
 
             foreach (var (gameId, duration) in perGame)
                 perGameTotals[gameId] = perGameTotals.GetValueOrDefault(gameId) + duration;
+
+            var (monthStartUtc, monthEndUtc) = MonthBoundsUtc(monthStart);
+            finishedGames.AddRange(_campaignRepository.GetCompletedBetween(monthStartUtc, monthEndUtc)
+                .Select(r => new FinishedGameViewModel(GameName(games, r.GameId), r.EndedAt!.Value)));
         }
 
         var totalPlaytime = TimeSpan.FromTicks(monthTotals.Sum(m => m.Total.Ticks));
@@ -527,6 +586,17 @@ public class CalendarViewModel : ObservableObject
             TopGamesInPeriod.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
         }
         OtherGamesCount = Math.Max(0, orderedGames.Count - TopGamesShownInPeriod);
+
+        FinishedGamesInPeriod.Clear();
+        foreach (var finishedGame in finishedGames.OrderBy(z => z.EndedAtLocal))
+            FinishedGamesInPeriod.Add(finishedGame);
+        RaisePropertyChanged(nameof(HasFinishedGames));
+    }
+
+    private static (DateTime Start, DateTime End) MonthBoundsUtc(DateTime monthStart)
+    {
+        var start = FirstDayOfMonth(monthStart);
+        return (start.ToUniversalTime(), start.AddMonths(1).ToUniversalTime());
     }
 
     private static string GameName(IReadOnlyDictionary<Guid, Game> games, Guid gameId) =>
@@ -565,7 +635,8 @@ public class CalendarDayViewModel : ObservableObject
 {
     public CalendarDayViewModel(
         DateTime date, bool isInCurrentMonth, bool isToday, bool isFuture, bool isSelected,
-        IReadOnlyList<DailyEntryViewModel> allGames, int gamesShownPerDay)
+        IReadOnlyList<DailyEntryViewModel> allGames, int gamesShownPerDay,
+        IReadOnlyList<string> startedCampaignGames, IReadOnlyList<string> completedCampaignGames)
     {
         Date = date;
         IsInCurrentMonth = isInCurrentMonth;
@@ -574,12 +645,17 @@ public class CalendarDayViewModel : ObservableObject
         _isSelected = isSelected;
         TopGames = allGames.Take(gamesShownPerDay).ToList();
         OverflowCount = Math.Max(0, allGames.Count - gamesShownPerDay);
+        StartedCampaignGames = startedCampaignGames;
+        CompletedCampaignGames = completedCampaignGames;
 
-        // Tooltip com a lista completa (não só o top N mostrado no card) —
-        // null quando não há nada jogado, pra não aparecer um balão vazio.
-        TooltipText = allGames.Count > 0
-            ? string.Join(Environment.NewLine, allGames.Select(g => $"{g.GameName} — {g.DurationFormatted}"))
-            : null;
+        // Tooltip com a lista completa (não só o top N mostrado no card) e
+        // as campanhas iniciadas/concluídas naquele dia — null quando não
+        // há nada a mostrar, pra não aparecer um balão vazio.
+        var tooltipLines = allGames.Select(g => $"{g.GameName} — {g.DurationFormatted}")
+            .Concat(startedCampaignGames.Select(name => $"🚩 Começo de campanha: {name}"))
+            .Concat(completedCampaignGames.Select(name => $"🏆 Campanha concluída: {name}"))
+            .ToList();
+        TooltipText = tooltipLines.Count > 0 ? string.Join(Environment.NewLine, tooltipLines) : null;
     }
 
     public DateTime Date { get; }
@@ -602,6 +678,14 @@ public class CalendarDayViewModel : ObservableObject
     public int OverflowCount { get; }
     public bool HasOverflow => OverflowCount > 0;
     public string OverflowText => OverflowCount == 1 ? "+1 jogo" : $"+{OverflowCount} jogos";
+
+    /// <summary>Jogos cuja campanha começou nesse dia — marcado no card com 🚩.</summary>
+    public IReadOnlyList<string> StartedCampaignGames { get; }
+    public bool HasStartedCampaigns => StartedCampaignGames.Count > 0;
+
+    /// <summary>Jogos cuja campanha foi concluída (zerada) nesse dia — marcado no card com 🏆.</summary>
+    public IReadOnlyList<string> CompletedCampaignGames { get; }
+    public bool HasCompletedCampaigns => CompletedCampaignGames.Count > 0;
 
     public string? TooltipText { get; }
 }
@@ -658,6 +742,20 @@ public class GameDistributionViewModel
     public string GameName { get; }
     public TimeSpan Duration { get; }
     public string DurationFormatted => CalendarViewModel.FormatDuration(Duration);
+}
+
+/// <summary>Um jogo zerado (campanha concluída) dentro do período — usado no ranking "Jogos zerados".</summary>
+public class FinishedGameViewModel
+{
+    public FinishedGameViewModel(string gameName, DateTime endedAtUtc)
+    {
+        GameName = gameName;
+        EndedAtLocal = endedAtUtc.ToLocalTime();
+    }
+
+    public string GameName { get; }
+    public DateTime EndedAtLocal { get; }
+    public string EndedAtFormatted => EndedAtLocal.ToString("dd/MM/yyyy");
 }
 
 /// <summary>

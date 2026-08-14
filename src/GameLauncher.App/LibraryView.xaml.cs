@@ -106,6 +106,50 @@ public partial class LibraryView : UserControl
     }
 
     /// <summary>
+    /// Um botão só, cuja ação depende do estado atual da campanha — tanto
+    /// concluir quanto resetar pedem confirmação, porque as duas ações
+    /// gravam/apagam dado permanente e não devem ser acidentais.
+    /// </summary>
+    private void OnCampaignButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameDetailViewModel detail)
+            return;
+
+        var owner = Window.GetWindow(this);
+
+        switch (detail.CampaignState)
+        {
+            case CampaignState.NotStarted:
+                detail.StartCampaign();
+                break;
+
+            case CampaignState.InProgress:
+                var completeResult = MessageBox.Show(
+                    owner,
+                    $"Confirma que zerou a campanha de '{detail.Game.Name}'? Isso registra a data de conclusão e o tempo jogado até aqui — não dá pra desfazer.",
+                    "Concluir campanha",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (completeResult == MessageBoxResult.Yes)
+                    detail.CompleteCampaign();
+                break;
+
+            case CampaignState.Completed:
+                var resetResult = MessageBox.Show(
+                    owner,
+                    $"Resetar a campanha de '{detail.Game.Name}'? Isso apaga a data de início/fim registrada — ela deixa de contar como zerada no calendário e não dá pra desfazer.",
+                    "Resetar campanha",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (resetResult == MessageBoxResult.Yes)
+                    detail.ResetCampaign();
+                break;
+        }
+    }
+
+    /// <summary>
     /// Abre a screenshot no visualizador de imagens padrão do Windows —
     /// mais simples e mais capaz (zoom, navegação) do que construir uma
     /// janela de visualização própria, e o usuário já vai reconhecer o app.

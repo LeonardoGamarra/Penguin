@@ -21,6 +21,7 @@ public class MainViewModel : ObservableObject
     private readonly ISessionRepository _sessionRepository;
     private readonly IProcessWatcher _processWatcher;
     private readonly IScreenshotRepository _screenshotRepository;
+    private readonly ICampaignRepository _campaignRepository;
     private readonly GameScreenshotService _screenshotService;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
     private readonly ISteamDescriptionService _descriptionService;
@@ -44,6 +45,13 @@ public class MainViewModel : ObservableObject
     public RelayCommand<GameViewModel> ShowGameDetailCommand { get; }
     public RelayCommand SaveSteamGridDbApiKeyCommand { get; }
     public RelayCommand FetchMissingCoverArtCommand { get; }
+
+    /// <summary>
+    /// Repassado do GameDetailViewModel aberto no momento — o Calendário
+    /// escuta isso (via ShellViewModel) pra recarregar seus marcadores de
+    /// campanha, já que Biblioteca e Calendário não se conhecem por design.
+    /// </summary>
+    public event EventHandler? CampaignChanged;
 
     private string _steamGridDbApiKey = string.Empty;
     public string SteamGridDbApiKey
@@ -189,6 +197,7 @@ public class MainViewModel : ObservableObject
         ISessionRepository sessionRepository,
         IProcessWatcher processWatcher,
         IScreenshotRepository screenshotRepository,
+        ICampaignRepository campaignRepository,
         GameScreenshotService screenshotService,
         AutoScreenshotScheduler autoScreenshotScheduler,
         ISteamDescriptionService descriptionService,
@@ -202,6 +211,7 @@ public class MainViewModel : ObservableObject
         _sessionRepository = sessionRepository;
         _processWatcher = processWatcher;
         _screenshotRepository = screenshotRepository;
+        _campaignRepository = campaignRepository;
         _screenshotService = screenshotService;
         _autoScreenshotScheduler = autoScreenshotScheduler;
         _descriptionService = descriptionService;
@@ -378,9 +388,12 @@ public class MainViewModel : ObservableObject
             gameViewModel,
             _screenshotRepository,
             _descriptionService,
+            _campaignRepository,
             launch: () => LaunchGame(gameViewModel),
             remove: () => RemoveGameFromDetail(gameViewModel),
             back: CloseGameDetail);
+
+        SelectedGameDetail.CampaignChanged += (_, _) => CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void CloseGameDetail() => SelectedGameDetail = null;
@@ -459,6 +472,7 @@ public class MainViewModel : ObservableObject
     {
         _sessionRepository.DeleteByGame(gameViewModel.Game.Id);
         _screenshotRepository.DeleteByGame(gameViewModel.Game.Id);
+        _campaignRepository.DeleteByGame(gameViewModel.Game.Id);
         _gameRepository.Delete(gameViewModel.Game.Id);
 
         LoadFromDatabase();

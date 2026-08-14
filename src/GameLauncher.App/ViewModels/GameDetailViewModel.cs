@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.Core.Entities;
@@ -6,16 +7,45 @@ using CorePlatform = GameLauncher.Core.Entities.Platform;
 
 namespace GameLauncher.App.ViewModels;
 
+/// <summary>Em que ponto o jogador está na campanha do jogo — controla o texto/ação do botão na página de detalhes.</summary>
+public enum CampaignState
+{
+    /// <summary>Nunca começou (ou nunca chegou a ser marcada) — botão oferece "Começo de Campanha".</summary>
+    NotStarted,
+
+    /// <summary>Começou e ainda não foi marcada como concluída — botão oferece "Concluir Campanha".</summary>
+    InProgress,
+
+    /// <summary>Já foi concluída — botão oferece resetar pra jogar (e zerar) de novo.</summary>
+    Completed,
+}
+
 /// <summary>
 /// Estado da "página do jogo" (aberta ao clicar num card da biblioteca):
 /// descrição (Steam, carregada de forma assíncrona), miniaturas das
-/// screenshots já capturadas, e os atalhos pra jogar/remover/voltar.
+/// screenshots já capturadas, o progresso de campanha, e os atalhos pra
+/// jogar/remover/voltar.
 /// </summary>
 public class GameDetailViewModel : ObservableObject
 {
     // Recuo de parágrafo aplicado no início da descrição: três espaços
-    // "em" ( ), mais largos que um espaço normal, pra ficar visível.
-    private const string ParagraphIndent = "   ";
+    // "em" ( ), mais largos que um espaço normal, pra ficar visível.
+    private const string ParagraphIndent = "   ";
+
+    private static readonly CultureInfo PtBr = new("pt-BR");
+
+    private readonly ICampaignRepository _campaignRepository;
+
+    /// <summary>Campanha em andamento (EndedAt nulo) do jogo, ou a última concluída — nulo se nunca começou nenhuma.</summary>
+    private CampaignRun? _currentCampaign;
+
+    /// <summary>
+    /// Disparado depois de qualquer mudança no estado da campanha (começo,
+    /// conclusão ou reset) — o Calendário escuta isso (via MainViewModel)
+    /// pra recarregar os marcadores de dia/mês, já que ele não sabe nada
+    /// sobre esta página por design (ver ShellViewModel).
+    /// </summary>
+    public event EventHandler? CampaignChanged;
 
     public GameViewModel Game { get; }
 
@@ -39,15 +69,62 @@ public class GameDetailViewModel : ObservableObject
 
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
 
+    private CampaignState _campaignState;
+    public CampaignState CampaignState
+    {
+        get => _campaignState;
+        private set
+        {
+            SetField(ref _campaignState, value);
+            RaisePropertyChanged(nameof(CampaignButtonText));
+            RaisePropertyChanged(nameof(HasCampaignDates));
+            RaisePropertyChanged(nameof(IsCampaignCompleted));
+        }
+    }
+
+    public string CampaignButtonText => CampaignState switch
+    {
+        CampaignState.InProgress => "Concluir Campanha",
+        CampaignState.Completed => "Campanha Concluída! - Resetar?",
+        _ => "Começo de Campanha",
+    };
+
+    /// <summary>Mostra o bloco de datas (início/fim) sempre que já existe alguma campanha registrada, em andamento ou não.</summary>
+    public bool HasCampaignDates => CampaignState != CampaignState.NotStarted;
+    public bool IsCampaignCompleted => CampaignState == CampaignState.Completed;
+
+    private string _campaignStartedAtFormatted = string.Empty;
+    public string CampaignStartedAtFormatted
+    {
+        get => _campaignStartedAtFormatted;
+        private set => SetField(ref _campaignStartedAtFormatted, value);
+    }
+
+    private string _campaignEndedAtFormatted = string.Empty;
+    public string CampaignEndedAtFormatted
+    {
+        get => _campaignEndedAtFormatted;
+        private set => SetField(ref _campaignEndedAtFormatted, value);
+    }
+
+    private string _campaignPlaytimeFormatted = string.Empty;
+    public string CampaignPlaytimeFormatted
+    {
+        get => _campaignPlaytimeFormatted;
+        private set => SetField(ref _campaignPlaytimeFormatted, value);
+    }
+
     public GameDetailViewModel(
         GameViewModel game,
         IScreenshotRepository screenshotRepository,
         ISteamDescriptionService descriptionService,
+        ICampaignRepository campaignRepository,
         Action launch,
         Action remove,
         Action back)
     {
         Game = game;
+        _campaignRepository = campaignRepository;
 
         // Se o arquivo foi apagado manualmente do disco depois de
         // capturado, o registro no banco fica órfão — filtra da lista (a
@@ -75,6 +152,8 @@ public class GameDetailViewModel : ObservableObject
             ? descriptionService.GetDescriptionAsync(game.Game.PlatformGameId)
             : descriptionService.SearchDescriptionByNameAsync(game.Game.Name);
         _ = LoadDescriptionAsync(descriptionTask);
+
+        LoadCampaignState();
     }
 
     private async Task LoadDescriptionAsync(Task<string?> descriptionTask)
@@ -85,5 +164,70 @@ public class GameDetailViewModel : ObservableObject
         // XAML literal é que é aparado), então dá pra simular um recuo de
         // parágrafo assim, sem precisar de FlowDocument.
         Description = string.IsNullOrWhiteSpace(description) ? description : ParagraphIndent + description;
+    }
+
+    private void LoadCampaignState()
+    {
+        var active = _campaignRepository.GetActiveByGame(Game.Game.Id);
+        _currentCampaign = active ?? _campaignRepository.GetByGame(Game.Game.Id).FirstOrDefault(r => r.IsCompleted);
+
+        CampaignState = active is not null
+            ? CampaignState.InProgress
+            : _currentCampaign is not null
+                ? CampaignState.Completed
+                : CampaignState.NotStarted;
+
+        CampaignStartedAtFormatted = _currentCampaign is not null ? FormatDate(_currentCampaign.StartedAt) : string.Empty;
+        CampaignEndedAtFormatted = _currentCampaign?.EndedAt is { } endedAt ? FormatDate(endedAt) : string.Empty;
+        CampaignPlaytimeFormatted = _currentCampaign?.CampaignPlaytime is { } duration ? CalendarViewModel.FormatDuration(duration) : string.Empty;
+    }
+
+    private static string FormatDate(DateTime utcDate) => utcDate.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", PtBr);
+
+    /// <summary>Registra o início de uma nova campanha, guardando o tempo total já jogado até agora como ponto de partida.</summary>
+    public void StartCampaign()
+    {
+        var run = new CampaignRun { GameId = Game.Game.Id, PlaytimeAtStart = Game.TotalPlaytime };
+        _campaignRepository.Add(run);
+        LoadCampaignState();
+        CampaignChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Marca a campanha em andamento como concluída — a confirmação com o
+    /// usuário é responsabilidade da UI (code-behind), antes de chamar
+    /// este método.
+    /// </summary>
+    public void CompleteCampaign()
+    {
+        if (_currentCampaign is not { IsCompleted: false } run)
+            return;
+
+        run.EndedAt = DateTime.UtcNow;
+        run.PlaytimeAtEnd = Game.TotalPlaytime;
+        _campaignRepository.Update(run);
+        LoadCampaignState();
+        CampaignChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// "Reseta" a contagem pra permitir uma nova campanha — diferente do
+    /// que se poderia imaginar, a campanha concluída anterior NÃO fica
+    /// guardada: TODO o histórico de campanhas desse jogo é apagado (não só
+    /// a mais recente — senão uma campanha antiga, de antes de um reset já
+    /// ter acontecido, ficaria órfã no banco pra sempre), então deixa de
+    /// contar nas estatísticas de "jogos zerados" e some dos marcadores
+    /// 🚩/🏆 do calendário. A confirmação com o usuário é responsabilidade
+    /// da UI (code-behind), antes de chamar este método.
+    /// </summary>
+    public void ResetCampaign()
+    {
+        _campaignRepository.DeleteByGame(Game.Game.Id);
+        _currentCampaign = null;
+        CampaignState = CampaignState.NotStarted;
+        CampaignStartedAtFormatted = string.Empty;
+        CampaignEndedAtFormatted = string.Empty;
+        CampaignPlaytimeFormatted = string.Empty;
+        CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 }

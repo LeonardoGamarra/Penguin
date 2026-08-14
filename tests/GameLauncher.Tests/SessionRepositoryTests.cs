@@ -4,8 +4,101 @@ using Xunit;
 
 namespace GameLauncher.Tests;
 
-public class SessionRepositoryTests
+public class SessionRepositoryTests : IDisposable
 {
+    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"gamelauncher-test-{Guid.NewGuid()}.db");
+    private string ConnectionString => $"Data Source={_dbPath}";
+
+    public void Dispose()
+    {
+        SqliteConnectionClearAllPools();
+        if (File.Exists(_dbPath))
+            File.Delete(_dbPath);
+    }
+
+    private static void SqliteConnectionClearAllPools() =>
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
+    /// <summary>
+    /// Reproduz o bug de round-trip: uma sessão é inserida com StartedAt/EndedAt em
+    /// UTC (como o resto do app faz), persistida como texto ISO-8601 ("O"), e lida de
+    /// volta via SessionRepository.ReadSession (DateTime.Parse). Nesta máquina o fuso
+    /// local é UTC-3, então se o Parse não preservar Kind=Utc, os ticks lidos de volta
+    /// vêm deslocados 3h em relação aos ticks originais -- e GetPlaytimeByDay atribui a
+    /// sessão ao dia errado perto da meia-noite local.
+    /// </summary>
+    [Fact]
+    public void GetByGame_RoundTripsThroughSqlite_PreservesUtcInstant()
+    {
+        var repo = new SessionRepository(ConnectionString);
+        DatabaseInitializer.Initialize(ConnectionString);
+        SeedGame(repo: null, connectionString: ConnectionString, out var gameId);
+
+        var startedAtUtc = new DateTime(2026, 8, 14, 3, 0, 0, DateTimeKind.Utc);
+        var endedAtUtc = new DateTime(2026, 8, 14, 4, 0, 0, DateTimeKind.Utc);
+        var session = new GameSession { GameId = gameId, StartedAt = startedAtUtc, EndedAt = endedAtUtc };
+        repo.Add(session);
+
+        var roundTripped = repo.GetByGame(gameId).Single();
+
+        // Deve preservar Kind=Utc e os mesmos ticks -- não só "o mesmo instante depois
+        // de reconvertido". Comparar só via ToUniversalTime() mascararia o bug, porque
+        // reconverter um DateTime Kind=Local de volta pra UTC desfaz corretamente a
+        // conversão que o Parse aplicou, mesmo que o valor armazenado esteja errado
+        // (é exatamente esse valor "errado" que AggregateByDay usa na comparação crua
+        // de Ticks).
+        Assert.Equal(DateTimeKind.Utc, roundTripped.StartedAt.Kind);
+        Assert.Equal(startedAtUtc.Ticks, roundTripped.StartedAt.Ticks);
+        Assert.Equal(DateTimeKind.Utc, roundTripped.EndedAt!.Value.Kind);
+        Assert.Equal(endedAtUtc.Ticks, roundTripped.EndedAt.Value.Ticks);
+    }
+
+    /// <summary>
+    /// Teste de ponta a ponta do bug relatado, com uma sessão que cruza a meia-noite
+    /// local (fuso local desta máquina = Brasília, UTC-3): a sessão roda de
+    /// 2026-08-14T02:30Z a 2026-08-14T03:30Z, que em hora local é 23:30 do dia 13 até
+    /// 00:30 do dia 14 -- ou seja, 30min devem ser atribuídos a cada um dos dois dias
+    /// locais. Isso só se manifesta depois de um round-trip real pelo SQLite (o texto
+    /// ISO-8601 gravado e lido de volta via DateTime.Parse); com DateTimes construídos
+    /// em memória com Kind=Utc explícito (como nos testes de AggregateByDay acima) o
+    /// bug não aparece.
+    /// Antes da correção, DateTime.Parse devolve Kind=Local com ticks deslocados pelo
+    /// offset do fuso, e a comparação de Ticks-puros em AggregateByDay atribui a hora
+    /// inteira ao dia 13 e nada ao dia 14.
+    /// </summary>
+    [Fact]
+    public void GetPlaytimeByDay_SessionCrossingLocalMidnight_SplitsAcrossBothLocalDaysAfterSqliteRoundTrip()
+    {
+        var repo = new SessionRepository(ConnectionString);
+        DatabaseInitializer.Initialize(ConnectionString);
+        SeedGame(repo: null, connectionString: ConnectionString, out var gameId);
+
+        var startedAtUtc = new DateTime(2026, 8, 14, 2, 30, 0, DateTimeKind.Utc);
+        var endedAtUtc = new DateTime(2026, 8, 14, 3, 30, 0, DateTimeKind.Utc);
+        repo.Add(new GameSession { GameId = gameId, StartedAt = startedAtUtc, EndedAt = endedAtUtc });
+
+        var day13 = repo.GetPlaytimeByDay(new DateTime(2026, 8, 13, 0, 0, 0, DateTimeKind.Local));
+        var day14 = repo.GetPlaytimeByDay(new DateTime(2026, 8, 14, 0, 0, 0, DateTimeKind.Local));
+
+        Assert.Equal(TimeSpan.FromMinutes(30), Assert.Single(day13).Duration);
+        Assert.Equal(TimeSpan.FromMinutes(30), Assert.Single(day14).Duration);
+    }
+
+    private static void SeedGame(SessionRepository? repo, string connectionString, out Guid gameId)
+    {
+        gameId = Guid.NewGuid();
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO games (id, name, platform, platform_game_id, installed_at)
+            VALUES ($id, 'Test Game', 'test', 'test-1', $installedAt);
+            """;
+        command.Parameters.AddWithValue("$id", gameId.ToString());
+        command.Parameters.AddWithValue("$installedAt", DateTime.UtcNow.ToString("O"));
+        command.ExecuteNonQuery();
+    }
+
     private static readonly DateTime DayStart = new(2026, 8, 13, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime DayEnd = DayStart.AddDays(1);
 

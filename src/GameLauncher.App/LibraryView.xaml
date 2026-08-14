@@ -213,6 +213,31 @@
                                             <Button Content="Jogar" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Padding="26,10"/>
                                             <Button Content="Remover" Command="{Binding RemoveCommand}" Background="#E74C3C" Foreground="White" FontSize="15" Margin="12,0,0,0" Padding="26,10"/>
                                         </StackPanel>
+
+                                        <!-- Campanha: um botão só, cujo texto/ação muda conforme o estado
+                                             (Começo de Campanha -> Campanha Concluída -> ...! - Resetar?). -->
+                                        <Button Content="{Binding CampaignButtonText}" Click="OnCampaignButtonClick"
+                                                Foreground="White" FontSize="15" Padding="26,10" Margin="0,12,0,0" HorizontalAlignment="Left">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Background" Value="#3B82F6"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCampaignCompleted}" Value="True">
+                                                            <Setter Property="Background" Value="#555555"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+
+                                        <StackPanel Margin="0,14,0,0" Visibility="{Binding HasCampaignDates, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{Binding CampaignStartedAtFormatted, StringFormat='Início da campanha: {0}'}"
+                                                       FontSize="13" Foreground="#AAAAAA"/>
+                                            <TextBlock Text="{Binding CampaignEndedAtFormatted, StringFormat='Fim da campanha: {0}'}" FontSize="13" Foreground="#AAAAAA" Margin="0,4,0,0"
+                                                       Visibility="{Binding IsCampaignCompleted, Converter={StaticResource BoolToVisibility}}"/>
+                                            <TextBlock Text="{Binding CampaignPlaytimeFormatted, StringFormat='Tempo até zerar: {0}'}" FontSize="13" Foreground="#AAAAAA" Margin="0,4,0,0"
+                                                       Visibility="{Binding IsCampaignCompleted, Converter={StaticResource BoolToVisibility}}"/>
+                                        </StackPanel>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left"

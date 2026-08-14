@@ -48,7 +48,7 @@ public class ScreenshotRepository : IScreenshotRepository
             {
                 Id = Guid.Parse(reader.GetString(0)),
                 GameId = Guid.Parse(reader.GetString(1)),
-                TakenAt = DateTime.Parse(reader.GetString(2)),
+                TakenAt = SqliteDateTime.ParseUtc(reader.GetString(2)),
                 FilePath = reader.GetString(3),
             });
         }
