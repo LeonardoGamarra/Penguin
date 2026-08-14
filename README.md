@@ -1,8 +1,8 @@
 # Game Launcher
 
 Launcher pessoal que centraliza jogos de várias plataformas (Steam, Epic,
-GOG, EA), mede tempo de gameplay, e (em fases futuras) gera um calendário
-de rotina gamer e screenshots automáticos.
+GOG, EA), mede tempo de gameplay, gera um calendário de rotina gamer e
+tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
 
 ## Status atual
 
@@ -24,7 +24,23 @@ de rotina gamer e screenshots automáticos.
 - ✅ Calendário de rotina gamer: janela separada com navegação por dia,
   jogos ordenados do mais jogado pro menos jogado naquele dia. Ainda sem
   polimento visual (funcional primeiro, bonito depois).
-- ⏳ Screenshots (manual e automático): próxima fase.
+- ✅ Screenshots: manual via atalho global (`Ctrl+Alt+F9`, funciona mesmo
+  com o jogo em foco) e automático em intervalo configurável (5/10/15/30/60
+  min) enquanto algum jogo estiver rodando. Guardados em pasta por jogo
+  (`%LOCALAPPDATA%\GameLauncher\Screenshots\<nome do jogo>`), acessível
+  pelo botão "Screenshots" na lista. Ver nota de limitação de cor abaixo.
+
+### Nota sobre captura de screenshot (cor)
+
+A captura usa GDI (`Graphics.CopyFromScreen`), simples e testada com
+sucesso até em fullscreen exclusivo (varia por jogo/engine, sem garantia
+universal). Limitação conhecida: a imagem capturada pode sair um pouco
+menos saturada que a tela real (observado mesmo sem HDR ativo — suspeita
+de perfil de cor/ICC do monitor não sendo respeitado pelo BitBlt). Não
+compromete o objetivo (guardar a lembrança), mas como o propósito
+justamente é registrar essas memórias da forma mais fiel possível, migrar
+para Windows.Graphics.Capture é um passo planejado, não só uma opção —
+ver item nos próximos passos.
 
 ### Nota sobre a EA e lançamento automático
 
@@ -95,13 +111,19 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. Captura de screenshot manual via hotkey global (`Windows.Graphics.Capture`).
-2. Captura automática por intervalo configurável.
-3. Capa/ícone dos jogos na lista (hoje `CoverImagePath` já existe no
+1. Galeria de screenshots dentro do próprio app (hoje só abre a pasta no
+   Explorer) — faz mais sentido junto com a passada de design.
+2. Capa/ícone dos jogos na lista (hoje `CoverImagePath` já existe no
    modelo, só falta popular e exibir).
-4. Passada de design/UX depois que as features principais estiverem
-   prontas — hoje a UI é só funcional.
-5. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+3. Passada de design/UX agora que as features principais estão prontas —
+   hoje a UI é só funcional.
+4. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
+5. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+   só um nice-to-have: o objetivo dos screenshots é registrar memórias
+   fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
+   cor (ver nota acima). Fica pendente porque exige integração WinRT
+   (mais complexa que o resto do projeto), mas está planejado, não só
+   cogitado.

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -6,6 +7,7 @@ using GameLauncher.App.Infrastructure;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Diagnostics;
+using GameLauncher.Infrastructure.Screenshots;
 
 namespace GameLauncher.App.ViewModels;
 
@@ -16,11 +18,18 @@ public class MainViewModel : ObservableObject
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
     private readonly IProcessWatcher _processWatcher;
+    private readonly IScreenshotRepository _screenshotRepository;
+    private readonly GameScreenshotService _screenshotService;
+    private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
 
     public RelayCommand RefreshLibraryCommand { get; }
     public RelayCommand<GameViewModel> LaunchGameCommand { get; }
+    public RelayCommand<GameViewModel> OpenScreenshotsFolderCommand { get; }
+
+    /// <summary>Opções de intervalo pro screenshot automático, em minutos.</summary>
+    public IReadOnlyList<int> AutoScreenshotIntervalOptions { get; } = new[] { 5, 10, 15, 30, 60 };
 
     private string _statusMessage = "Pronto.";
     public string StatusMessage
@@ -29,21 +38,59 @@ public class MainViewModel : ObservableObject
         set => SetField(ref _statusMessage, value);
     }
 
+    private bool _autoScreenshotEnabled;
+    public bool AutoScreenshotEnabled
+    {
+        get => _autoScreenshotEnabled;
+        set
+        {
+            SetField(ref _autoScreenshotEnabled, value);
+            if (value)
+            {
+                _autoScreenshotScheduler.Start();
+                StatusMessage = $"Screenshot automático ativado (a cada {_autoScreenshotIntervalMinutes}min, enquanto algum jogo estiver rodando).";
+            }
+            else
+            {
+                _autoScreenshotScheduler.Stop();
+                StatusMessage = "Screenshot automático desativado.";
+            }
+        }
+    }
+
+    private int _autoScreenshotIntervalMinutes = 10;
+    public int AutoScreenshotIntervalMinutes
+    {
+        get => _autoScreenshotIntervalMinutes;
+        set
+        {
+            SetField(ref _autoScreenshotIntervalMinutes, value);
+            _autoScreenshotScheduler.SetInterval(TimeSpan.FromMinutes(value));
+        }
+    }
+
     public MainViewModel(
         IReadOnlyList<IPlatformScanner> scanners,
         IReadOnlyList<IGameLauncher> launchers,
         IGameRepository gameRepository,
         ISessionRepository sessionRepository,
-        IProcessWatcher processWatcher)
+        IProcessWatcher processWatcher,
+        IScreenshotRepository screenshotRepository,
+        GameScreenshotService screenshotService,
+        AutoScreenshotScheduler autoScreenshotScheduler)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
         _processWatcher = processWatcher;
+        _screenshotRepository = screenshotRepository;
+        _screenshotService = screenshotService;
+        _autoScreenshotScheduler = autoScreenshotScheduler;
 
         RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
         LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
+        OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
 
         _processWatcher.GameStarted += OnGameStarted;
         _processWatcher.GameStopped += OnGameStopped;
@@ -51,9 +98,51 @@ public class MainViewModel : ObservableObject
         foreach (var launcher in launchers)
             launcher.LaunchStatusChanged += OnLaunchStatusChanged;
 
+        _autoScreenshotScheduler.ScreenshotCaptured += OnAutoScreenshotCaptured;
+
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
         _processWatcher.Start();
+    }
+
+    /// <summary>Disparado pelo atalho global de screenshot (ver GlobalHotkey) — tira foto de todos os jogos em execução no momento.</summary>
+    public void CaptureManualScreenshot()
+    {
+        var runningGames = Games.Where(g => g.IsRunning).ToList();
+        if (runningGames.Count == 0)
+        {
+            StatusMessage = "Nenhum jogo em execução pra tirar screenshot.";
+            return;
+        }
+
+        foreach (var gameViewModel in runningGames)
+        {
+            var screenshot = _screenshotService.TryCapture(gameViewModel.Game);
+            StatusMessage = screenshot is not null
+                ? $"Screenshot de '{gameViewModel.Name}' salvo."
+                : $"Não consegui capturar a janela de '{gameViewModel.Name}'.";
+        }
+    }
+
+    private void OnAutoScreenshotCaptured(object? sender, Screenshot screenshot)
+    {
+        RunOnUiThread(() =>
+        {
+            var vm = Games.FirstOrDefault(g => g.Game.Id == screenshot.GameId);
+            StatusMessage = $"Screenshot automático de '{vm?.Name ?? "jogo"}' salvo.";
+        });
+    }
+
+    /// <summary>Chamado ao fechar a janela principal — libera o timer do screenshot automático.</summary>
+    public void Shutdown() => _autoScreenshotScheduler.Dispose();
+
+    private void OpenScreenshotsFolder(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        var folder = _screenshotService.GetGameScreenshotsDirectory(gameViewModel.Game);
+        Directory.CreateDirectory(folder);
+        Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
     }
 
     private void RefreshLibrary()
@@ -109,6 +198,7 @@ public class MainViewModel : ObservableObject
     public void RemoveGame(GameViewModel gameViewModel)
     {
         _sessionRepository.DeleteByGame(gameViewModel.Game.Id);
+        _screenshotRepository.DeleteByGame(gameViewModel.Game.Id);
         _gameRepository.Delete(gameViewModel.Game.Id);
 
         LoadFromDatabase();

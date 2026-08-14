@@ -1,0 +1,13 @@
+using GameLauncher.Core.Entities;
+
+namespace GameLauncher.Core.Interfaces;
+
+public interface IScreenshotRepository
+{
+    void Add(Screenshot screenshot);
+
+    IReadOnlyList<Screenshot> GetByGame(Guid gameId);
+
+    /// <summary>Remove os registros de screenshot de um jogo (usado ao remover o jogo da biblioteca). Não apaga os arquivos de imagem.</summary>
+    void DeleteByGame(Guid gameId);
+}
