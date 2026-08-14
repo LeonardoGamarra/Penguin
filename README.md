@@ -17,18 +17,31 @@ tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
   background, confirmando pelo caminho completo do executável — não só
   pelo nome — para não confundir jogos diferentes).
 - ✅ Persistência em SQLite local (`%LOCALAPPDATA%\GameLauncher\gamelauncher.db`).
-- ✅ UI mínima em WPF: lista de jogos, botão "Jogar", tempo total por jogo.
-- ✅ Jogos avulsos: adicionar manualmente qualquer `.exe` (jogos fora de
-  qualquer plataforma, ex.: instalados via disco), e remover jogos da
-  biblioteca (não desinstala nada, só tira do nosso controle).
-- ✅ Calendário de rotina gamer: janela separada com navegação por dia,
-  jogos ordenados do mais jogado pro menos jogado naquele dia. Ainda sem
-  polimento visual (funcional primeiro, bonito depois).
+- ✅ Jogos avulsos: adicionar manualmente qualquer `.exe` (card "Adicionar
+  Jogo" no final da grade), renomear (clique direito, jogos manuais) e
+  remover jogos da biblioteca (não desinstala nada, só tira do nosso
+  controle).
 - ✅ Screenshots: manual via atalho global (`Ctrl+Alt+F9`, funciona mesmo
   com o jogo em foco) e automático em intervalo configurável (5/10/15/30/60
   min) enquanto algum jogo estiver rodando. Guardados em pasta por jogo
-  (`%LOCALAPPDATA%\GameLauncher\Screenshots\<nome do jogo>`), acessível
-  pelo botão "Screenshots" na lista. Ver nota de limitação de cor abaixo.
+  (`%LOCALAPPDATA%\GameLauncher\Screenshots\<nome do jogo>`). Ver nota de
+  limitação de cor abaixo.
+- ✅ **Interface redesenhada**: janela única com barra lateral
+  (Biblioteca/Calendário/Configurações), tema escuro completo (dropdowns,
+  scrollbar, barra de título via `DwmSetWindowAttribute`), grade de capas
+  com hover (zoom + nome sobre gradiente), página de detalhes por jogo
+  (clique esquerdo — capa, descrição vinda da Steam, screenshots
+  capturadas, jogar/remover), clique do meio lança o jogo direto sem abrir
+  a página. Configurações reúne atualizar biblioteca, screenshot
+  automático e a API key da SteamGridDB.
+- ✅ Capas de jogo: Steam via CDN pública (grátis, sem key); com uma API
+  key da SteamGridDB configurada (Configurações), ela passa a decidir a
+  capa de **todos** os jogos, Steam incluída (mais confiável — download
+  verificado, não só uma URL que pode falhar em silêncio). Busca automática
+  ao abrir o app, cacheada localmente (`%LOCALAPPDATA%\GameLauncher\Covers`).
+- ⏳ Calendário de rotina gamer: funcional (navegação por dia, jogos
+  ordenados por tempo), mas ainda com o visual simples de quando foi
+  feito — é a próxima parte do redesign.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -98,8 +111,8 @@ dotnet build
 dotnet run --project src/GameLauncher.App
 ```
 
-Na primeira execução, clique em **"Atualizar biblioteca"** para escanear
-seus jogos instalados. Depois é só clicar em **"Jogar"** — o tempo de jogo
+A biblioteca escaneia sozinha ao abrir o app. Clique num jogo pra ver a
+página de detalhes (ou clique do meio pra jogar direto) — o tempo de jogo
 é contabilizado automaticamente em segundo plano enquanto o app estiver
 aberto.
 
@@ -111,17 +124,16 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. Galeria de screenshots dentro do próprio app (hoje só abre a pasta no
-   Explorer) — faz mais sentido junto com a passada de design.
-2. Capa/ícone dos jogos na lista (hoje `CoverImagePath` já existe no
-   modelo, só falta popular e exibir).
-3. Passada de design/UX agora que as features principais estão prontas —
-   hoje a UI é só funcional.
-4. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+1. **Redesign do Calendário**, seguindo o mesmo tratamento visual que a
+   Biblioteca já recebeu (a próxima branch).
+2. Galeria de screenshots dentro do próprio app fora da página de
+   detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
+   jogo por jogo).
+3. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-5. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+4. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT
