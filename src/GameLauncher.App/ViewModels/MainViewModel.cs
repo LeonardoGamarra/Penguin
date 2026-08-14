@@ -233,6 +233,24 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// A fonte da verdade é o próprio registro do Windows (ver
+    /// WindowsStartupManager), não um bool salvo em settings.json -- assim
+    /// não tem como o app "achar" que está ligado enquanto o valor foi
+    /// removido por fora (ex.: usuário mexeu no msconfig).
+    /// </summary>
+    private bool _startWithWindows = WindowsStartupManager.IsEnabled();
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            SetField(ref _startWithWindows, value);
+            WindowsStartupManager.SetEnabled(value);
+            StatusMessage = Loc.Instance[value ? "Status_StartWithWindowsEnabled" : "Status_StartWithWindowsDisabled"];
+        }
+    }
+
     public MainViewModel(
         IReadOnlyList<IPlatformScanner> scanners,
         IReadOnlyList<IGameLauncher> launchers,
@@ -512,8 +530,19 @@ public class MainViewModel : ObservableObject
         });
     }
 
-    /// <summary>Chamado ao fechar a janela principal — libera o timer do screenshot automático.</summary>
-    public void Shutdown() => _autoScreenshotScheduler.Dispose();
+    /// <summary>
+    /// Chamado só na saída de verdade do app (menu "Sair" da bandeja, ver
+    /// MainWindow.ExitApplication) -- libera o timer do screenshot
+    /// automático e para o ProcessWatcher. NÃO é chamado quando a janela
+    /// só é escondida (ir pra bandeja): o tracking de tempo e o
+    /// screenshot automático precisam continuar rodando normalmente
+    /// enquanto o app estiver de pé, mesmo sem a janela visível.
+    /// </summary>
+    public void Shutdown()
+    {
+        _autoScreenshotScheduler.Dispose();
+        _processWatcher.Stop();
+    }
 
     private void ShowGameDetail(GameViewModel? gameViewModel)
     {

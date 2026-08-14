@@ -1,5 +1,8 @@
+using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.App.Localization;
 using GameLauncher.App.ViewModels;
@@ -22,6 +25,16 @@ public partial class MainWindow : Window
 {
     private readonly ShellViewModel _viewModel;
     private GlobalHotkey? _screenshotHotkey;
+    private System.Windows.Forms.NotifyIcon? _trayIcon;
+
+    /// <summary>
+    /// True só depois de "Sair" ser escolhido de verdade (menu da bandeja)
+    /// -- diferencia isso de um clique no X da janela, que agora só
+    /// esconde (ver OnClosing). Sem essa distinção, Application.Shutdown()
+    /// (que tenta fechar as janelas ainda abertas) reentraria em
+    /// OnClosing e cancelaria o próprio fechamento que ele mesmo pediu.
+    /// </summary>
+    private bool _isExiting;
 
     public MainWindow()
     {
@@ -31,7 +44,16 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         SourceInitialized += OnSourceInitialized;
-        Closed += OnClosed;
+        Closing += OnClosing;
+
+        // Força a criação do handle nativo da janela mesmo sem mostrá-la
+        // (ver App.OnStartup) -- SourceInitialized (que registra o atalho
+        // global e o tema escuro da barra de título) só dispara depois
+        // disso, e o atalho de screenshot precisa continuar funcionando
+        // mesmo iniciando direto na bandeja.
+        _ = new WindowInteropHelper(this).EnsureHandle();
+
+        InitializeTrayIcon();
     }
 
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
@@ -61,10 +83,134 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    /// <summary>
+    /// Clicar no X da janela não fecha o app mais -- só esconde pra
+    /// bandeja, igual Steam/Epic/GOG/EA. Sair de verdade é só pelo menu
+    /// da bandeja (ver ExitApplication), que seta _isExiting antes de
+    /// pedir o fechamento de verdade -- é o que deixa esse handler passar
+    /// direto (sem cancelar) quando é essa a intenção.
+    /// </summary>
+    private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_isExiting)
+            return;
+
+        e.Cancel = true;
+        Hide();
+    }
+
+    /// <summary>
+    /// Monta o ícone da bandeja (sempre presente, independente de ter
+    /// iniciado minimizado ou não) com um menu de clique direito pra abrir
+    /// a janela de volta ou sair do app de verdade.
+    /// </summary>
+    private void InitializeTrayIcon()
+    {
+        var openItem = new System.Windows.Forms.ToolStripMenuItem(Loc.Instance["Tray_Open"]);
+        openItem.Click += (_, _) => ShowMainWindow();
+
+        var exitItem = new System.Windows.Forms.ToolStripMenuItem(Loc.Instance["Tray_Exit"]);
+        exitItem.Click += (_, _) => ExitApplication();
+
+        var contextMenu = new System.Windows.Forms.ContextMenuStrip();
+        contextMenu.Items.Add(openItem);
+        contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        contextMenu.Items.Add(exitItem);
+
+        // O ToolStripMenuItem não é um binding do WPF -- precisa
+        // retraduzir o texto na mão quando o idioma mudar.
+        Loc.Instance.LanguageChanged += (_, _) =>
+        {
+            openItem.Text = Loc.Instance["Tray_Open"];
+            exitItem.Text = Loc.Instance["Tray_Exit"];
+        };
+
+        var icon = LoadTrayIcon();
+
+        _trayIcon = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = icon,
+            Text = "Penguin",
+            Visible = true,
+            ContextMenuStrip = contextMenu,
+        };
+        _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+    }
+
+    /// <summary>
+    /// Gera o ícone da bandeja a partir do PNG de verdade (Assets\penguin_icon.png,
+    /// já embutido pro título da janela) em vez do .ico (Assets\app.ico) --
+    /// esse .ico só tem UM frame, de 256x256, sem nenhuma versão pequena
+    /// embutida. Tanto Icon.ExtractAssociatedIcon(exePath) quanto
+    /// new Icon(stream, 16, 16) pedem pro GDI+ escalar esse frame gigante
+    /// pra 16x16 na unha, e o resultado sai um quadrado preto em vez do
+    /// ícone de verdade. Redesenhando o PNG num Bitmap pequeno com
+    /// interpolação de alta qualidade (bicúbica) a gente contorna isso e
+    /// ainda fica com um ícone mais nítido que downscale automático de
+    /// .ico faria.
+    /// </summary>
+    private static System.Drawing.Icon LoadTrayIcon()
+    {
+        try
+        {
+            var resourceInfo = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/penguin_icon.png"));
+            if (resourceInfo is not null)
+            {
+                using var stream = resourceInfo.Stream;
+                using var source = new System.Drawing.Bitmap(stream);
+                using var resized = new System.Drawing.Bitmap(32, 32);
+
+                using (var graphics = System.Drawing.Graphics.FromImage(resized))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+                    graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                    graphics.DrawImage(source, 0, 0, 32, 32);
+                }
+
+                // Icon.FromHandle não é dono do HICON nativo (teoricamente
+                // precisaria de DestroyIcon explícito) -- mas como isso só
+                // roda uma vez, pro ícone que vive o app inteiro, o SO
+                // recupera esse handle sozinho ao processo terminar; não
+                // vale a complicação de um P/Invoke só pra isso.
+                return System.Drawing.Icon.FromHandle(resized.GetHicon());
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException)
+        {
+            // PNG corrompido/formato inesperado -- cai no ícone genérico
+            // abaixo em vez de derrubar o app por causa do ícone da bandeja.
+        }
+
+        return System.Drawing.SystemIcons.Application;
+    }
+
+    private void ShowMainWindow()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>
+    /// Único caminho de saída de verdade do app -- fecha tudo que roda em
+    /// background (tracking de tempo, screenshot automático), tira o
+    /// ícone da bandeja e só então derruba o processo. ShutdownMode
+    /// "OnExplicitShutdown" (ver App.xaml) garante que nada além disso
+    /// aciona o fechamento sozinho.
+    /// </summary>
+    private void ExitApplication()
+    {
+        if (_isExiting)
+            return;
+        _isExiting = true;
+
+        _trayIcon?.Dispose();
+        _trayIcon = null;
         _screenshotHotkey?.Dispose();
         _viewModel.Library.Shutdown();
+
+        System.Windows.Application.Current.Shutdown();
     }
 
     /// <summary>

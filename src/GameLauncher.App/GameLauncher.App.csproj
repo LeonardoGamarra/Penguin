@@ -6,6 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
+    <!-- Só pra NotifyIcon (ícone da bandeja): não tem equivalente nativo
+         no WPF, e reescrever isso à mão via Shell_NotifyIcon (Win32) não
+         vale o esforço quando o WinForms já resolve certinho e os dois
+         convivem sem problema no mesmo projeto. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>GameLauncher.App</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- Nome do produto exibido no Explorer (propriedades do .exe, tooltip
@@ -22,6 +27,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- UseWindowsForms adiciona "global using System.Windows.Forms"
+         automaticamente, que colide com tipos do WPF de mesmo nome
+         (Application, UserControl, ...) espalhados pelo projeto inteiro.
+         Removido de propósito: onde precisamos de WinForms (NotifyIcon,
+         ícone da bandeja) o código já usa o nome totalmente qualificado. -->
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- penguin_icon.png já é o PNG de verdade usado no título da janela
+         e agora também na bandeja (ver MainWindow.LoadTrayIcon).
+         Assets\app.ico (usado só como ApplicationIcon acima, pro ícone do
+         próprio .exe) não precisa virar Resource: só tem um frame gigante
+         de 256x256, sem versão pequena, e escalar ele na unha pro
+         tamanho da bandeja é exatamente o que dava no quadrado preto. -->
     <Resource Include="Assets\penguin_icon.png" />
   </ItemGroup>
 
