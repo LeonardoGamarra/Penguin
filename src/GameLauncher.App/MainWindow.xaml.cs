@@ -1,8 +1,11 @@
 using System.Windows;
+using System.Windows.Input;
+using GameLauncher.App.Infrastructure;
 using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
+using GameLauncher.Infrastructure.Screenshots;
 using Microsoft.Win32;
 using EaPlatform = GameLauncher.Infrastructure.Platforms.Ea;
 using EpicPlatform = GameLauncher.Infrastructure.Platforms.Epic;
@@ -17,6 +20,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
+    private GlobalHotkey? _screenshotHotkey;
 
     public MainWindow()
     {
@@ -29,8 +33,36 @@ public partial class MainWindow : Window
         _gameRepository = new GameRepository(connectionString);
         _sessionRepository = new SessionRepository(connectionString);
 
-        _viewModel = BuildMainViewModel(_gameRepository, _sessionRepository);
+        _viewModel = BuildMainViewModel(connectionString, _gameRepository, _sessionRepository);
         DataContext = _viewModel;
+
+        SourceInitialized += OnSourceInitialized;
+        Closed += OnClosed;
+    }
+
+    /// <summary>
+    /// O atalho global só pode ser registrado depois que a janela já tem
+    /// um handle nativo do Windows — por isso aqui, não no construtor.
+    /// </summary>
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        try
+        {
+            _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.Control | ModifierKeys.Alt, Key.F9);
+            _screenshotHotkey.Pressed += () => _viewModel.CaptureManualScreenshot();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Ex.: combinação já usada por outro programa -- não é fatal,
+            // só o atalho manual de screenshot fica indisponível.
+            _viewModel.StatusMessage = $"Atalho de screenshot (Ctrl+Alt+F9) não pôde ser registrado: {ex.Message}";
+        }
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _screenshotHotkey?.Dispose();
+        _viewModel.Shutdown();
     }
 
     private void OnOpenCalendarClick(object sender, RoutedEventArgs e)
@@ -39,11 +71,6 @@ public partial class MainWindow : Window
         calendarWindow.Show();
     }
 
-    /// <summary>
-    /// Escolher o arquivo e nomear o jogo são interações de UI (diálogos),
-    /// então ficam aqui no code-behind — o ViewModel só recebe o resultado
-    /// já pronto via AddManualGame().
-    /// </summary>
     private void OnAddManualGameClick(object sender, RoutedEventArgs e)
     {
         var fileDialog = new OpenFileDialog
@@ -71,7 +98,7 @@ public partial class MainWindow : Window
 
         var result = MessageBox.Show(
             this,
-            $"Remover '{gameViewModel.Name}' da biblioteca? Isso não desinstala o jogo, só tira ele do nosso controle (incluindo o histórico de tempo jogado).",
+            $"Remover '{gameViewModel.Name}' da biblioteca? Isso não desinstala o jogo, só tira ele do nosso controle (incluindo o histórico de tempo jogado e screenshots).",
             "Remover jogo",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
@@ -85,7 +112,7 @@ public partial class MainWindow : Window
     /// para o tamanho atual do projeto). Se a lista de dependências crescer
     /// muito, é aqui que entraria Microsoft.Extensions.DependencyInjection.
     /// </summary>
-    private static MainViewModel BuildMainViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository)
+    private static MainViewModel BuildMainViewModel(string connectionString, IGameRepository gameRepository, ISessionRepository sessionRepository)
     {
         var scanners = new List<IPlatformScanner>
         {
@@ -104,6 +131,15 @@ public partial class MainWindow : Window
         };
         IProcessWatcher processWatcher = new ProcessWatcher();
 
-        return new MainViewModel(scanners, launchers, gameRepository, sessionRepository, processWatcher);
+        IScreenshotRepository screenshotRepository = new ScreenshotRepository(connectionString);
+        var screenshotsRootDirectory = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameLauncher", "Screenshots");
+        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
+        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService);
+
+        return new MainViewModel(
+            scanners, launchers, gameRepository, sessionRepository, processWatcher,
+            screenshotRepository, screenshotService, autoScreenshotScheduler);
     }
 }

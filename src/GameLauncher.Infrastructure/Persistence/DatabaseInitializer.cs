@@ -47,6 +47,15 @@ public static class DatabaseInitializer
 
             CREATE INDEX IF NOT EXISTS idx_sessions_game_id ON game_sessions(game_id);
             CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON game_sessions(started_at);
+
+            CREATE TABLE IF NOT EXISTS screenshots (
+                id TEXT PRIMARY KEY,
+                game_id TEXT NOT NULL REFERENCES games(id),
+                taken_at TEXT NOT NULL,
+                file_path TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_screenshots_game_id ON screenshots(game_id);
             """;
         command.ExecuteNonQuery();
     }
