@@ -10,5 +10,12 @@ public enum Platform
     Steam,
     EpicGames,
     Gog,
-    Ea
+    Ea,
+
+    /// <summary>
+    /// Jogo adicionado manualmente pelo usuário, fora de qualquer scanner
+    /// automático (ex.: instalado via disco/instalador próprio, sem
+    /// registro em nenhuma das outras plataformas).
+    /// </summary>
+    Manual
 }

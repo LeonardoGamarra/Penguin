@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
@@ -73,6 +74,47 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
         StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
+    }
+
+    /// <summary>
+    /// Registra um jogo apontado manualmente pelo usuário (fora de
+    /// qualquer scanner automático) e recarrega a biblioteca. A escolha do
+    /// arquivo/nome é responsabilidade da UI (code-behind) — o ViewModel só
+    /// recebe o resultado já validado.
+    /// </summary>
+    public void AddManualGame(string executablePath, string name)
+    {
+        var game = new Game
+        {
+            Name = name,
+            Platform = Platform.Manual,
+            PlatformGameId = executablePath,
+            ExecutablePath = executablePath,
+            ProcessName = Path.GetFileName(executablePath),
+        };
+
+        _gameRepository.Upsert(game);
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"'{name}' adicionado à biblioteca.";
+    }
+
+    /// <summary>
+    /// Remove o jogo do launcher (não desinstala nada, só tira do nosso
+    /// controle) e apaga o histórico de sessões dele junto, pra não deixar
+    /// dados órfãos no banco. A confirmação com o usuário é responsabilidade
+    /// da UI, antes de chamar este método.
+    /// </summary>
+    public void RemoveGame(GameViewModel gameViewModel)
+    {
+        _sessionRepository.DeleteByGame(gameViewModel.Game.Id);
+        _gameRepository.Delete(gameViewModel.Game.Id);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"'{gameViewModel.Name}' removido da biblioteca.";
     }
 
     private void LoadFromDatabase()

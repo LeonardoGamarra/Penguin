@@ -70,6 +70,18 @@ public class GameRepository : IGameRepository
         return reader.Read() ? ReadGame(reader) : null;
     }
 
+    public void Delete(Guid id)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM games WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+
+        command.ExecuteNonQuery();
+    }
+
     private static Game ReadGame(SqliteDataReader reader) => new()
     {
         Id = Guid.Parse(reader.GetString(0)),
