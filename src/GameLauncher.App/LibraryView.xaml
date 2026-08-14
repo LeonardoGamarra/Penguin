@@ -135,8 +135,8 @@
                     </Style>
                 </Border.Style>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="+" FontSize="36" HorizontalAlignment="Center" Opacity="0.6"/>
-                    <TextBlock Text="Adicionar Jogo" HorizontalAlignment="Center" Opacity="0.6" Margin="0,4,0,0"/>
+                    <TextBlock Text="+" FontSize="36" HorizontalAlignment="Center" Foreground="#CCCCCC"/>
+                    <TextBlock Text="Adicionar Jogo" HorizontalAlignment="Center" Foreground="#CCCCCC" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
         </DataTemplate>

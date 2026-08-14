@@ -15,7 +15,11 @@ namespace GameLauncher.App.ViewModels;
 public class CalendarViewModel : ObservableObject
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
-    private static readonly string[] Medals = { "🥇", "🥈", "🥉" };
+
+    // WPF não renderiza emoji colorido em TextBlock/Run (usa glyph
+    // monocromático da fonte de fallback) — por isso o ranking usa uma
+    // bolinha colorida com essas cores em vez de emoji de medalha.
+    private static readonly string[] MedalColors = { "#FFD700", "#C0C0C0", "#CD7F32" };
 
     /// <summary>Quantos jogos mostrar por dia antes de resumir em "+N jogos".</summary>
     private const int GamesShownPerDay = 3;
@@ -254,7 +258,7 @@ public class CalendarViewModel : ObservableObject
         for (var i = 0; i < Math.Min(TopGamesShownInPeriod, orderedGames.Count); i++)
         {
             var (gameId, duration) = orderedGames[i];
-            TopGamesInPeriod.Add(new GameDistributionViewModel(Medals[i], GameName(games, gameId), duration));
+            TopGamesInPeriod.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
         }
         OtherGamesCount = Math.Max(0, orderedGames.Count - TopGamesShownInPeriod);
     }
@@ -365,14 +369,16 @@ public class DayBarViewModel
 /// <summary>Um item no ranking "jogos mais jogados no período".</summary>
 public class GameDistributionViewModel
 {
-    public GameDistributionViewModel(string medal, string gameName, TimeSpan duration)
+    public GameDistributionViewModel(int rank, string medalColor, string gameName, TimeSpan duration)
     {
-        Medal = medal;
+        Rank = rank;
+        MedalColor = medalColor;
         GameName = gameName;
         Duration = duration;
     }
 
-    public string Medal { get; }
+    public int Rank { get; }
+    public string MedalColor { get; }
     public string GameName { get; }
     public TimeSpan Duration { get; }
     public string DurationFormatted => CalendarViewModel.FormatDuration(Duration);

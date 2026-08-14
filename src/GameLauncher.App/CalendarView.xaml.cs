@@ -28,27 +28,19 @@ public partial class CalendarView : UserControl
     {
         try
         {
-            FileLogger.Log("[CalendarView] OnDayClick disparado.");
-
             if (DataContext is not CalendarViewModel viewModel)
-            {
-                FileLogger.Log("[CalendarView] DataContext não é CalendarViewModel.");
                 return;
-            }
-
             if (((FrameworkElement)sender).DataContext is not CalendarDayViewModel day)
-            {
-                FileLogger.Log("[CalendarView] sender.DataContext não é CalendarDayViewModel.");
                 return;
-            }
+
+            // Dias futuros ainda não têm nenhum dado — não faz sentido
+            // selecionar (nem entrar na estatística) algo que não aconteceu.
+            if (day.IsFuture)
+                return;
 
             var isCtrlHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
             var isShiftHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-            FileLogger.Log($"[CalendarView] Selecionando dia {day.Date:yyyy-MM-dd} (ctrl={isCtrlHeld}, shift={isShiftHeld}).");
-
             viewModel.SelectDay(day.Date, isCtrlHeld, isShiftHeld);
-
-            FileLogger.Log("[CalendarView] SelectDay retornou sem exceção.");
         }
         catch (Exception ex)
         {
@@ -64,14 +56,11 @@ public partial class CalendarView : UserControl
     /// </summary>
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        FileLogger.Log("[CalendarView] SelectionChanged recebido, agendando scroll até StatsPanel.");
-
         Dispatcher.BeginInvoke(new Action(() =>
         {
             try
             {
                 StatsPanel.BringIntoView();
-                FileLogger.Log("[CalendarView] BringIntoView concluído.");
             }
             catch (Exception ex)
             {
