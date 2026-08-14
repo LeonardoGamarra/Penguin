@@ -1,7 +1,7 @@
 <Window x:Class="GameLauncher.App.AddManualGameWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Adicionar jogo" Height="180" Width="420"
+        Title="Adicionar jogo" Width="420" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         Background="#1E1E1E">
