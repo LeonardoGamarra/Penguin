@@ -24,6 +24,8 @@ public class MainViewModel : ObservableObject
     private readonly GameScreenshotService _screenshotService;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
     private readonly ISteamDescriptionService _descriptionService;
+    private readonly ICoverArtService _coverArtService;
+    private readonly IAppSettingsStore _settingsStore;
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
 
@@ -39,6 +41,15 @@ public class MainViewModel : ObservableObject
     public RelayCommand<GameViewModel> LaunchGameCommand { get; }
     public RelayCommand<GameViewModel> OpenScreenshotsFolderCommand { get; }
     public RelayCommand<GameViewModel> ShowGameDetailCommand { get; }
+    public RelayCommand SaveSteamGridDbApiKeyCommand { get; }
+    public RelayCommand FetchMissingCoverArtCommand { get; }
+
+    private string _steamGridDbApiKey = string.Empty;
+    public string SteamGridDbApiKey
+    {
+        get => _steamGridDbApiKey;
+        set => SetField(ref _steamGridDbApiKey, value);
+    }
 
     private GameDetailViewModel? _selectedGameDetail;
     public GameDetailViewModel? SelectedGameDetail
@@ -179,7 +190,9 @@ public class MainViewModel : ObservableObject
         IScreenshotRepository screenshotRepository,
         GameScreenshotService screenshotService,
         AutoScreenshotScheduler autoScreenshotScheduler,
-        ISteamDescriptionService descriptionService)
+        ISteamDescriptionService descriptionService,
+        ICoverArtService coverArtService,
+        IAppSettingsStore settingsStore)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
@@ -190,11 +203,17 @@ public class MainViewModel : ObservableObject
         _screenshotService = screenshotService;
         _autoScreenshotScheduler = autoScreenshotScheduler;
         _descriptionService = descriptionService;
+        _coverArtService = coverArtService;
+        _settingsStore = settingsStore;
 
         RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
         LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
         ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
+        SaveSteamGridDbApiKeyCommand = new RelayCommand(SaveSteamGridDbApiKey);
+        FetchMissingCoverArtCommand = new RelayCommand(FetchMissingCoverArt);
+
+        _steamGridDbApiKey = _settingsStore.Load().SteamGridDbApiKey ?? string.Empty;
 
         GamesView = CollectionViewSource.GetDefaultView(Games);
         GamesView.Filter = FilterGame;
@@ -219,8 +238,10 @@ public class MainViewModel : ObservableObject
 
         _autoScreenshotScheduler.ScreenshotCaptured += OnAutoScreenshotCaptured;
 
-        LoadFromDatabase();
-        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        // Atualiza a biblioteca já na inicialização, não só quando o
+        // usuário clica manualmente — RefreshLibrary() já cuida de
+        // carregar do banco e reescanear as plataformas.
+        RefreshLibrary();
         _processWatcher.Start();
     }
 
@@ -251,6 +272,63 @@ public class MainViewModel : ObservableObject
                 GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.Name), ListSortDirection.Ascending));
                 break;
         }
+    }
+
+    private void SaveSteamGridDbApiKey()
+    {
+        _settingsStore.Save(new AppSettings { SteamGridDbApiKey = SteamGridDbApiKey });
+        StatusMessage = "API key da SteamGridDB salva.";
+    }
+
+    /// <summary>
+    /// Busca capa (via SteamGridDB) só dos jogos que não são da Steam e
+    /// ainda não têm uma — roda em background, um jogo de cada vez, com
+    /// uma pequena pausa entre chamadas por educação com o limite de
+    /// requisições da API.
+    /// </summary>
+    private void FetchMissingCoverArt()
+    {
+        if (string.IsNullOrWhiteSpace(SteamGridDbApiKey))
+        {
+            StatusMessage = "Configure a API key da SteamGridDB antes de buscar capas (ver Configurações).";
+            return;
+        }
+
+        var targets = Games
+            .Where(g => g.Game.Platform != Platform.Steam && string.IsNullOrWhiteSpace(g.Game.CoverImagePath))
+            .ToList();
+
+        if (targets.Count == 0)
+        {
+            StatusMessage = "Todos os jogos elegíveis já têm capa.";
+            return;
+        }
+
+        StatusMessage = $"Buscando capas para {targets.Count} jogo(s)...";
+
+        Task.Run(async () =>
+        {
+            var foundCount = 0;
+            foreach (var gameViewModel in targets)
+            {
+                var coverPath = await _coverArtService.FindCoverImagePathAsync(gameViewModel.Game);
+                if (coverPath is not null)
+                {
+                    gameViewModel.Game.CoverImagePath = coverPath;
+                    _gameRepository.Upsert(gameViewModel.Game);
+                    foundCount++;
+                }
+
+                await Task.Delay(150);
+            }
+
+            RunOnUiThread(() =>
+            {
+                LoadFromDatabase();
+                _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+                StatusMessage = $"Capas encontradas para {foundCount} de {targets.Count} jogo(s).";
+            });
+        });
     }
 
     /// <summary>Disparado pelo atalho global de screenshot (ver GlobalHotkey) — tira foto de todos os jogos em execução no momento.</summary>

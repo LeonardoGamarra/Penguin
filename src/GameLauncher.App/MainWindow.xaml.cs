@@ -3,9 +3,11 @@ using System.Windows.Input;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.CoverArt;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
 using GameLauncher.Infrastructure.Screenshots;
+using GameLauncher.Infrastructure.Settings;
 using GameLauncher.Infrastructure.Steam;
 using EaPlatform = GameLauncher.Infrastructure.Platforms.Ea;
 using EpicPlatform = GameLauncher.Infrastructure.Platforms.Epic;
@@ -103,9 +105,20 @@ public partial class MainWindow : Window
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService);
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
+        var settingsFilePath = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameLauncher", "settings.json");
+        IAppSettingsStore settingsStore = new JsonAppSettingsStore(settingsFilePath);
+
+        var coversCacheDirectory = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameLauncher", "Covers");
+        ICoverArtService coverArtService = new SteamGridDbCoverArtService(settingsStore, coversCacheDirectory);
+
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
-            screenshotRepository, screenshotService, autoScreenshotScheduler, descriptionService);
+            screenshotRepository, screenshotService, autoScreenshotScheduler, descriptionService,
+            coverArtService, settingsStore);
 
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository);
 

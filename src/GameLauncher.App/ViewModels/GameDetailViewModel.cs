@@ -54,13 +54,15 @@ public class GameDetailViewModel : ObservableObject
         RemoveCommand = new RelayCommand(remove);
         BackCommand = new RelayCommand(back);
 
-        if (game.Game.Platform == CorePlatform.Steam)
-            _ = LoadDescriptionAsync(descriptionService, game.Game.PlatformGameId);
+        var descriptionTask = game.Game.Platform == CorePlatform.Steam
+            ? descriptionService.GetDescriptionAsync(game.Game.PlatformGameId)
+            : descriptionService.SearchDescriptionByNameAsync(game.Game.Name);
+        _ = LoadDescriptionAsync(descriptionTask);
     }
 
-    private async Task LoadDescriptionAsync(ISteamDescriptionService descriptionService, string appId)
+    private async Task LoadDescriptionAsync(Task<string?> descriptionTask)
     {
-        var description = await descriptionService.GetDescriptionAsync(appId);
+        var description = await descriptionTask;
 
         // TextBlock preserva espaços quando o texto vem de binding (só o
         // XAML literal é que é aparado), então dá pra simular um recuo de

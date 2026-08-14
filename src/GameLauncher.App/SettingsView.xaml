@@ -16,7 +16,14 @@
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="#DDDDDD"/>
         </Style>
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#2D2D30"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#555"/>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
@@ -47,6 +54,22 @@
                 </StackPanel>
                 <TextBlock Text="Atalho manual: Ctrl+Alt+F9 (funciona mesmo com o jogo em foco)."
                            Opacity="0.6" FontSize="11" Margin="0,10,0,0"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource SectionBlock}">
+                <TextBlock Text="Capas de jogos (SteamGridDB)" Style="{StaticResource SectionTitle}"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,10">
+                    <Run Text="Jogos da Steam já têm capa automática. Pra Epic/GOG/EA/manuais, cole aqui uma API key gratuita da "/>
+                    <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api" RequestNavigate="OnSteamGridDbLinkClick">steamgriddb.com</Hyperlink>
+                    <Run Text=" (crie uma conta, faça login com Steam, e gere a key em Preferences &gt; API)."/>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="360" Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Button Content="Salvar key" Command="{Binding SaveSteamGridDbApiKeyCommand}" Margin="8,0,0,0"/>
+                </StackPanel>
+                <Button Content="Buscar capas faltando" Command="{Binding FetchMissingCoverArtCommand}" Margin="0,10,0,0"/>
+                <TextBlock Text="Procura capa só dos jogos que não são da Steam e ainda não têm uma. Pode demorar um pouco dependendo de quantos jogos faltam."
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">
