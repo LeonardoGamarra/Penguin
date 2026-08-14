@@ -1,0 +1,223 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using GameLauncher.App.Infrastructure;
+using GameLauncher.Core.Entities;
+using GameLauncher.Core.Interfaces;
+
+namespace GameLauncher.App.ViewModels;
+
+/// <summary>
+/// Galeria de screenshots ("Memórias") de todos os jogos, fora da página
+/// de detalhes -- busca por jogo, agrupado por jogo (mais recente
+/// primeiro), com um visualizador em tela cheia dentro do próprio app
+/// (clique numa miniatura) e navegação entre as fotos visíveis no momento.
+/// </summary>
+public class MemoriesViewModel : ObservableObject
+{
+    private readonly IGameRepository _gameRepository;
+    private readonly IScreenshotRepository _screenshotRepository;
+
+    private List<GameMemoryGroupViewModel> _allGroups = new();
+
+    public ObservableCollection<GameMemoryGroupViewModel> Groups { get; } = new();
+
+    public RelayCommand<MemoryScreenshotViewModel> OpenViewerCommand { get; }
+    public RelayCommand CloseViewerCommand { get; }
+    public RelayCommand PreviousCommand { get; }
+    public RelayCommand NextCommand { get; }
+
+    private string _searchText = string.Empty;
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            SetField(ref _searchText, value);
+            ApplyFilter();
+        }
+    }
+
+    /// <summary>True quando não existe NENHUMA screenshot no app inteiro ainda -- distingue de "a busca não achou nada" (ver HasNoSearchResults).</summary>
+    public bool HasNoScreenshotsAtAll => _allGroups.Count == 0;
+
+    /// <summary>True quando existem screenshots, mas a busca atual não bateu com nenhum jogo.</summary>
+    public bool HasNoSearchResults => _allGroups.Count > 0 && Groups.Count == 0;
+
+    private MemoryScreenshotViewModel? _selectedScreenshot;
+    public MemoryScreenshotViewModel? SelectedScreenshot
+    {
+        get => _selectedScreenshot;
+        private set
+        {
+            SetField(ref _selectedScreenshot, value);
+            RaisePropertyChanged(nameof(IsViewerOpen));
+            RaisePropertyChanged(nameof(CanGoToPrevious));
+            RaisePropertyChanged(nameof(CanGoToNext));
+        }
+    }
+
+    public bool IsViewerOpen => SelectedScreenshot is not null;
+
+    public bool CanGoToPrevious => SelectedScreenshot is not null && FlatIndexOf(SelectedScreenshot) > 0;
+    public bool CanGoToNext => SelectedScreenshot is not null && FlatIndexOf(SelectedScreenshot) < FlatVisibleScreenshots.Count - 1;
+
+    public MemoriesViewModel(IGameRepository gameRepository, IScreenshotRepository screenshotRepository)
+    {
+        _gameRepository = gameRepository;
+        _screenshotRepository = screenshotRepository;
+
+        OpenViewerCommand = new RelayCommand<MemoryScreenshotViewModel>(vm => SelectedScreenshot = vm);
+        CloseViewerCommand = new RelayCommand(() => SelectedScreenshot = null);
+        PreviousCommand = new RelayCommand(() => Navigate(-1));
+        NextCommand = new RelayCommand(() => Navigate(1));
+
+        Load();
+    }
+
+    /// <summary>
+    /// Recarrega tudo do banco -- chamado toda vez que a aba Memórias é
+    /// aberta (ver ShellViewModel), não só na primeira vez, pra mostrar
+    /// screenshots tiradas depois que o app abriu sem precisar reiniciar.
+    /// </summary>
+    public void Refresh() => Load();
+
+    private void Load()
+    {
+        var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
+        var allScreenshots = _screenshotRepository.GetAll();
+
+        // Mesma limpeza de órfãos da página de detalhes (GameDetailViewModel):
+        // se o arquivo foi apagado manualmente do disco, o registro no
+        // banco fica pra trás -- filtra da lista e já aproveita pra
+        // remover o registro, pra não ficar checando ele pra sempre.
+        var validScreenshots = new List<Screenshot>();
+        foreach (var screenshot in allScreenshots)
+        {
+            if (File.Exists(screenshot.FilePath))
+                validScreenshots.Add(screenshot);
+            else
+                _screenshotRepository.Delete(screenshot.Id);
+        }
+
+        _allGroups = validScreenshots
+            .Where(s => games.ContainsKey(s.GameId))
+            .GroupBy(s => s.GameId)
+            // A ordem dentro de cada grupo já vem "mais recente primeiro"
+            // porque GetAll() ordena por taken_at DESC e GroupBy preserva
+            // a ordem original dos itens de cada grupo.
+            .Select(g => new GameMemoryGroupViewModel(games[g.Key].Name, g.Select(s => new MemoryScreenshotViewModel(s, games[g.Key].Name)).ToList()))
+            .OrderByDescending(g => g.LatestTakenAt)
+            .ToList();
+
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        Groups.Clear();
+
+        var matches = string.IsNullOrWhiteSpace(SearchText)
+            ? _allGroups
+            : _allGroups.Where(g => g.GameName.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+
+        foreach (var group in matches)
+            Groups.Add(group);
+
+        RaisePropertyChanged(nameof(HasNoScreenshotsAtAll));
+        RaisePropertyChanged(nameof(HasNoSearchResults));
+
+        // A foto aberta no visualizador pode ter saído da lista filtrada
+        // (busca mudou) -- fecha em vez de deixar um estado inconsistente.
+        if (SelectedScreenshot is not null && FlatIndexOf(SelectedScreenshot) < 0)
+            SelectedScreenshot = null;
+    }
+
+    private IReadOnlyList<MemoryScreenshotViewModel> FlatVisibleScreenshots =>
+        Groups.SelectMany(g => g.Screenshots).ToList();
+
+    private int FlatIndexOf(MemoryScreenshotViewModel screenshot)
+    {
+        var flat = FlatVisibleScreenshots;
+        for (var i = 0; i < flat.Count; i++)
+        {
+            if (ReferenceEquals(flat[i], screenshot))
+                return i;
+        }
+        return -1;
+    }
+
+    private void Navigate(int direction)
+    {
+        if (SelectedScreenshot is null)
+            return;
+
+        var flat = FlatVisibleScreenshots;
+        var index = FlatIndexOf(SelectedScreenshot);
+        var newIndex = index + direction;
+        if (index >= 0 && newIndex >= 0 && newIndex < flat.Count)
+            SelectedScreenshot = flat[newIndex];
+    }
+}
+
+/// <summary>Todas as screenshots de um mesmo jogo, exibidas juntas na galeria.</summary>
+public class GameMemoryGroupViewModel
+{
+    public GameMemoryGroupViewModel(string gameName, IReadOnlyList<MemoryScreenshotViewModel> screenshots)
+    {
+        GameName = gameName;
+        Screenshots = screenshots;
+    }
+
+    public string GameName { get; }
+    public IReadOnlyList<MemoryScreenshotViewModel> Screenshots { get; }
+
+    /// <summary>Screenshots já vêm ordenadas mais recente primeiro (ver MemoriesViewModel.Load) -- a mais recente do grupo decide a ordem dos grupos entre si.</summary>
+    public DateTime LatestTakenAt => Screenshots.Count > 0 ? Screenshots[0].TakenAtUtc : DateTime.MinValue;
+}
+
+/// <summary>Uma screenshot na galeria de Memórias -- miniatura pra grade, imagem em resolução maior (carregada só quando aberta) pro visualizador.</summary>
+public class MemoryScreenshotViewModel
+{
+    public string FilePath { get; }
+    public string GameName { get; }
+    public DateTime TakenAtUtc { get; }
+    public string TakenAtFormatted { get; }
+    public ImageSource? Thumbnail { get; }
+
+    private ImageSource? _fullImage;
+    /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
+    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
+
+    public MemoryScreenshotViewModel(Screenshot screenshot, string gameName)
+    {
+        FilePath = screenshot.FilePath;
+        GameName = gameName;
+        TakenAtUtc = screenshot.TakenAt;
+        TakenAtFormatted = screenshot.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+        Thumbnail = LoadImage(FilePath, decodePixelWidth: 320);
+    }
+
+    private static ImageSource? LoadImage(string filePath, int decodePixelWidth)
+    {
+        if (!File.Exists(filePath))
+            return null;
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = new Uri(filePath, UriKind.Absolute);
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = decodePixelWidth;
+            bitmap.EndInit();
+            if (bitmap.CanFreeze) bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+}

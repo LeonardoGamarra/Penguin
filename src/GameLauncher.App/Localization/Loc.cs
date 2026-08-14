@@ -58,6 +58,7 @@ public sealed class Loc : INotifyPropertyChanged
     {
         // Navegação (MainWindow)
         ["Nav_Library"] = "BIBLIOTECA",
+        ["Nav_Memories"] = "MEMÓRIAS",
         ["Nav_Calendar"] = "CALENDÁRIO",
         ["Nav_Settings"] = "CONFIGURAÇÕES",
         ["Shortcut_RegisterFailed"] = "Atalho de screenshot (Ctrl+Alt+F9) não pôde ser registrado: {0}",
@@ -117,6 +118,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Detail_RefreshingDescription"] = "Buscando...",
         ["Detail_NoDescription"] = "Nenhuma descrição encontrada.",
         ["Detail_Screenshots"] = "Screenshots",
+
+        // Memórias (galeria de screenshots)
+        ["Memories_SearchLabel"] = "Buscar jogo:",
+        ["Memories_SearchPlaceholder"] = "Nome do jogo...",
+        ["Memories_NoScreenshotsYet"] = "Nenhuma screenshot capturada ainda. Jogue algo com o Penguin aberto (manual: Ctrl+Alt+F9, ou automático nas Configurações) que elas aparecem aqui.",
+        ["Memories_NoSearchResults"] = "Nenhum jogo encontrado com esse nome.",
+        ["Memories_OpenExternally"] = "Abrir por fora",
+
         ["Detail_CampaignStart"] = "Começo de Campanha",
         ["Detail_CampaignComplete"] = "Concluir Campanha",
         ["Detail_CampaignCompletedReset"] = "Campanha Concluída! - Resetar?",
@@ -232,6 +241,7 @@ public sealed class Loc : INotifyPropertyChanged
     {
         // Navigation (MainWindow)
         ["Nav_Library"] = "LIBRARY",
+        ["Nav_Memories"] = "MEMORIES",
         ["Nav_Calendar"] = "CALENDAR",
         ["Nav_Settings"] = "SETTINGS",
         ["Shortcut_RegisterFailed"] = "Screenshot shortcut (Ctrl+Alt+F9) could not be registered: {0}",
@@ -291,6 +301,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Detail_RefreshingDescription"] = "Fetching...",
         ["Detail_NoDescription"] = "No description found.",
         ["Detail_Screenshots"] = "Screenshots",
+
+        // Memories (screenshot gallery)
+        ["Memories_SearchLabel"] = "Search game:",
+        ["Memories_SearchPlaceholder"] = "Game name...",
+        ["Memories_NoScreenshotsYet"] = "No screenshots captured yet. Play something with Penguin open (manual: Ctrl+Alt+F9, or automatic in Settings) and they'll show up here.",
+        ["Memories_NoSearchResults"] = "No game found with that name.",
+        ["Memories_OpenExternally"] = "Open externally",
+
         ["Detail_CampaignStart"] = "Start Campaign",
         ["Detail_CampaignComplete"] = "Complete Campaign",
         ["Detail_CampaignCompletedReset"] = "Campaign Completed! - Reset?",

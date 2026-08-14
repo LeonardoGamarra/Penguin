@@ -58,6 +58,8 @@ public partial class MainWindow : Window
 
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
 
+    private void OnMemoriesTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Memories;
+
     private void OnCalendarTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Calendar;
 
     private void OnSettingsTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Settings;
@@ -269,8 +271,9 @@ public partial class MainWindow : Window
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
             coverArtService, steamCdnCoverArtService, settingsStore);
 
+        var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository);
 
-        return new ShellViewModel(libraryViewModel, calendarViewModel);
+        return new ShellViewModel(libraryViewModel, memoriesViewModel, calendarViewModel);
     }
 }

@@ -49,6 +49,20 @@
                 </TextBlock.Style>
             </TextBlock>
 
+            <TextBlock Text="{Binding Path=[Nav_Memories], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnMemoriesTabClick">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMemoriesTabActive}" Value="True">
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
             <TextBlock Text="{Binding Path=[Nav_Calendar], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnCalendarTabClick">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
@@ -85,6 +99,8 @@
         <Grid Grid.Column="1" Grid.Row="0">
             <local:LibraryView DataContext="{Binding Library}"
                                 Visibility="{Binding DataContext.IsLibraryTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+            <local:MemoriesView DataContext="{Binding Memories}"
+                                 Visibility="{Binding DataContext.IsMemoriesTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
             <local:CalendarView DataContext="{Binding Calendar}"
                                  Visibility="{Binding DataContext.IsCalendarTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
             <local:SettingsView DataContext="{Binding Library}"
