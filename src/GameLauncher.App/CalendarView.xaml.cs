@@ -57,10 +57,13 @@ public partial class CalendarView : UserControl
             if (((FrameworkElement)sender).DataContext is not MonthTileViewModel tile)
                 return;
 
+            // Meses futuros ainda não têm nenhum dado — mesma regra dos dias futuros.
             if (tile.IsFuture)
                 return;
 
-            viewModel.DrillIntoMonth(tile.MonthStart);
+            var isCtrlHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            var isShiftHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            viewModel.SelectMonth(tile.MonthStart, isCtrlHeld, isShiftHeld);
         }
         catch (Exception ex)
         {

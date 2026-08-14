@@ -115,6 +115,10 @@
                                 <Setter Property="BorderBrush" Value="#3B82F6"/>
                                 <Setter Property="BorderThickness" Value="2"/>
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="BorderBrush" Value="White"/>
+                                <Setter Property="BorderThickness" Value="2"/>
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
@@ -153,9 +157,49 @@
             <TextBlock Text="Clique num dia pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo."
                        Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
                        Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}"/>
-            <TextBlock Text="Clique num mês pra ver os dias dele."
+            <TextBlock Text="Clique num mês pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo."
                        Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
                        Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}"/>
+
+            <!-- Resumo do ano inteiro: diferente do painel de seleção abaixo,
+                 esse sempre aparece na visão Ano (não depende de seleção). -->
+            <Border Margin="0,0,0,20" Padding="18" CornerRadius="8" Background="#242428" BorderBrush="#2E2E33" BorderThickness="1"
+                    Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="40"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="🎮 Tempo total no ano" FontSize="12" Foreground="#999999"/>
+                        <TextBlock Text="{Binding YearTotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="🏆 Jogos mais jogados no ano" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding YearTopGames}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:GameDistributionViewModel}">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Border Width="22" Height="22" CornerRadius="11" Background="{Binding MedalColor}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Rank}" FontSize="11" FontWeight="Bold" Foreground="#1A1A1A"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding GameName}" FontWeight="Bold" Foreground="White" FontSize="13"
+                                                   Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding DurationFormatted}" Foreground="#AAAAAA" FontSize="13"
+                                                   Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding YearOtherGamesText}" Foreground="#999999" FontSize="12"
+                                   Visibility="{Binding HasYearOtherGames, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
             <ItemsControl ItemsSource="{Binding WeekdayHeaders}" ItemTemplate="{StaticResource WeekdayHeaderTemplate}"
                           Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}">
@@ -196,7 +240,7 @@
                         <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="📊 Média por dia" FontSize="12" Foreground="#999999"/>
+                        <TextBlock Text="{Binding AverageLabel}" FontSize="12" Foreground="#999999"/>
                         <TextBlock Text="{Binding AveragePerDayFormatted}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,16,0">
@@ -204,7 +248,7 @@
                         <TextBlock Text="{Binding TopGameSummary}" FontSize="14" FontWeight="Bold" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="📅 Dias jogados" FontSize="12" Foreground="#999999"/>
+                        <TextBlock Text="{Binding CountLabel}" FontSize="12" Foreground="#999999"/>
                         <TextBlock Text="{Binding DaysPlayedSummary}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </UniformGrid>
@@ -217,17 +261,17 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" MaxWidth="420">
-                        <TextBlock Text="Tempo jogado por dia" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding ChartTitle}" FontWeight="Bold" Margin="0,0,0,12"/>
                         <ItemsControl ItemsSource="{Binding DayBars}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DayBarViewModel}">
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition Width="34"/>
                                             <ColumnDefinition Width="260"/>
                                             <ColumnDefinition Width="70"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding DayNumber}" Foreground="#AAAAAA" FontSize="12" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Label}" Foreground="#AAAAAA" FontSize="12" VerticalAlignment="Center"/>
                                         <Border Grid.Column="1" Height="14" Background="#2A2A2E" CornerRadius="3" HorizontalAlignment="Left" Width="260">
                                             <Border Height="14" Background="#3B82F6" CornerRadius="3" HorizontalAlignment="Left"
                                                     Width="{Binding BarRatio, Converter={StaticResource Ratio}, ConverterParameter=260}"/>
