@@ -18,8 +18,23 @@ de rotina gamer e screenshots automáticos.
   pelo nome — para não confundir jogos diferentes).
 - ✅ Persistência em SQLite local (`%LOCALAPPDATA%\GameLauncher\gamelauncher.db`).
 - ✅ UI mínima em WPF: lista de jogos, botão "Jogar", tempo total por jogo.
+- ✅ Jogos avulsos: adicionar manualmente qualquer `.exe` (jogos fora de
+  qualquer plataforma, ex.: instalados via disco), e remover jogos da
+  biblioteca (não desinstala nada, só tira do nosso controle).
 - ⏳ Calendário visual: os dados de sessão já são gravados; falta a tela.
 - ⏳ Screenshots (manual e automático): próxima fase.
+
+### Nota sobre a EA e lançamento automático
+
+Diferente da Steam e da Epic, o `EaLauncher` **não tenta abrir a EA App
+sozinho**. Testamos várias abordagens (espera fixa, espera por janela
+visível, `WorkingDirectory` correto) e o jogo sempre falhava com um erro
+genérico da própria EA quando o client era aberto pelo nosso processo —
+só funciona quando o usuário abre a EA App manualmente. A causa raiz não
+foi identificada (suspeita de algo específico de como a EA inicializa
+componentes internos dependendo de quem a inicia). Por isso o launcher só
+verifica se a EA já está pronta (janela visível) e, se não estiver, pede
+pro usuário abrir manualmente antes de tentar jogar de novo.
 
 ### Nota sobre o scanner da EA
 
@@ -83,7 +98,7 @@ dotnet test
 3. Captura automática por intervalo configurável.
 4. Capa/ícone dos jogos na lista (hoje `CoverImagePath` já existe no
    modelo, só falta popular e exibir).
-5. Suporte a jogos "avulsos" (fora de qualquer plataforma) — permitir o
-   usuário apontar manualmente o `.exe` de um jogo pra ser rastreado junto
-   com o resto da biblioteca (ex.: jogos comprados via disco/instalador
-   próprio, como os NFS antigos que apareceram no scan da EA).
+5. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+   pra conferir/corrigir o tempo total exibido daquela plataforma — exige
+   API key + SteamID64, e mesmo assim não substitui o tracking local
+   (a API não expõe histórico por dia, só o total acumulado).
