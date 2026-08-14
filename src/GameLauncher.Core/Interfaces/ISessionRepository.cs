@@ -18,4 +18,12 @@ public interface ISessionRepository
 
     /// <summary>Remove todas as sessões de um jogo (usado ao remover o jogo da biblioteca).</summary>
     void DeleteByGame(Guid gameId);
+
+    /// <summary>
+    /// Tempo jogado por jogo dentro de um único dia (horário local),
+    /// ordenado do maior tempo pro menor — a base do calendário de rotina
+    /// gamer. Sessões que cruzam a virada do dia são recortadas: só a
+    /// parte que caiu dentro do dia pedido entra na soma.
+    /// </summary>
+    IReadOnlyList<DailyPlaytime> GetPlaytimeByDay(DateTime localDay);
 }

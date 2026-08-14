@@ -87,6 +87,48 @@ public class SessionRepository : ISessionRepository
         return TimeSpan.FromTicks(totalTicks);
     }
 
+    public IReadOnlyList<DailyPlaytime> GetPlaytimeByDay(DateTime localDay)
+    {
+        var localDayStart = localDay.Date;
+        var localDayEnd = localDayStart.AddDays(1);
+        var utcDayStart = localDayStart.ToUniversalTime();
+        var utcDayEnd = localDayEnd.ToUniversalTime();
+
+        var sessionsTouchingDay = GetBetween(utcDayStart, utcDayEnd);
+
+        return AggregateByDay(sessionsTouchingDay, utcDayStart, utcDayEnd, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Recorta cada sessão para a parte que caiu dentro de [dayStart, dayEnd)
+    /// e soma por jogo — separado do acesso a banco pra ser testável sem
+    /// SQLite. Sessões em andamento (EndedAt nulo) usam "now" como fim
+    /// provisório.
+    /// </summary>
+    internal static IReadOnlyList<DailyPlaytime> AggregateByDay(
+        IReadOnlyList<GameSession> sessions, DateTime dayStart, DateTime dayEnd, DateTime now)
+    {
+        var totals = new Dictionary<Guid, TimeSpan>();
+
+        foreach (var session in sessions)
+        {
+            var clippedStart = session.StartedAt < dayStart ? dayStart : session.StartedAt;
+            var sessionEnd = session.EndedAt ?? now;
+            var clippedEnd = sessionEnd > dayEnd ? dayEnd : sessionEnd;
+
+            if (clippedEnd <= clippedStart)
+                continue;
+
+            var duration = clippedEnd - clippedStart;
+            totals[session.GameId] = totals.GetValueOrDefault(session.GameId) + duration;
+        }
+
+        return totals
+            .Select(kv => new DailyPlaytime { GameId = kv.Key, Duration = kv.Value })
+            .OrderByDescending(p => p.Duration)
+            .ToList();
+    }
+
     public void DeleteByGame(Guid gameId)
     {
         using var connection = new SqliteConnection(_connectionString);
