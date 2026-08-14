@@ -128,7 +128,7 @@ public partial class LibraryView : UserControl
     {
         const double cardHorizontalMargin = 16; // Margin="8" de cada lado do card
         var rawWidth = (_lastKnownViewportWidth - columns * cardHorizontalMargin) / columns;
-        ViewModel.TileWidth = Math.Clamp(rawWidth, 110, 240);
+        ViewModel.TileWidth = Math.Clamp(rawWidth, 110, 360);
     }
 
     private void OnPreset3Click(object sender, RoutedEventArgs e) => SetColumnsPreset(3);

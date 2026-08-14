@@ -11,6 +11,10 @@ namespace GameLauncher.App.ViewModels;
 /// </summary>
 public class GameDetailViewModel : ObservableObject
 {
+    // Recuo de parágrafo aplicado no início da descrição: três espaços
+    // "em" ( ), mais largos que um espaço normal, pra ficar visível.
+    private const string ParagraphIndent = "   ";
+
     public GameViewModel Game { get; }
 
     public RelayCommand LaunchCommand { get; }
@@ -57,6 +61,10 @@ public class GameDetailViewModel : ObservableObject
     private async Task LoadDescriptionAsync(ISteamDescriptionService descriptionService, string appId)
     {
         var description = await descriptionService.GetDescriptionAsync(appId);
-        Description = description;
+
+        // TextBlock preserva espaços quando o texto vem de binding (só o
+        // XAML literal é que é aparado), então dá pra simular um recuo de
+        // parágrafo assim, sem precisar de FlowDocument.
+        Description = string.IsNullOrWhiteSpace(description) ? description : ParagraphIndent + description;
     }
 }

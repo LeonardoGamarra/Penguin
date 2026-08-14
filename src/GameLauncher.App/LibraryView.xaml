@@ -154,7 +154,7 @@
                 <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}"/>
 
                 <TextBlock Text="Tamanho" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
-                <Slider Width="100" Minimum="110" Maximum="240" Value="{Binding TileWidth}" VerticalAlignment="Center"/>
+                <Slider Width="100" Minimum="110" Maximum="360" Value="{Binding TileWidth}" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding TileWidth, StringFormat={}{0:0}px}" Width="40" VerticalAlignment="Center" Opacity="0.7"/>
 
                 <Button Content="3/linha" Margin="12,0,0,0" Click="OnPreset3Click"/>
@@ -192,47 +192,47 @@
                                 <!-- Capa | Nome/plataforma/tempo/botões | Descrição, lado a lado -->
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="260"/>
-                                        <ColumnDefinition Width="300"/>
+                                        <ColumnDefinition Width="340"/>
+                                        <ColumnDefinition Width="340"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Width="240" Height="360" CornerRadius="8" ClipToBounds="True"
+                                    <Border Width="320" Height="480" CornerRadius="10" ClipToBounds="True"
                                             Background="#1A1A1A" VerticalAlignment="Top">
                                         <Grid>
                                             <Image Source="{Binding Game.CoverImage}" Stretch="UniformToFill"
                                                    Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}"/>
                                             <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
-                                                       VerticalAlignment="Center" Margin="10" FontWeight="Bold" Foreground="#AAAAAA"
+                                                       FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="#AAAAAA"
                                                        Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
                                         </Grid>
                                     </Border>
 
-                                    <StackPanel Grid.Column="1" Margin="24,0,24,0">
-                                        <TextBlock Text="{Binding Game.Name}" FontSize="28" FontWeight="Bold"
+                                    <StackPanel Grid.Column="1" Margin="28,0,28,0">
+                                        <TextBlock Text="{Binding Game.Name}" FontSize="38" FontWeight="Bold"
                                                     TextWrapping="Wrap" Foreground="White"/>
                                         <TextBlock Text="{Binding Game.Platform, StringFormat='Plataforma: {0}'}"
-                                                    Margin="0,10,0,0" Foreground="#CCCCCC"/>
+                                                    FontSize="17" Margin="0,14,0,0" Foreground="#CCCCCC"/>
                                         <TextBlock Text="{Binding Game.TotalPlaytimeFormatted, StringFormat='Tempo de jogo: {0}'}"
-                                                    Margin="0,4,0,0" Foreground="#CCCCCC"/>
+                                                    FontSize="17" Margin="0,6,0,0" Foreground="#CCCCCC"/>
 
-                                        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-                                            <Button Content="Jogar" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" Padding="20,8"/>
-                                            <Button Content="Remover" Command="{Binding RemoveCommand}" Background="#E74C3C" Foreground="White" Margin="10,0,0,0" Padding="20,8"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,26,0,0">
+                                            <Button Content="Jogar" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Padding="26,10"/>
+                                            <Button Content="Remover" Command="{Binding RemoveCommand}" Background="#E74C3C" Foreground="White" FontSize="15" Margin="12,0,0,0" Padding="26,10"/>
                                         </StackPanel>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Text="Descrição" FontWeight="Bold" Foreground="#AAAAAA" Margin="0,0,0,8"/>
-                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="#EEEEEE" LineHeight="20"/>
+                                        <TextBlock Text="Descrição" FontSize="22" FontWeight="Bold" Foreground="#AAAAAA" Margin="0,0,0,10"/>
+                                        <TextBlock Text="{Binding Description}" FontSize="16" TextWrapping="Wrap" Foreground="#EEEEEE" LineHeight="26"/>
                                     </StackPanel>
                                 </Grid>
 
                                 <!-- Fileira de screenshots (miniaturas lado a lado, centralizadas) -->
-                                <StackPanel Margin="0,32,0,0" HorizontalAlignment="Center"
+                                <StackPanel Margin="0,64,0,0" HorizontalAlignment="Center"
                                             Visibility="{Binding HasScreenshots, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="Screenshots" FontWeight="Bold" Foreground="#AAAAAA"
-                                                HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                    <TextBlock Text="Screenshots" FontSize="18" FontWeight="Bold" Foreground="#AAAAAA"
+                                                HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                     <ItemsControl ItemsSource="{Binding Screenshots}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -241,7 +241,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type vm:ScreenshotThumbnailViewModel}">
-                                                <Border Width="200" Height="112" Margin="6" CornerRadius="4" ClipToBounds="True"
+                                                <Border Width="280" Height="158" Margin="8" CornerRadius="6" ClipToBounds="True"
                                                         Background="#1A1A1A" Cursor="Hand"
                                                         MouseLeftButtonUp="OnScreenshotThumbnailClick">
                                                     <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
