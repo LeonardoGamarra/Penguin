@@ -56,6 +56,30 @@ public class ScreenshotRepository : IScreenshotRepository
         return screenshots;
     }
 
+    public IReadOnlyList<Screenshot> GetAll()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, game_id, taken_at, file_path FROM screenshots ORDER BY taken_at DESC;";
+
+        using var reader = command.ExecuteReader();
+        var screenshots = new List<Screenshot>();
+        while (reader.Read())
+        {
+            screenshots.Add(new Screenshot
+            {
+                Id = Guid.Parse(reader.GetString(0)),
+                GameId = Guid.Parse(reader.GetString(1)),
+                TakenAt = SqliteDateTime.ParseUtc(reader.GetString(2)),
+                FilePath = reader.GetString(3),
+            });
+        }
+
+        return screenshots;
+    }
+
     public void DeleteByGame(Guid gameId)
     {
         using var connection = new SqliteConnection(_connectionString);

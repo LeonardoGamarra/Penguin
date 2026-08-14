@@ -8,6 +8,9 @@ public interface IScreenshotRepository
 
     IReadOnlyList<Screenshot> GetByGame(Guid gameId);
 
+    /// <summary>Todas as screenshots de todos os jogos, mais recente primeiro — usado pela galeria de Memórias.</summary>
+    IReadOnlyList<Screenshot> GetAll();
+
     /// <summary>Remove os registros de screenshot de um jogo (usado ao remover o jogo da biblioteca). Não apaga os arquivos de imagem.</summary>
     void DeleteByGame(Guid gameId);
 

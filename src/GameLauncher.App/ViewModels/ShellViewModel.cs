@@ -5,18 +5,20 @@ namespace GameLauncher.App.ViewModels;
 public enum AppTab
 {
     Library,
+    Memories,
     Calendar,
     Settings,
 }
 
 /// <summary>
 /// Viewmodel da janela principal (a "casca" do app) — só cuida de qual
-/// aba está ativa. Biblioteca, Calendário e Configurações continuam com
-/// seus próprios viewmodels, sem saber nada um do outro.
+/// aba está ativa. Biblioteca, Memórias, Calendário e Configurações
+/// continuam com seus próprios viewmodels, sem saber nada um do outro.
 /// </summary>
 public class ShellViewModel : ObservableObject
 {
     public MainViewModel Library { get; }
+    public MemoriesViewModel Memories { get; }
     public CalendarViewModel Calendar { get; }
 
     private AppTab _activeTab = AppTab.Library;
@@ -27,18 +29,27 @@ public class ShellViewModel : ObservableObject
         {
             SetField(ref _activeTab, value);
             RaisePropertyChanged(nameof(IsLibraryTabActive));
+            RaisePropertyChanged(nameof(IsMemoriesTabActive));
             RaisePropertyChanged(nameof(IsCalendarTabActive));
             RaisePropertyChanged(nameof(IsSettingsTabActive));
+
+            // Recarrega a galeria toda vez que a aba é aberta -- assim
+            // screenshots tiradas enquanto o usuário estava em outra aba
+            // (jogando, por exemplo) aparecem sem precisar reiniciar o app.
+            if (value == AppTab.Memories)
+                Memories.Refresh();
         }
     }
 
     public bool IsLibraryTabActive => ActiveTab == AppTab.Library;
+    public bool IsMemoriesTabActive => ActiveTab == AppTab.Memories;
     public bool IsCalendarTabActive => ActiveTab == AppTab.Calendar;
     public bool IsSettingsTabActive => ActiveTab == AppTab.Settings;
 
-    public ShellViewModel(MainViewModel library, CalendarViewModel calendar)
+    public ShellViewModel(MainViewModel library, MemoriesViewModel memories, CalendarViewModel calendar)
     {
         Library = library;
+        Memories = memories;
         Calendar = calendar;
 
         // Único ponto de acoplamento entre as duas abas: uma campanha
