@@ -39,9 +39,13 @@ tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
   capa de **todos** os jogos, Steam incluída (mais confiável — download
   verificado, não só uma URL que pode falhar em silêncio). Busca automática
   ao abrir o app, cacheada localmente (`%LOCALAPPDATA%\GameLauncher\Covers`).
-- ⏳ Calendário de rotina gamer: funcional (navegação por dia, jogos
-  ordenados por tempo), mas ainda com o visual simples de quando foi
-  feito — é a próxima parte do redesign.
+- ✅ **Calendário redesenhado**: visão Mês (grade de dias, jogos do dia,
+  seleção múltipla por clique/Ctrl/Shift) e visão Ano (blocos de mês,
+  mesma técnica de seleção, resumo do ano sempre visível — tempo total e
+  ranking dos jogos mais jogados). Painel de estatísticas do período
+  selecionado (tempo total, média, jogo mais jogado, gráfico de barras e
+  ranking com medalhas ouro/prata/bronze) se adapta entre dia e mês
+  conforme a visão ativa.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -124,8 +128,30 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. **Redesign do Calendário**, seguindo o mesmo tratamento visual que a
-   Biblioteca já recebeu (a próxima branch).
+1. **Tracking de campanha por jogo** (ideia detalhada, ainda não iniciada):
+   - Na página de detalhes do jogo, um botão **"Começo de Campanha"**.
+     Clicar registra a data de início da história (fica marcado no
+     calendário) e o tempo total de jogo acumulado até aquele momento
+     (pra poder subtrair depois).
+   - Enquanto a campanha está em andamento, o botão vira **"Campanha
+     Concluída"**. Clicar pede confirmação (ação não deve ser acidental)
+     e registra a data de fim.
+   - Com início e fim registrados, a página do jogo passa a mostrar:
+     data de início, data de fim, e o tempo jogado *durante* a campanha
+     (tempo total no momento do fim menos tempo total no momento do
+     início — não o tempo total do jogo, que pode incluir outras
+     sessões antes/depois).
+   - Depois de concluída, o botão vira **"Campanha Concluída! -
+     Resetar?"**, permitindo reiniciar a contagem (novo início do zero)
+     caso o jogador queira jogar de novo.
+   - As datas de início/fim aparecem no calendário, e as estatísticas de
+     período (mês e ano) ganham um novo dado: **quantidade de jogos
+     zerados no período e seus títulos**.
+   - Implicações técnicas a considerar quando for implementar: nova
+     entidade (algo como `CampaignRun` — jogo, data início, data fim
+     nullable, tempo acumulado no início), nova tabela SQLite +
+     repositório, e extensão do `CalendarViewModel`/stats pra agregar
+     "jogos zerados" por dia/mês/ano.
 2. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
