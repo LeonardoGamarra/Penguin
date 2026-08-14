@@ -31,7 +31,7 @@ public class SteamGridDbCoverArtService : ICoverArtService
 
         // Já tem uma capa cacheada desse jogo? Não bate na API de novo à
         // toa (evita gastar limite de requisição e deixa instantâneo).
-        var cachedPath = FindExistingCachedFile(game.Id);
+        var cachedPath = CoverArtCache.FindExisting(_cacheDirectory, game.Id);
         if (cachedPath is not null)
             return cachedPath;
 
@@ -97,24 +97,8 @@ public class SteamGridDbCoverArtService : ICoverArtService
 
     private async Task<string> DownloadAndCacheAsync(Guid gameId, string imageUrl)
     {
-        Directory.CreateDirectory(_cacheDirectory);
-
         var extension = Path.GetExtension(new Uri(imageUrl).AbsolutePath);
-        if (string.IsNullOrWhiteSpace(extension))
-            extension = ".png";
-
-        var filePath = Path.Combine(_cacheDirectory, $"{gameId}{extension}");
         var bytes = await Http.GetByteArrayAsync(imageUrl);
-        await File.WriteAllBytesAsync(filePath, bytes);
-
-        return filePath;
-    }
-
-    private string? FindExistingCachedFile(Guid gameId)
-    {
-        if (!Directory.Exists(_cacheDirectory))
-            return null;
-
-        return Directory.EnumerateFiles(_cacheDirectory, $"{gameId}.*").FirstOrDefault();
+        return await CoverArtCache.SaveAsync(_cacheDirectory, gameId, extension, bytes);
     }
 }

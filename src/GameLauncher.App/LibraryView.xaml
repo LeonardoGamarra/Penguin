@@ -58,6 +58,8 @@
                         <MenuItem Header="Jogar" Click="OnPlayGameClick"/>
                         <MenuItem Header="Ver detalhes" Click="OnShowDetailClick"/>
                         <MenuItem Header="Abrir pasta de screenshots" Click="OnOpenScreenshotsFolderClick"/>
+                        <MenuItem Header="Renomear..." Click="OnRenameGameClick"
+                                  Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
                         <Separator/>
                         <MenuItem Header="Remover da biblioteca..." Click="OnRemoveGameClick"/>
                     </ContextMenu>
@@ -213,7 +215,8 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <StackPanel Grid.Column="2" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Grid.Column="2" MaxWidth="480" HorizontalAlignment="Left"
+                                                Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}">
                                         <TextBlock Text="Descrição" FontSize="22" FontWeight="Bold" Foreground="#AAAAAA" Margin="0,0,0,10"/>
                                         <TextBlock Text="{Binding Description}" FontSize="16" TextWrapping="Wrap" TextAlignment="Justify" Foreground="#EEEEEE" LineHeight="26"/>
                                     </StackPanel>

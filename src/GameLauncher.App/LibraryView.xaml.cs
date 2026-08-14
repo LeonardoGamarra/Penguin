@@ -76,6 +76,18 @@ public partial class LibraryView : UserControl
             ViewModel.OpenScreenshotsFolderCommand.Execute(gameViewModel);
     }
 
+    private void OnRenameGameClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var dialog = new RenameGameWindow(gameViewModel.Name) { Owner = owner };
+
+        if (dialog.ShowDialog() == true)
+            ViewModel.RenameGame(gameViewModel, dialog.NewName);
+    }
+
     private void OnRemoveGameClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)

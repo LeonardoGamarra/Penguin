@@ -25,6 +25,7 @@ public class MainViewModel : ObservableObject
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
     private readonly ISteamDescriptionService _descriptionService;
     private readonly ICoverArtService _coverArtService;
+    private readonly ICoverArtService _steamCdnCoverArtService;
     private readonly IAppSettingsStore _settingsStore;
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
@@ -192,6 +193,7 @@ public class MainViewModel : ObservableObject
         AutoScreenshotScheduler autoScreenshotScheduler,
         ISteamDescriptionService descriptionService,
         ICoverArtService coverArtService,
+        ICoverArtService steamCdnCoverArtService,
         IAppSettingsStore settingsStore)
     {
         _scanners = scanners;
@@ -204,6 +206,7 @@ public class MainViewModel : ObservableObject
         _autoScreenshotScheduler = autoScreenshotScheduler;
         _descriptionService = descriptionService;
         _coverArtService = coverArtService;
+        _steamCdnCoverArtService = steamCdnCoverArtService;
         _settingsStore = settingsStore;
 
         RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
@@ -211,7 +214,7 @@ public class MainViewModel : ObservableObject
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
         ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
         SaveSteamGridDbApiKeyCommand = new RelayCommand(SaveSteamGridDbApiKey);
-        FetchMissingCoverArtCommand = new RelayCommand(FetchMissingCoverArt);
+        FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt());
 
         _steamGridDbApiKey = _settingsStore.Load().SteamGridDbApiKey ?? string.Empty;
 
@@ -281,26 +284,27 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Busca capa (via SteamGridDB) só dos jogos que não são da Steam e
-    /// ainda não têm uma — roda em background, um jogo de cada vez, com
-    /// uma pequena pausa entre chamadas por educação com o limite de
-    /// requisições da API.
+    /// Busca capa dos jogos que ainda não têm uma cacheada, em background.
+    /// Com uma API key da SteamGridDB configurada, ela decide a capa de
+    /// TODOS os jogos, Steam incluída (mais confiável — a busca faz
+    /// download de verdade e só marca "achou" se o arquivo realmente
+    /// baixou, ao contrário da tentativa antiga via URL direta da Steam,
+    /// que às vezes ficava com imagem quebrada em silêncio pra jogos sem
+    /// aquele asset específico). Sem key, só a Steam ganha capa (via CDN
+    /// pública, sem custo) — as demais plataformas ficam com placeholder
+    /// até uma key ser configurada.
     /// </summary>
-    private void FetchMissingCoverArt()
+    private void FetchMissingCoverArt(bool announceWhenNothingToDo = true)
     {
-        if (string.IsNullOrWhiteSpace(SteamGridDbApiKey))
-        {
-            StatusMessage = "Configure a API key da SteamGridDB antes de buscar capas (ver Configurações).";
-            return;
-        }
+        var hasApiKey = !string.IsNullOrWhiteSpace(SteamGridDbApiKey);
 
-        var targets = Games
-            .Where(g => g.Game.Platform != Platform.Steam && string.IsNullOrWhiteSpace(g.Game.CoverImagePath))
-            .ToList();
+        var candidates = Games.Where(g => string.IsNullOrWhiteSpace(g.Game.CoverImagePath));
+        var targets = (hasApiKey ? candidates : candidates.Where(g => g.Game.Platform == Platform.Steam)).ToList();
 
         if (targets.Count == 0)
         {
-            StatusMessage = "Todos os jogos elegíveis já têm capa.";
+            if (announceWhenNothingToDo)
+                StatusMessage = "Todos os jogos elegíveis já têm capa.";
             return;
         }
 
@@ -311,7 +315,11 @@ public class MainViewModel : ObservableObject
             var foundCount = 0;
             foreach (var gameViewModel in targets)
             {
-                var coverPath = await _coverArtService.FindCoverImagePathAsync(gameViewModel.Game);
+                // Com key, ate a Steam passa pela SteamGridDB; sem key, so a
+                // Steam ganha capa (via CDN gratis) e o resto fica sem.
+                var service = hasApiKey ? _coverArtService : _steamCdnCoverArtService;
+
+                var coverPath = await service.FindCoverImagePathAsync(gameViewModel.Game);
                 if (coverPath is not null)
                 {
                     gameViewModel.Game.CoverImagePath = coverPath;
@@ -319,7 +327,7 @@ public class MainViewModel : ObservableObject
                     foundCount++;
                 }
 
-                await Task.Delay(150);
+                await Task.Delay(hasApiKey ? 150 : 30);
             }
 
             RunOnUiThread(() =>
@@ -410,6 +418,11 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
         StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
+
+        // Preenche capa dos jogos que ainda não têm, sem precisar de clique
+        // manual — silencioso quando não há nada a fazer, pra não competir
+        // com a mensagem de status acima do scan.
+        FetchMissingCoverArt(announceWhenNothingToDo: false);
     }
 
     /// <summary>
@@ -452,6 +465,22 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
 
         StatusMessage = $"'{gameViewModel.Name}' removido da biblioteca.";
+    }
+
+    /// <summary>
+    /// Renomeia um jogo (hoje só oferecido pra jogos manuais na UI, mas
+    /// funciona pra qualquer um — útil se o usuário digitou o nome errado
+    /// ao adicionar, ou quer só ajustar como aparece na biblioteca).
+    /// </summary>
+    public void RenameGame(GameViewModel gameViewModel, string newName)
+    {
+        gameViewModel.Game.Name = newName;
+        _gameRepository.Upsert(gameViewModel.Game);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"Jogo renomeado para '{newName}'.";
     }
 
     private void LoadFromDatabase()

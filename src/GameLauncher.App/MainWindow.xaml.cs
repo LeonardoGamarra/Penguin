@@ -114,11 +114,12 @@ public partial class MainWindow : Window
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Covers");
         ICoverArtService coverArtService = new SteamGridDbCoverArtService(settingsStore, coversCacheDirectory);
+        ICoverArtService steamCdnCoverArtService = new SteamCdnCoverArtService(coversCacheDirectory);
 
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, settingsStore);
+            coverArtService, steamCdnCoverArtService, settingsStore);
 
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository);
 

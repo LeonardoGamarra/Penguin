@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GameLauncher.App.Infrastructure;
@@ -25,10 +26,14 @@ public class GameViewModel : ObservableObject
 
     public string Name => Game.Name;
     public string Platform => Game.Platform.ToString();
+    public bool IsManual => Game.Platform == CorePlatform.Manual;
 
     /// <summary>
     /// Null quando não há capa disponível — a UI mostra um placeholder
-    /// com o nome do jogo nesse caso.
+    /// com o nome do jogo nesse caso. A capa em si já vem baixada e
+    /// cacheada localmente (ver ICoverArtService/SteamCdnCoverArtService/
+    /// SteamGridDbCoverArtService) — o ViewModel só lê o arquivo, não
+    /// decide de onde ela vem.
     /// </summary>
     public ImageSource? CoverImage { get; }
 
@@ -52,27 +57,16 @@ public class GameViewModel : ObservableObject
         set => SetField(ref _isRunning, value);
     }
 
-    /// <summary>
-    /// Steam expõe a capa publicamente por uma URL previsível a partir do
-    /// AppId, sem precisar de nenhuma API/chave. Para as outras
-    /// plataformas, por enquanto só usamos Game.CoverImagePath se algo já
-    /// tiver preenchido ele (ex.: cache local de uma busca no SteamGridDB,
-    /// feature futura) — do contrário fica sem capa (placeholder).
-    /// </summary>
     private static ImageSource? ResolveCoverImage(Game game)
     {
-        var url = game.Platform == CorePlatform.Steam
-            ? $"https://cdn.akamai.steamstatic.com/steam/apps/{game.PlatformGameId}/library_600x900.jpg"
-            : game.CoverImagePath;
-
-        if (string.IsNullOrWhiteSpace(url))
+        if (string.IsNullOrWhiteSpace(game.CoverImagePath) || !File.Exists(game.CoverImagePath))
             return null;
 
         try
         {
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
-            bitmap.UriSource = new Uri(url, UriKind.Absolute);
+            bitmap.UriSource = new Uri(game.CoverImagePath, UriKind.Absolute);
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
             bitmap.EndInit();
@@ -81,9 +75,8 @@ public class GameViewModel : ObservableObject
         }
         catch (Exception)
         {
-            // URL inválida, rede fora, imagem ainda não existe pra esse AppId
-            // (jogos muito novos às vezes não têm capa vertical na Steam) —
-            // qualquer falha aqui só vira "sem capa", nunca deve quebrar a UI.
+            // Arquivo corrompido/formato inesperado -- vira "sem capa",
+            // nunca deve quebrar a UI.
             return null;
         }
     }
