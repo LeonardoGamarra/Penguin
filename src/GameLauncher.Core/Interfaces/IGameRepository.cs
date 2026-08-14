@@ -13,4 +13,11 @@ public interface IGameRepository
 
     /// <summary>Remove o jogo da biblioteca (não afeta a instalação real do jogo, só o registro no launcher).</summary>
     void Delete(Guid id);
+
+    /// <summary>
+    /// Oculta/desoculta o jogo — diferente de Upsert, que nunca toca em
+    /// IsHidden (pra um rescan das plataformas não desfazer a ocultação
+    /// sozinho ao reencontrar o jogo instalado).
+    /// </summary>
+    void SetHidden(Guid id, bool isHidden);
 }

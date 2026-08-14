@@ -23,4 +23,13 @@ public class Game
     public string? CoverImagePath { get; set; }
 
     public DateTime InstalledAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Ocultado pelo usuário — some da biblioteca por padrão e para de ser
+    /// rastreado pelo ProcessWatcher, mas continua instalado e cadastrado
+    /// (diferente de remover). Precisa sobreviver a um novo escaneamento:
+    /// os scanners de plataforma reencontram o jogo e chamam Upsert de
+    /// novo, mas isso não deve desfazer a ocultação — ver GameRepository.
+    /// </summary>
+    public bool IsHidden { get; set; }
 }

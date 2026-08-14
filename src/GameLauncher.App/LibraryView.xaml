@@ -27,6 +27,9 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#444"/>
         </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#DDDDDD"/>
+        </Style>
 
         <!-- Card de um jogo: capa (ou placeholder), overlay com gradiente
              + nome no hover, leve zoom no hover, badge "Rodando". -->
@@ -60,6 +63,7 @@
                         <MenuItem Header="Abrir pasta de screenshots" Click="OnOpenScreenshotsFolderClick"/>
                         <MenuItem Header="Renomear..." Click="OnRenameGameClick"
                                   Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
+                        <MenuItem Header="{Binding ToggleHiddenMenuText}" Click="OnToggleHiddenClick"/>
                         <Separator/>
                         <MenuItem Header="Remover da biblioteca..." Click="OnRemoveGameClick"/>
                     </ContextMenu>
@@ -89,6 +93,14 @@
                             HorizontalAlignment="Right" VerticalAlignment="Top"
                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Rodando" FontSize="10" Foreground="White" FontWeight="Bold"/>
+                    </Border>
+
+                    <!-- Só aparece quando "Mostrar ocultos" está ligado (senão o
+                         jogo nem chega a entrar na grade filtrada). -->
+                    <Border Background="#CC000000" CornerRadius="4" Padding="6,2" Margin="6"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Oculto" FontSize="10" Foreground="#CCCCCC" FontWeight="Bold"/>
                     </Border>
                 </Grid>
 
@@ -153,6 +165,9 @@
 
                 <TextBlock Text="Jogos por linha" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
                 <ComboBox Width="140" ItemsSource="{Binding GamesPerRowOptions}" SelectedItem="{Binding SelectedGamesPerRow}"/>
+
+                <CheckBox Content="Mostrar ocultos" IsChecked="{Binding ShowHiddenGames}"
+                          Margin="20,0,0,0" VerticalAlignment="Center" Foreground="#DDDDDD"/>
             </StackPanel>
 
             <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto">
