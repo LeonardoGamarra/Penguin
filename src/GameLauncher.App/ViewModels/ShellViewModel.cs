@@ -46,5 +46,10 @@ public class ShellViewModel : ObservableObject
         // do Calendário mesmo que ele já tenha sido carregado antes disso
         // acontecer (ele não reconsulta o banco sozinho fora de navegação).
         library.CampaignChanged += (_, _) => calendar.Refresh();
+
+        // Mesma lógica pra tempo de jogo: uma sessão terminando precisa
+        // refletir no Calendário na hora (grade do dia, estatísticas do
+        // período, resumo do ano), não só depois de reabrir o app.
+        library.PlaytimeChanged += (_, _) => calendar.Refresh();
     }
 }

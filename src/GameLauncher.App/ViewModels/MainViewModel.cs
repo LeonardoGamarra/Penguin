@@ -64,6 +64,15 @@ public class MainViewModel : ObservableObject
     /// </summary>
     public event EventHandler? CampaignChanged;
 
+    /// <summary>
+    /// Disparado sempre que uma sessão de jogo termina e é persistida (ver
+    /// OnGameStopped) — o Calendário escuta isso (via ShellViewModel) pra
+    /// recarregar o período exibido, senão o tempo jogado só aparecia lá
+    /// depois de reiniciar o app (a grade/estatísticas do Calendário só
+    /// recarregam ao navegar ou selecionar algo, nunca sozinhas).
+    /// </summary>
+    public event EventHandler? PlaytimeChanged;
+
     private string _steamGridDbApiKey = string.Empty;
     public string SteamGridDbApiKey
     {
@@ -763,6 +772,8 @@ public class MainViewModel : ObservableObject
                 vm.TotalPlaytime = _sessionRepository.GetTotalPlaytime(session.GameId);
                 StatusMessage = Loc.Instance.Format("Status_SessionRecordedFormat", vm.Name, session.Duration.ToString(@"hh\:mm\:ss"));
             }
+
+            PlaytimeChanged?.Invoke(this, EventArgs.Empty);
         });
     }
 
