@@ -163,13 +163,12 @@
             </StackPanel>
 
             <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto" SizeChanged="OnScrollViewerSizeChanged">
-                <ItemsControl>
-                    <ItemsControl.ItemsSource>
-                        <CompositeCollection>
-                            <CollectionContainer Collection="{Binding GamesView}"/>
-                            <x:Static Member="vm:AddGameTileViewModel.Instance"/>
-                        </CompositeCollection>
-                    </ItemsControl.ItemsSource>
+                <!-- ItemsSource é montado no code-behind (ver LibraryView.xaml.cs)
+                     em vez de aqui via CompositeCollection/CollectionContainer:
+                     CollectionContainer não é FrameworkElement, então não herda
+                     DataContext, e o {Binding GamesView} dentro dele falhava
+                     silenciosamente e só o card "Adicionar Jogo" aparecia. -->
+                <ItemsControl x:Name="GamesItemsControl">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal"/>

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using GameLauncher.App.ViewModels;
 using Microsoft.Win32;
 
@@ -14,6 +15,25 @@ public partial class LibraryView : UserControl
     public LibraryView()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+    }
+
+    /// <summary>
+    /// Monta a grade (jogos + card fixo "Adicionar Jogo" no final) aqui,
+    /// não em XAML: CollectionContainer não é FrameworkElement, então
+    /// {Binding GamesView} dentro dele não herda DataContext e falha
+    /// silenciosamente — só o card de adicionar aparecia.
+    /// </summary>
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel)
+            return;
+
+        GamesItemsControl.ItemsSource = new CompositeCollection
+        {
+            new CollectionContainer { Collection = viewModel.GamesView },
+            AddGameTileViewModel.Instance,
+        };
     }
 
     private void OnAddManualGame()
