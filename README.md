@@ -104,6 +104,15 @@ da sua jornada pelos jogos.
   bandeja, que é o único jeito que realmente para o `ProcessWatcher` e o
   screenshot automático (que continuam rodando normalmente com a janela
   escondida, já que nunca dependeram dela estar visível).
+- ✅ **Galeria de screenshots (aba Memórias)**: nova aba na barra lateral,
+  entre Biblioteca e Calendário — busca por nome do jogo, screenshots
+  agrupadas por jogo (mais recente primeiro), sem precisar entrar na
+  página de detalhes jogo por jogo. Clique numa miniatura abre um
+  visualizador em tela cheia dentro do próprio app (setas pra navegar
+  entre as fotos visíveis no momento); clique direito oferece "Abrir por
+  fora" no visualizador de imagens padrão do Windows. Recarrega sozinha
+  toda vez que a aba é aberta, então screenshots tiradas com o app
+  rodando aparecem sem precisar reiniciar.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -186,14 +195,11 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. Galeria de screenshots dentro do próprio app fora da página de
-   detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
-   jogo por jogo).
-2. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+1. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-3. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+2. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT
