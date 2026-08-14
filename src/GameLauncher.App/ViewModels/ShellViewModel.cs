@@ -40,5 +40,11 @@ public class ShellViewModel : ObservableObject
     {
         Library = library;
         Calendar = calendar;
+
+        // Único ponto de acoplamento entre as duas abas: uma campanha
+        // concluída/resetada na Biblioteca precisa refletir nos marcadores
+        // do Calendário mesmo que ele já tenha sido carregado antes disso
+        // acontecer (ele não reconsulta o banco sozinho fora de navegação).
+        library.CampaignChanged += (_, _) => calendar.Refresh();
     }
 }

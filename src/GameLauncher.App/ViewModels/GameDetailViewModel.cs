@@ -13,7 +13,7 @@ public enum CampaignState
     /// <summary>Nunca começou (ou nunca chegou a ser marcada) — botão oferece "Começo de Campanha".</summary>
     NotStarted,
 
-    /// <summary>Começou e ainda não foi marcada como concluída — botão oferece "Campanha Concluída".</summary>
+    /// <summary>Começou e ainda não foi marcada como concluída — botão oferece "Concluir Campanha".</summary>
     InProgress,
 
     /// <summary>Já foi concluída — botão oferece resetar pra jogar (e zerar) de novo.</summary>
@@ -38,6 +38,14 @@ public class GameDetailViewModel : ObservableObject
 
     /// <summary>Campanha em andamento (EndedAt nulo) do jogo, ou a última concluída — nulo se nunca começou nenhuma.</summary>
     private CampaignRun? _currentCampaign;
+
+    /// <summary>
+    /// Disparado depois de qualquer mudança no estado da campanha (começo,
+    /// conclusão ou reset) — o Calendário escuta isso (via MainViewModel)
+    /// pra recarregar os marcadores de dia/mês, já que ele não sabe nada
+    /// sobre esta página por design (ver ShellViewModel).
+    /// </summary>
+    public event EventHandler? CampaignChanged;
 
     public GameViewModel Game { get; }
 
@@ -76,7 +84,7 @@ public class GameDetailViewModel : ObservableObject
 
     public string CampaignButtonText => CampaignState switch
     {
-        CampaignState.InProgress => "Campanha Concluída",
+        CampaignState.InProgress => "Concluir Campanha",
         CampaignState.Completed => "Campanha Concluída! - Resetar?",
         _ => "Começo de Campanha",
     };
@@ -182,6 +190,7 @@ public class GameDetailViewModel : ObservableObject
         var run = new CampaignRun { GameId = Game.Game.Id, PlaytimeAtStart = Game.TotalPlaytime };
         _campaignRepository.Add(run);
         LoadCampaignState();
+        CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -198,20 +207,27 @@ public class GameDetailViewModel : ObservableObject
         run.PlaytimeAtEnd = Game.TotalPlaytime;
         _campaignRepository.Update(run);
         LoadCampaignState();
+        CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
-    /// "Reseta" a contagem pra permitir uma nova campanha — a campanha
-    /// concluída anterior fica guardada no histórico (é o que alimenta as
-    /// estatísticas de "jogos zerados" do calendário), só a exibição na
-    /// página do jogo volta pro estado "Começo de Campanha".
+    /// "Reseta" a contagem pra permitir uma nova campanha — diferente do
+    /// que se poderia imaginar, a campanha concluída anterior NÃO fica
+    /// guardada: ela é apagada de vez, então deixa de contar nas
+    /// estatísticas de "jogos zerados" e some dos marcadores 🚩/🏆 do
+    /// calendário. A confirmação com o usuário é responsabilidade da UI
+    /// (code-behind), antes de chamar este método.
     /// </summary>
     public void ResetCampaign()
     {
+        if (_currentCampaign is { IsCompleted: true } completed)
+            _campaignRepository.Delete(completed.Id);
+
         _currentCampaign = null;
         CampaignState = CampaignState.NotStarted;
         CampaignStartedAtFormatted = string.Empty;
         CampaignEndedAtFormatted = string.Empty;
         CampaignPlaytimeFormatted = string.Empty;
+        CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -46,6 +46,13 @@ public class MainViewModel : ObservableObject
     public RelayCommand SaveSteamGridDbApiKeyCommand { get; }
     public RelayCommand FetchMissingCoverArtCommand { get; }
 
+    /// <summary>
+    /// Repassado do GameDetailViewModel aberto no momento — o Calendário
+    /// escuta isso (via ShellViewModel) pra recarregar seus marcadores de
+    /// campanha, já que Biblioteca e Calendário não se conhecem por design.
+    /// </summary>
+    public event EventHandler? CampaignChanged;
+
     private string _steamGridDbApiKey = string.Empty;
     public string SteamGridDbApiKey
     {
@@ -385,6 +392,8 @@ public class MainViewModel : ObservableObject
             launch: () => LaunchGame(gameViewModel),
             remove: () => RemoveGameFromDetail(gameViewModel),
             back: CloseGameDetail);
+
+        SelectedGameDetail.CampaignChanged += (_, _) => CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void CloseGameDetail() => SelectedGameDetail = null;
