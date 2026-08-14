@@ -193,11 +193,11 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:GameDistributionViewModel}">
                                     <TextBlock Margin="0,0,0,8" FontSize="13" TextWrapping="Wrap">
-                                        <Run Text="{Binding Medal}"/>
+                                        <Run Text="{Binding Medal, Mode=OneWay}"/>
                                         <Run Text=" "/>
-                                        <Run Text="{Binding GameName}" FontWeight="Bold"/>
+                                        <Run Text="{Binding GameName, Mode=OneWay}" FontWeight="Bold"/>
                                         <Run Text=" — "/>
-                                        <Run Text="{Binding DurationFormatted}" Foreground="#AAAAAA"/>
+                                        <Run Text="{Binding DurationFormatted, Mode=OneWay}" Foreground="#AAAAAA"/>
                                     </TextBlock>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
