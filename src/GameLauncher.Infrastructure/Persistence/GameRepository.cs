@@ -91,6 +91,6 @@ public class GameRepository : IGameRepository
         ExecutablePath = reader.IsDBNull(4) ? null : reader.GetString(4),
         ProcessName = reader.IsDBNull(5) ? null : reader.GetString(5),
         CoverImagePath = reader.IsDBNull(6) ? null : reader.GetString(6),
-        InstalledAt = DateTime.Parse(reader.GetString(7)),
+        InstalledAt = SqliteDateTime.ParseUtc(reader.GetString(7)),
     };
 }

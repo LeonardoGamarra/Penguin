@@ -158,8 +158,8 @@ public class CampaignRepository : ICampaignRepository
     {
         Id = Guid.Parse(reader.GetString(0)),
         GameId = Guid.Parse(reader.GetString(1)),
-        StartedAt = DateTime.Parse(reader.GetString(2)),
-        EndedAt = reader.IsDBNull(3) ? null : DateTime.Parse(reader.GetString(3)),
+        StartedAt = SqliteDateTime.ParseUtc(reader.GetString(2)),
+        EndedAt = reader.IsDBNull(3) ? null : SqliteDateTime.ParseUtc(reader.GetString(3)),
         PlaytimeAtStart = TimeSpan.FromTicks(reader.GetInt64(4)),
         PlaytimeAtEnd = reader.IsDBNull(5) ? null : TimeSpan.FromTicks(reader.GetInt64(5)),
     };

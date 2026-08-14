@@ -153,7 +153,7 @@ public class SessionRepository : ISessionRepository
     {
         Id = Guid.Parse(reader.GetString(0)),
         GameId = Guid.Parse(reader.GetString(1)),
-        StartedAt = DateTime.Parse(reader.GetString(2)),
-        EndedAt = reader.IsDBNull(3) ? null : DateTime.Parse(reader.GetString(3)),
+        StartedAt = SqliteDateTime.ParseUtc(reader.GetString(2)),
+        EndedAt = reader.IsDBNull(3) ? null : SqliteDateTime.ParseUtc(reader.GetString(3)),
     };
 }
