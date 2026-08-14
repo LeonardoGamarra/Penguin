@@ -32,6 +32,15 @@ public class GameDetailViewModel : ObservableObject
     // "em" ( ), mais largos que um espaço normal, pra ficar visível.
     private const string ParagraphIndent = "   ";
 
+    /// <summary>
+    /// A descrição cacheada só é reaproveitada por até 1 dia -- depois
+    /// disso a página busca de novo sozinha (silenciosamente) na próxima
+    /// vez que for aberta. Equilíbrio entre "não bater na Steam toda vez
+    /// que o app abre" e "eventualmente se auto-corrigir" (ex.: um jogo
+    /// ganhou tradução nova, ou a resposta anterior veio incompleta).
+    /// </summary>
+    private static readonly TimeSpan DescriptionCacheLifetime = TimeSpan.FromDays(1);
+
     private static readonly CultureInfo PtBr = new("pt-BR");
 
     private readonly ICampaignRepository _campaignRepository;
@@ -163,11 +172,16 @@ public class GameDetailViewModel : ObservableObject
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());
 
         // Cacheada localmente desde a primeira busca (ver
-        // Game.DescriptionFetchedAt): se já foi buscada antes (mesmo que o
-        // resultado tenha sido "nada encontrado"), usa o valor salvo sem
-        // bater na Steam de novo. Só busca da internet na primeira vez que
-        // a página desse jogo é aberta.
-        if (game.Game.DescriptionFetchedAt is not null)
+        // Game.DescriptionFetchedAt): se já foi buscada há menos de 1 dia
+        // (mesmo que o resultado tenha sido "nada encontrado"), usa o
+        // valor salvo sem bater na Steam de novo. Passado esse prazo,
+        // busca de novo sozinha (silenciosa) -- o usuário não precisa
+        // lembrar de clicar em "Atualizar" pra eventualmente pegar uma
+        // tradução nova ou corrigir uma resposta ruim de antes.
+        var isCacheFresh = game.Game.DescriptionFetchedAt is { } fetchedAt
+            && DateTime.UtcNow - fetchedAt < DescriptionCacheLifetime;
+
+        if (isCacheFresh)
             Description = FormatForDisplay(game.Game.Description);
         else
             _ = FetchAndSaveDescriptionAsync();

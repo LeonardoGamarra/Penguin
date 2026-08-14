@@ -15,6 +15,15 @@ namespace GameLauncher.App.ViewModels;
 
 public class MainViewModel : ObservableObject
 {
+    /// <summary>
+    /// Um jogo sem capa só é tentado de novo automaticamente (busca
+    /// silenciosa, ao abrir o app/atualizar biblioteca) depois desse
+    /// tempo desde a última tentativa -- evita bater na SteamGridDB/CDN
+    /// toda vez à toa, mas sem deixar a falha "presa" pra sempre sem um
+    /// clique manual em "Buscar capas faltando".
+    /// </summary>
+    private static readonly TimeSpan CoverArtRecheckInterval = TimeSpan.FromDays(1);
+
     private readonly IReadOnlyList<IPlatformScanner> _scanners;
     private readonly IReadOnlyDictionary<Platform, IGameLauncher> _launchersByPlatform;
     private readonly IGameRepository _gameRepository;
@@ -322,18 +331,21 @@ public class MainViewModel : ObservableObject
     /// </summary>
     /// <param name="announceWhenNothingToDo">Mostra mensagem de status mesmo quando não há nada pra buscar (silencioso na busca automática ao abrir o app).</param>
     /// <param name="forceRetry">
-    /// Ignora CoverArtCheckedAt e tenta de novo mesmo jogos que já
-    /// falharam antes — usado pelo clique manual em "Buscar capas
-    /// faltando" (intenção explícita). A busca silenciosa automática (ao
-    /// abrir o app / atualizar biblioteca) usa false, senão bateria na
-    /// SteamGridDB/CDN toda vez pra jogos que sabidamente não têm capa.
+    /// Ignora CoverArtCheckedAt e tenta de novo mesmo jogos checados
+    /// recentemente — usado pelo clique manual em "Buscar capas faltando"
+    /// (intenção explícita). A busca silenciosa automática (ao abrir o
+    /// app / atualizar biblioteca) usa false: só tenta de novo jogos
+    /// nunca checados ou checados há mais de <see cref="CoverArtRecheckInterval"/>,
+    /// senão bateria na SteamGridDB/CDN toda vez à toa.
     /// </param>
     private void FetchMissingCoverArt(bool announceWhenNothingToDo = true, bool forceRetry = false)
     {
         var hasApiKey = !string.IsNullOrWhiteSpace(SteamGridDbApiKey);
+        var staleThreshold = DateTime.UtcNow - CoverArtRecheckInterval;
 
         var candidates = Games.Where(g =>
-            string.IsNullOrWhiteSpace(g.Game.CoverImagePath) && (forceRetry || g.Game.CoverArtCheckedAt is null));
+            string.IsNullOrWhiteSpace(g.Game.CoverImagePath)
+            && (forceRetry || g.Game.CoverArtCheckedAt is null || g.Game.CoverArtCheckedAt < staleThreshold));
         var targets = (hasApiKey ? candidates : candidates.Where(g => g.Game.Platform == Platform.Steam)).ToList();
 
         if (targets.Count == 0)
