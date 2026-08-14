@@ -67,4 +67,16 @@ public class ScreenshotRepository : IScreenshotRepository
 
         command.ExecuteNonQuery();
     }
+
+    public void Delete(Guid id)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM screenshots WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+
+        command.ExecuteNonQuery();
+    }
 }

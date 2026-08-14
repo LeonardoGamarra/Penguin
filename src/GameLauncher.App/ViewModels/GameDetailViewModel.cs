@@ -1,4 +1,6 @@
+using System.IO;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 using CorePlatform = GameLauncher.Core.Entities.Platform;
 
@@ -46,7 +48,22 @@ public class GameDetailViewModel : ObservableObject
         Action back)
     {
         Game = game;
-        Screenshots = screenshotRepository.GetByGame(game.Game.Id)
+
+        // Se o arquivo foi apagado manualmente do disco depois de
+        // capturado, o registro no banco fica órfão — filtra da lista (a
+        // miniatura simplesmente não aparece mais) e já aproveita pra
+        // limpar o registro, pra não ficar checando ele pra sempre.
+        var allScreenshots = screenshotRepository.GetByGame(game.Game.Id);
+        var existingScreenshots = new List<Screenshot>();
+        foreach (var screenshot in allScreenshots)
+        {
+            if (File.Exists(screenshot.FilePath))
+                existingScreenshots.Add(screenshot);
+            else
+                screenshotRepository.Delete(screenshot.Id);
+        }
+
+        Screenshots = existingScreenshots
             .Select(s => new ScreenshotThumbnailViewModel(s.FilePath))
             .ToList();
 

@@ -10,4 +10,7 @@ public interface IScreenshotRepository
 
     /// <summary>Remove os registros de screenshot de um jogo (usado ao remover o jogo da biblioteca). Não apaga os arquivos de imagem.</summary>
     void DeleteByGame(Guid gameId);
+
+    /// <summary>Remove um registro de screenshot específico (usado pra limpar entradas órfãs — arquivo apagado manualmente do disco).</summary>
+    void Delete(Guid id);
 }
