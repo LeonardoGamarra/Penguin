@@ -13,10 +13,6 @@
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#DDDDDD"/>
         </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="#DDDDDD"/>
         </Style>

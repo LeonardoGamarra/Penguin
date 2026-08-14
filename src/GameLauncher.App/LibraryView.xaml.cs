@@ -8,8 +8,6 @@ namespace GameLauncher.App;
 
 public partial class LibraryView : UserControl
 {
-    private double _lastKnownViewportWidth = 900;
-
     private MainViewModel ViewModel => (MainViewModel)DataContext;
 
     public LibraryView()
@@ -112,26 +110,4 @@ public partial class LibraryView : UserControl
         });
     }
 
-    private void OnScrollViewerSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        _lastKnownViewportWidth = e.NewSize.Width;
-    }
-
-    /// <summary>
-    /// "N por linha" é uma conveniência sobre o slider de tamanho: calcula
-    /// a largura de card que faz N caberem na largura visível agora. Como
-    /// o WrapPanel reflui livremente, isso é só uma estimativa boa o
-    /// suficiente pra achar um tamanho de partida — a divisória exata pode
-    /// variar um pixel ou dois pela barra de rolagem/arredondamento.
-    /// </summary>
-    private void SetColumnsPreset(int columns)
-    {
-        const double cardHorizontalMargin = 16; // Margin="8" de cada lado do card
-        var rawWidth = (_lastKnownViewportWidth - columns * cardHorizontalMargin) / columns;
-        ViewModel.TileWidth = Math.Clamp(rawWidth, 110, 360);
-    }
-
-    private void OnPreset3Click(object sender, RoutedEventArgs e) => SetColumnsPreset(3);
-    private void OnPreset4Click(object sender, RoutedEventArgs e) => SetColumnsPreset(4);
-    private void OnPreset5Click(object sender, RoutedEventArgs e) => SetColumnsPreset(5);
 }

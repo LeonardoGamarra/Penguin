@@ -106,11 +106,30 @@ public class MainViewModel : ObservableObject
         }
     }
 
-    private double _tileWidth = 160;
+    public IReadOnlyList<GamesPerRowOption> GamesPerRowOptions { get; } = new[]
+    {
+        new GamesPerRowOption("4 por linha", 350),
+        new GamesPerRowOption("5 por linha", 275),
+        new GamesPerRowOption("6 por linha", 228),
+        new GamesPerRowOption("7 por linha", 193),
+    };
+
+    private GamesPerRowOption _selectedGamesPerRow = null!;
+    public GamesPerRowOption SelectedGamesPerRow
+    {
+        get => _selectedGamesPerRow;
+        set
+        {
+            SetField(ref _selectedGamesPerRow, value);
+            TileWidth = value.TileWidth;
+        }
+    }
+
+    private double _tileWidth = 228;
     public double TileWidth
     {
         get => _tileWidth;
-        set => SetField(ref _tileWidth, value);
+        private set => SetField(ref _tileWidth, value);
     }
 
     private string _statusMessage = "Pronto.";
@@ -189,6 +208,7 @@ public class MainViewModel : ObservableObject
         }
         _selectedPlatformFilter = PlatformFilterOptions[0];
         _selectedSortOption = SortOptions[0];
+        _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha, 228px
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;

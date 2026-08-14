@@ -43,6 +43,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
+        WindowDarkModeHelper.EnableDarkTitleBar(this);
+
         try
         {
             _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.Control | ModifierKeys.Alt, Key.F9);

@@ -27,10 +27,6 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#444"/>
         </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
 
         <!-- Card de um jogo: capa (ou placeholder), overlay com gradiente
              + nome no hover, leve zoom no hover, badge "Rodando". -->
@@ -153,16 +149,11 @@
                 <ComboBox Width="160" Margin="8,0,0,0" ItemsSource="{Binding PlatformFilterOptions}" SelectedItem="{Binding SelectedPlatformFilter}"/>
                 <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}"/>
 
-                <TextBlock Text="Tamanho" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
-                <Slider Width="100" Minimum="110" Maximum="360" Value="{Binding TileWidth}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding TileWidth, StringFormat={}{0:0}px}" Width="40" VerticalAlignment="Center" Opacity="0.7"/>
-
-                <Button Content="3/linha" Margin="12,0,0,0" Click="OnPreset3Click"/>
-                <Button Content="4/linha" Margin="6,0,0,0" Click="OnPreset4Click"/>
-                <Button Content="5/linha" Margin="6,0,0,0" Click="OnPreset5Click"/>
+                <TextBlock Text="Jogos por linha" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
+                <ComboBox Width="140" ItemsSource="{Binding GamesPerRowOptions}" SelectedItem="{Binding SelectedGamesPerRow}"/>
             </StackPanel>
 
-            <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto" SizeChanged="OnScrollViewerSizeChanged">
+            <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto">
                 <!-- ItemsSource é montado no code-behind (ver LibraryView.xaml.cs)
                      em vez de aqui via CompositeCollection/CollectionContainer:
                      CollectionContainer não é FrameworkElement, então não herda
