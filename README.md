@@ -21,7 +21,9 @@ de rotina gamer e screenshots automáticos.
 - ✅ Jogos avulsos: adicionar manualmente qualquer `.exe` (jogos fora de
   qualquer plataforma, ex.: instalados via disco), e remover jogos da
   biblioteca (não desinstala nada, só tira do nosso controle).
-- ⏳ Calendário visual: os dados de sessão já são gravados; falta a tela.
+- ✅ Calendário de rotina gamer: janela separada com navegação por dia,
+  jogos ordenados do mais jogado pro menos jogado naquele dia. Ainda sem
+  polimento visual (funcional primeiro, bonito depois).
 - ⏳ Screenshots (manual e automático): próxima fase.
 
 ### Nota sobre a EA e lançamento automático
@@ -93,11 +95,12 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. Tela de calendário/heatmap consumindo `ISessionRepository.GetBetween`.
-2. Captura de screenshot manual via hotkey global (`Windows.Graphics.Capture`).
-3. Captura automática por intervalo configurável.
-4. Capa/ícone dos jogos na lista (hoje `CoverImagePath` já existe no
+1. Captura de screenshot manual via hotkey global (`Windows.Graphics.Capture`).
+2. Captura automática por intervalo configurável.
+3. Capa/ícone dos jogos na lista (hoje `CoverImagePath` já existe no
    modelo, só falta popular e exibir).
+4. Passada de design/UX depois que as features principais estiverem
+   prontas — hoje a UI é só funcional.
 5. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
