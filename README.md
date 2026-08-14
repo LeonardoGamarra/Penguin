@@ -94,6 +94,16 @@ da sua jornada pelos jogos.
   idioma novo (mesmo com o cache de 1 dia ainda "fresco" — ver
   `Game.DescriptionLanguage`), ao contrário de antes, que sempre buscava
   em `brazilian` fixo.
+- ✅ **Rodar em segundo plano + iniciar com o Windows**: checkbox nas
+  Configurações liga uma entrada em `HKCU\...\CurrentVersion\Run` (sem
+  precisar de admin), que abre o app direto minimizado na bandeja do
+  sistema no login (flag `--minimized`). O ícone da bandeja (menu de
+  clique direito: abrir a janela / sair de verdade) fica presente sempre
+  que o app está rodando, não só quando iniciado assim. Fechar a janela
+  pelo X agora só esconde pra bandeja — sair de verdade só pelo menu da
+  bandeja, que é o único jeito que realmente para o `ProcessWatcher` e o
+  screenshot automático (que continuam rodando normalmente com a janela
+  escondida, já que nunca dependeram dela estar visível).
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -176,37 +186,14 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
-   tempo só funciona com o app aberto na tela — diferente da Steam/Epic/
-   GOG/EA, que rodam um client em segundo plano o tempo todo. A ideia é:
-   - Opção nas Configurações pra iniciar o app junto com o Windows (ex.:
-     entrada em `HKCU\...\Run`, ou um atalho na pasta Startup — evitar
-     mexer em Serviço do Windows, que exige privilégio de admin e
-     complica demais pra esse caso de uso).
-   - Ao iniciar (seja pelo boot ou manualmente com uma flag), abrir
-     **minimizado pro System Tray** em vez de mostrar a janela principal
-     — só um ícone na área de notificação (ícones ocultos), sem GUI
-     aparecendo sozinha assustando o usuário no login.
-   - Esse ícone precisa de um menu (clique direito): abrir a janela
-     principal, e sair do app de verdade (encerrando o `ProcessWatcher`
-     também) — hoje fechar a janela provavelmente mata o processo
-     inteiro, isso muda.
-   - O tracking de tempo (`ProcessWatcher`) e o screenshot automático
-     precisam continuar funcionando normalmente com a janela escondida —
-     ou seja, esses serviços não podem depender da `MainWindow` estar
-     visível/aberta.
-   - Implicação técnica: usar `NotifyIcon` (via `System.Windows.Forms`,
-     compatível com WPF) pro ícone de bandeja, e mudar `App.xaml`
-     (`ShutdownMode`) pra não fechar o app quando a janela principal for
-     só escondida em vez de fechada.
-2. Galeria de screenshots dentro do próprio app fora da página de
+1. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
-3. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+2. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-4. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+3. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT
