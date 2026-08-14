@@ -132,18 +132,6 @@ public class CampaignRepository : ICampaignRepository
         return runs;
     }
 
-    public void Delete(Guid id)
-    {
-        using var connection = new SqliteConnection(_connectionString);
-        connection.Open();
-
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM campaign_runs WHERE id = $id;";
-        command.Parameters.AddWithValue("$id", id.ToString());
-
-        command.ExecuteNonQuery();
-    }
-
     public void DeleteByGame(Guid gameId)
     {
         using var connection = new SqliteConnection(_connectionString);

@@ -213,16 +213,16 @@ public class GameDetailViewModel : ObservableObject
     /// <summary>
     /// "Reseta" a contagem pra permitir uma nova campanha — diferente do
     /// que se poderia imaginar, a campanha concluída anterior NÃO fica
-    /// guardada: ela é apagada de vez, então deixa de contar nas
-    /// estatísticas de "jogos zerados" e some dos marcadores 🚩/🏆 do
-    /// calendário. A confirmação com o usuário é responsabilidade da UI
-    /// (code-behind), antes de chamar este método.
+    /// guardada: TODO o histórico de campanhas desse jogo é apagado (não só
+    /// a mais recente — senão uma campanha antiga, de antes de um reset já
+    /// ter acontecido, ficaria órfã no banco pra sempre), então deixa de
+    /// contar nas estatísticas de "jogos zerados" e some dos marcadores
+    /// 🚩/🏆 do calendário. A confirmação com o usuário é responsabilidade
+    /// da UI (code-behind), antes de chamar este método.
     /// </summary>
     public void ResetCampaign()
     {
-        if (_currentCampaign is { IsCompleted: true } completed)
-            _campaignRepository.Delete(completed.Id);
-
+        _campaignRepository.DeleteByGame(Game.Game.Id);
         _currentCampaign = null;
         CampaignState = CampaignState.NotStarted;
         CampaignStartedAtFormatted = string.Empty;

@@ -20,9 +20,10 @@ public interface ICampaignRepository
     /// <summary>Campanhas iniciadas com StartedAt dentro de [from, to) — usado pra marcar o dia de início no calendário.</summary>
     IReadOnlyList<CampaignRun> GetStartedBetween(DateTime from, DateTime to);
 
-    /// <summary>Remove uma campanha específica (usado ao "resetar" — a campanha concluída anterior é apagada, não só ocultada).</summary>
-    void Delete(Guid id);
-
-    /// <summary>Remove todas as campanhas de um jogo (usado ao remover o jogo da biblioteca).</summary>
+    /// <summary>
+    /// Remove todas as campanhas de um jogo — usado tanto ao remover o jogo
+    /// da biblioteca quanto ao "resetar" a campanha (apaga o histórico
+    /// inteiro daquele jogo, não só a campanha mais recente).
+    /// </summary>
     void DeleteByGame(Guid gameId);
 }
