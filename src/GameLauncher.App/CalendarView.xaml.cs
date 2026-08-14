@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using GameLauncher.App.ViewModels;
+using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.App;
 
@@ -25,14 +26,34 @@ public partial class CalendarView : UserControl
 
     private void OnDayClick(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is not CalendarViewModel viewModel)
-            return;
-        if (((FrameworkElement)sender).DataContext is not CalendarDayViewModel day)
-            return;
+        try
+        {
+            FileLogger.Log("[CalendarView] OnDayClick disparado.");
 
-        var isCtrlHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        var isShiftHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        viewModel.SelectDay(day.Date, isCtrlHeld, isShiftHeld);
+            if (DataContext is not CalendarViewModel viewModel)
+            {
+                FileLogger.Log("[CalendarView] DataContext não é CalendarViewModel.");
+                return;
+            }
+
+            if (((FrameworkElement)sender).DataContext is not CalendarDayViewModel day)
+            {
+                FileLogger.Log("[CalendarView] sender.DataContext não é CalendarDayViewModel.");
+                return;
+            }
+
+            var isCtrlHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            var isShiftHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            FileLogger.Log($"[CalendarView] Selecionando dia {day.Date:yyyy-MM-dd} (ctrl={isCtrlHeld}, shift={isShiftHeld}).");
+
+            viewModel.SelectDay(day.Date, isCtrlHeld, isShiftHeld);
+
+            FileLogger.Log("[CalendarView] SelectDay retornou sem exceção.");
+        }
+        catch (Exception ex)
+        {
+            FileLogger.LogException("[CalendarView] OnDayClick", ex);
+        }
     }
 
     /// <summary>
@@ -43,6 +64,19 @@ public partial class CalendarView : UserControl
     /// </summary>
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        Dispatcher.BeginInvoke(new Action(() => StatsPanel.BringIntoView()), DispatcherPriority.Loaded);
+        FileLogger.Log("[CalendarView] SelectionChanged recebido, agendando scroll até StatsPanel.");
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                StatsPanel.BringIntoView();
+                FileLogger.Log("[CalendarView] BringIntoView concluído.");
+            }
+            catch (Exception ex)
+            {
+                FileLogger.LogException("[CalendarView] BringIntoView", ex);
+            }
+        }), DispatcherPriority.Loaded);
     }
 }
