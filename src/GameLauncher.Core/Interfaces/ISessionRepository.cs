@@ -15,4 +15,7 @@ public interface ISessionRepository
 
     /// <summary>Tempo total (somado) já jogado de um jogo específico.</summary>
     TimeSpan GetTotalPlaytime(Guid gameId);
+
+    /// <summary>Remove todas as sessões de um jogo (usado ao remover o jogo da biblioteca).</summary>
+    void DeleteByGame(Guid gameId);
 }

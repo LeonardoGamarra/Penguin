@@ -38,12 +38,15 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Ação" Width="120">
+                    <GridViewColumn Header="Ação" Width="180">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
-                                <Button Content="Jogar"
-                                        Command="{Binding DataContext.LaunchGameCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                                        CommandParameter="{Binding}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Jogar"
+                                            Command="{Binding DataContext.LaunchGameCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                            CommandParameter="{Binding}"/>
+                                    <Button Content="Remover" Margin="6,0,0,0" Click="OnRemoveGameClick"/>
+                                </StackPanel>
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>

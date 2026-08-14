@@ -48,6 +48,22 @@ public partial class MainWindow : Window
         _viewModel.AddManualGame(nameDialog.ExecutablePath, nameDialog.GameName);
     }
 
+    private void OnRemoveGameClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        var result = MessageBox.Show(
+            this,
+            $"Remover '{gameViewModel.Name}' da biblioteca? Isso não desinstala o jogo, só tira ele do nosso controle (incluindo o histórico de tempo jogado).",
+            "Remover jogo",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (result == MessageBoxResult.Yes)
+            _viewModel.RemoveGame(gameViewModel);
+    }
+
     /// <summary>
     /// Composition root manual (sem container de DI ainda — desnecessário
     /// para o tamanho atual do projeto). Se a lista de dependências crescer

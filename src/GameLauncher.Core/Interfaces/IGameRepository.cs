@@ -10,4 +10,7 @@ public interface IGameRepository
     IReadOnlyList<Game> GetAll();
 
     Game? GetById(Guid id);
+
+    /// <summary>Remove o jogo da biblioteca (não afeta a instalação real do jogo, só o registro no launcher).</summary>
+    void Delete(Guid id);
 }

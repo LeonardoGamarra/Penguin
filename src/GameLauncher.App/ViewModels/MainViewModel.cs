@@ -100,6 +100,23 @@ public class MainViewModel : ObservableObject
         StatusMessage = $"'{name}' adicionado à biblioteca.";
     }
 
+    /// <summary>
+    /// Remove o jogo do launcher (não desinstala nada, só tira do nosso
+    /// controle) e apaga o histórico de sessões dele junto, pra não deixar
+    /// dados órfãos no banco. A confirmação com o usuário é responsabilidade
+    /// da UI, antes de chamar este método.
+    /// </summary>
+    public void RemoveGame(GameViewModel gameViewModel)
+    {
+        _sessionRepository.DeleteByGame(gameViewModel.Game.Id);
+        _gameRepository.Delete(gameViewModel.Game.Id);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+
+        StatusMessage = $"'{gameViewModel.Name}' removido da biblioteca.";
+    }
+
     private void LoadFromDatabase()
     {
         Games.Clear();

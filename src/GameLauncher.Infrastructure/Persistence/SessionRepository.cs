@@ -87,6 +87,18 @@ public class SessionRepository : ISessionRepository
         return TimeSpan.FromTicks(totalTicks);
     }
 
+    public void DeleteByGame(Guid gameId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM game_sessions WHERE game_id = $gameId;";
+        command.Parameters.AddWithValue("$gameId", gameId.ToString());
+
+        command.ExecuteNonQuery();
+    }
+
     private static void BindSessionParameters(SqliteCommand command, GameSession session)
     {
         command.Parameters.AddWithValue("$id", session.Id.ToString());
