@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -124,11 +125,7 @@ public partial class MainWindow : Window
             exitItem.Text = Loc.Instance["Tray_Exit"];
         };
 
-        // Reaproveita o ícone já embutido no próprio .exe (ApplicationIcon
-        // no .csproj) em vez de carregar um arquivo à parte -- funciona
-        // não importa de onde o app foi instalado/executado.
-        var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule!.FileName;
-        var icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+        var icon = LoadTrayIcon();
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
@@ -138,6 +135,54 @@ public partial class MainWindow : Window
             ContextMenuStrip = contextMenu,
         };
         _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+    }
+
+    /// <summary>
+    /// Gera o ícone da bandeja a partir do PNG de verdade (Assets\penguin_icon.png,
+    /// já embutido pro título da janela) em vez do .ico (Assets\app.ico) --
+    /// esse .ico só tem UM frame, de 256x256, sem nenhuma versão pequena
+    /// embutida. Tanto Icon.ExtractAssociatedIcon(exePath) quanto
+    /// new Icon(stream, 16, 16) pedem pro GDI+ escalar esse frame gigante
+    /// pra 16x16 na unha, e o resultado sai um quadrado preto em vez do
+    /// ícone de verdade. Redesenhando o PNG num Bitmap pequeno com
+    /// interpolação de alta qualidade (bicúbica) a gente contorna isso e
+    /// ainda fica com um ícone mais nítido que downscale automático de
+    /// .ico faria.
+    /// </summary>
+    private static System.Drawing.Icon LoadTrayIcon()
+    {
+        try
+        {
+            var resourceInfo = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/penguin_icon.png"));
+            if (resourceInfo is not null)
+            {
+                using var stream = resourceInfo.Stream;
+                using var source = new System.Drawing.Bitmap(stream);
+                using var resized = new System.Drawing.Bitmap(32, 32);
+
+                using (var graphics = System.Drawing.Graphics.FromImage(resized))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+                    graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                    graphics.DrawImage(source, 0, 0, 32, 32);
+                }
+
+                // Icon.FromHandle não é dono do HICON nativo (teoricamente
+                // precisaria de DestroyIcon explícito) -- mas como isso só
+                // roda uma vez, pro ícone que vive o app inteiro, o SO
+                // recupera esse handle sozinho ao processo terminar; não
+                // vale a complicação de um P/Invoke só pra isso.
+                return System.Drawing.Icon.FromHandle(resized.GetHicon());
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException)
+        {
+            // PNG corrompido/formato inesperado -- cai no ícone genérico
+            // abaixo em vez de derrubar o app por causa do ícone da bandeja.
+        }
+
+        return System.Drawing.SystemIcons.Application;
     }
 
     private void ShowMainWindow()
