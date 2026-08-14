@@ -35,6 +35,7 @@ public static class DatabaseInitializer
                 process_name TEXT,
                 cover_image_path TEXT,
                 installed_at TEXT NOT NULL,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(platform, platform_game_id)
             );
 
@@ -70,5 +71,39 @@ public static class DatabaseInitializer
             CREATE INDEX IF NOT EXISTS idx_campaign_runs_ended_at ON campaign_runs(ended_at);
             """;
         command.ExecuteNonQuery();
+
+        AddColumnIfMissing(connection, table: "games", column: "is_hidden", definition: "INTEGER NOT NULL DEFAULT 0");
+    }
+
+    /// <summary>
+    /// "CREATE TABLE IF NOT EXISTS" não adiciona coluna nova numa tabela já
+    /// existente (bancos criados antes dessa coluna existir) — sem uma lib
+    /// de migrations, o jeito simples é checar via PRAGMA table_info e só
+    /// rodar o ALTER TABLE se a coluna ainda não estiver lá.
+    /// </summary>
+    private static void AddColumnIfMissing(SqliteConnection connection, string table, string column, string definition)
+    {
+        using var checkCommand = connection.CreateCommand();
+        checkCommand.CommandText = $"PRAGMA table_info({table});";
+        using var reader = checkCommand.ExecuteReader();
+
+        var columnExists = false;
+        while (reader.Read())
+        {
+            // PRAGMA table_info: coluna 1 é o nome da coluna.
+            if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+            {
+                columnExists = true;
+                break;
+            }
+        }
+        reader.Close();
+
+        if (columnExists)
+            return;
+
+        using var alterCommand = connection.CreateCommand();
+        alterCommand.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
+        alterCommand.ExecuteNonQuery();
     }
 }

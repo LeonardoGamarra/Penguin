@@ -88,6 +88,13 @@ public partial class LibraryView : UserControl
             ViewModel.RenameGame(gameViewModel, dialog.NewName);
     }
 
+    /// <summary>Ocultar/desocultar é reversível com um clique só — não precisa de confirmação, diferente de remover.</summary>
+    private void OnToggleHiddenClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is GameViewModel gameViewModel)
+            ViewModel.ToggleHiddenCommand.Execute(gameViewModel);
+    }
+
     private void OnRemoveGameClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)

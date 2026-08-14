@@ -27,6 +27,10 @@ public class GameViewModel : ObservableObject
     public string Name => Game.Name;
     public string Platform => Game.Platform.ToString();
     public bool IsManual => Game.Platform == CorePlatform.Manual;
+    public bool IsHidden => Game.IsHidden;
+
+    /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
+    public string ToggleHiddenMenuText => IsHidden ? "Mostrar na biblioteca" : "Ocultar da biblioteca";
 
     /// <summary>
     /// Null quando não há capa disponível — a UI mostra um placeholder

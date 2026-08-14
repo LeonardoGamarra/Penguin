@@ -45,6 +45,7 @@ public class MainViewModel : ObservableObject
     public RelayCommand<GameViewModel> ShowGameDetailCommand { get; }
     public RelayCommand SaveSteamGridDbApiKeyCommand { get; }
     public RelayCommand FetchMissingCoverArtCommand { get; }
+    public RelayCommand<GameViewModel> ToggleHiddenCommand { get; }
 
     /// <summary>
     /// Repassado do GameDetailViewModel aberto no momento — o Calendário
@@ -111,6 +112,17 @@ public class MainViewModel : ObservableObject
         set
         {
             SetField(ref _selectedPlatformFilter, value);
+            GamesView.Refresh();
+        }
+    }
+
+    private bool _showHiddenGames;
+    public bool ShowHiddenGames
+    {
+        get => _showHiddenGames;
+        set
+        {
+            SetField(ref _showHiddenGames, value);
             GamesView.Refresh();
         }
     }
@@ -225,6 +237,7 @@ public class MainViewModel : ObservableObject
         ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
         SaveSteamGridDbApiKeyCommand = new RelayCommand(SaveSteamGridDbApiKey);
         FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt());
+        ToggleHiddenCommand = new RelayCommand<GameViewModel>(ToggleHidden);
 
         _steamGridDbApiKey = _settingsStore.Load().SteamGridDbApiKey ?? string.Empty;
 
@@ -261,6 +274,9 @@ public class MainViewModel : ObservableObject
     private bool FilterGame(object item)
     {
         var game = (GameViewModel)item;
+
+        if (game.IsHidden && !ShowHiddenGames)
+            return false;
 
         if (_selectedPlatformFilter?.Value is { } platform && game.Game.Platform != platform)
             return false;
@@ -343,7 +359,7 @@ public class MainViewModel : ObservableObject
             RunOnUiThread(() =>
             {
                 LoadFromDatabase();
-                _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+                _processWatcher.SetWatchedLibrary(WatchableGames());
                 StatusMessage = $"Capas encontradas para {foundCount} de {targets.Count} jogo(s).";
             });
         });
@@ -428,7 +444,7 @@ public class MainViewModel : ObservableObject
         }
 
         LoadFromDatabase();
-        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
 
@@ -457,7 +473,7 @@ public class MainViewModel : ObservableObject
 
         _gameRepository.Upsert(game);
         LoadFromDatabase();
-        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = $"'{name}' adicionado à biblioteca.";
     }
@@ -476,7 +492,7 @@ public class MainViewModel : ObservableObject
         _gameRepository.Delete(gameViewModel.Game.Id);
 
         LoadFromDatabase();
-        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = $"'{gameViewModel.Name}' removido da biblioteca.";
     }
@@ -492,10 +508,41 @@ public class MainViewModel : ObservableObject
         _gameRepository.Upsert(gameViewModel.Game);
 
         LoadFromDatabase();
-        _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
+        _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = $"Jogo renomeado para '{newName}'.";
     }
+
+    /// <summary>
+    /// Oculta/desoculta um jogo — some da grade por padrão (a menos que
+    /// "Mostrar ocultos" esteja ligado) e para de contar tempo de jogo,
+    /// mas continua instalado e cadastrado. Não pede confirmação: é uma
+    /// ação reversível com um clique, diferente de remover.
+    /// </summary>
+    public void ToggleHidden(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        var hide = !gameViewModel.IsHidden;
+        _gameRepository.SetHidden(gameViewModel.Game.Id, hide);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(WatchableGames());
+
+        StatusMessage = hide
+            ? $"'{gameViewModel.Name}' ocultado da biblioteca."
+            : $"'{gameViewModel.Name}' voltou a aparecer na biblioteca.";
+    }
+
+    /// <summary>
+    /// Jogos ocultos não devem ter tempo de jogo rastreado — usado em todo
+    /// lugar que reconstrói a lista vigiada pelo ProcessWatcher. Exceção:
+    /// um jogo oculto que já está rodando continua sendo vigiado até a
+    /// sessão terminar sozinha, senão ocultar no meio de uma sessão ativa
+    /// faria o ProcessWatcher parar de checar ela e nunca disparar
+    /// GameStopped — a sessão em andamento ficaria perdida, sem persistir.
+    /// </summary>
+    private List<Game> WatchableGames() => Games.Where(g => !g.IsHidden || g.IsRunning).Select(g => g.Game).ToList();
 
     private void LoadFromDatabase()
     {
