@@ -84,15 +84,37 @@ public class SessionRepositoryTests : IDisposable
         Assert.Equal(TimeSpan.FromMinutes(30), Assert.Single(day14).Duration);
     }
 
+    /// <summary>Usado pelo "Resetar tempos jogados" das Configurações -- apaga sessões de TODOS os jogos, não só de um.</summary>
+    [Fact]
+    public void DeleteAll_RemovesSessionsFromEveryGame()
+    {
+        var repo = new SessionRepository(ConnectionString);
+        DatabaseInitializer.Initialize(ConnectionString);
+        SeedGame(repo: null, connectionString: ConnectionString, out var gameA);
+        SeedGame(repo: null, connectionString: ConnectionString, out var gameB);
+
+        repo.Add(new GameSession { GameId = gameA, StartedAt = DayStart, EndedAt = DayStart.AddHours(1) });
+        repo.Add(new GameSession { GameId = gameB, StartedAt = DayStart, EndedAt = DayStart.AddHours(2) });
+
+        repo.DeleteAll();
+
+        Assert.Empty(repo.GetByGame(gameA));
+        Assert.Empty(repo.GetByGame(gameB));
+        Assert.Equal(TimeSpan.Zero, repo.GetTotalPlaytime(gameA));
+    }
+
     private static void SeedGame(SessionRepository? repo, string connectionString, out Guid gameId)
     {
         gameId = Guid.NewGuid();
         using var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
         connection.Open();
         using var command = connection.CreateCommand();
+        // platform_game_id usa o próprio gameId (não um literal fixo) --
+        // testes que chamam SeedGame mais de uma vez (ex.: DeleteAll_...)
+        // precisam de jogos distintos, e platform_game_id é UNIQUE(platform, ...).
         command.CommandText = """
             INSERT INTO games (id, name, platform, platform_game_id, installed_at)
-            VALUES ($id, 'Test Game', 'test', 'test-1', $installedAt);
+            VALUES ($id, 'Test Game', 'test', $id, $installedAt);
             """;
         command.Parameters.AddWithValue("$id", gameId.ToString());
         command.Parameters.AddWithValue("$installedAt", DateTime.UtcNow.ToString("O"));

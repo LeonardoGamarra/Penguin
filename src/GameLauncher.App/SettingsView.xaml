@@ -88,6 +88,14 @@
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">
+                <TextBlock Text="{Binding Path=[Settings_ResetPlaytimes], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <Button Content="{Binding Path=[Settings_ResetPlaytimes], Source={x:Static loc:Loc.Instance}}" Click="OnResetPlaytimesClick"
+                        Background="#E74C3C" Foreground="White"/>
+                <TextBlock Text="{Binding Path=[Settings_ResetPlaytimesDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource SectionBlock}">
                 <TextBlock Text="{Binding Path=[Settings_Tips], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
                 <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip1], Source={x:Static loc:Loc.Instance}}"/>
                 <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip2], Source={x:Static loc:Loc.Instance}}"/>
