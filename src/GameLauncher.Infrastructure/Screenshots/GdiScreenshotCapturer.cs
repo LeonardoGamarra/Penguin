@@ -8,11 +8,19 @@ namespace GameLauncher.Infrastructure.Screenshots;
 /// <summary>
 /// Captura a região de tela ocupada por uma janela usando GDI
 /// (BitBlt via Graphics.CopyFromScreen). Funciona bem para janelas
-/// normais e fullscreen "borderless" — jogos em fullscreen exclusivo
-/// (DirectX) podem não ser capturados corretamente por essa técnica, já
-/// que ela lê o compositor de tela do Windows, não o buffer da GPU
-/// diretamente (isso exigiria Windows.Graphics.Capture, bem mais
-/// complexo de integrar — fica como possível evolução futura).
+/// normais e, na prática, também para fullscreen (testado com sucesso
+/// mesmo em modo exclusivo em pelo menos um jogo) — mas não há garantia
+/// para todo jogo/engine, já que essa técnica lê o compositor de tela do
+/// Windows, não o buffer da GPU diretamente.
+///
+/// Limitação conhecida: as cores capturadas podem sair um pouco menos
+/// saturadas que o que aparece na tela (observado mesmo sem HDR ativo) —
+/// provavelmente o BitBlt não respeita o perfil de cor (ICC) do monitor.
+/// Não afeta o objetivo principal (guardar a lembrança), mas vale saber.
+/// Se algum dia isso incomodar de verdade, a solução correta seria trocar
+/// para Windows.Graphics.Capture (API mais moderna, mesma usada pelo Xbox
+/// Game Bar, com tratamento de cor mais robusto) — bem mais trabalho de
+/// integrar (WinRT interop).
 /// </summary>
 public class GdiScreenshotCapturer : IScreenshotCapturer
 {
