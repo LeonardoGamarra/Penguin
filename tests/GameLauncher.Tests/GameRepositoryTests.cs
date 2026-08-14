@@ -70,4 +70,91 @@ public class GameRepositoryTests : IDisposable
 
         Assert.False(repo.GetAll().Single().IsHidden);
     }
+
+    /// <summary>
+    /// Bug real corrigido: o scanner nunca preenche CoverImagePath (não é
+    /// responsabilidade dele), então todo Game vindo de um rescan chega no
+    /// Upsert com CoverImagePath nulo. Sem o COALESCE no UPDATE SET, cada
+    /// "Atualizar biblioteca" apagava a capa já cacheada de todo mundo.
+    /// </summary>
+    [Fact]
+    public void Upsert_RescanWithNullCoverPath_DoesNotEraseExistingCover()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        game.CoverImagePath = @"C:\Covers\ash.jpg";
+        repo.Upsert(game); // simula o FetchMissingCoverArt salvando a capa encontrada
+
+        // Simula um rescan: objeto novo, CoverImagePath nulo de novo.
+        var rescannedGame = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(rescannedGame);
+
+        Assert.Equal(@"C:\Covers\ash.jpg", repo.GetAll().Single().CoverImagePath);
+    }
+
+    [Fact]
+    public void SaveDescription_PersistsTextAndFetchedAt_AndSurvivesRescan()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        var fetchedAt = new DateTime(2026, 8, 14, 12, 0, 0, DateTimeKind.Utc);
+        repo.SaveDescription(game.Id, "Um jogo sobre escalar uma montanha.", fetchedAt);
+
+        var reloaded = repo.GetAll().Single();
+        Assert.Equal("Um jogo sobre escalar uma montanha.", reloaded.Description);
+        Assert.Equal(fetchedAt, reloaded.DescriptionFetchedAt);
+
+        // Rescan não pode apagar a descrição cacheada.
+        var rescannedGame = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(rescannedGame);
+
+        var afterRescan = repo.GetAll().Single();
+        Assert.Equal("Um jogo sobre escalar uma montanha.", afterRescan.Description);
+        Assert.NotNull(afterRescan.DescriptionFetchedAt);
+    }
+
+    [Fact]
+    public void SaveDescription_WithNullText_StillMarksAsFetched()
+    {
+        // Uma busca que não achou nada também precisa ser cacheada --
+        // senão fica tentando de novo toda vez que a página do jogo abre.
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "Jogo Sem Ficha", Platform = Platform.Manual, PlatformGameId = "x" };
+        repo.Upsert(game);
+
+        var fetchedAt = DateTime.UtcNow;
+        repo.SaveDescription(game.Id, description: null, fetchedAt);
+
+        var reloaded = repo.GetAll().Single();
+        Assert.Null(reloaded.Description);
+        Assert.NotNull(reloaded.DescriptionFetchedAt);
+    }
+
+    [Fact]
+    public void SetCoverArtCheckedAt_PersistsAndSurvivesRescan()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "Jogo Sem Capa", Platform = Platform.Manual, PlatformGameId = "x" };
+        repo.Upsert(game);
+
+        var checkedAt = DateTime.UtcNow;
+        repo.SetCoverArtCheckedAt(game.Id, checkedAt);
+
+        var rescannedGame = new Game { Name = "Jogo Sem Capa", Platform = Platform.Manual, PlatformGameId = "x" };
+        repo.Upsert(rescannedGame);
+
+        Assert.NotNull(repo.GetAll().Single().CoverArtCheckedAt);
+    }
 }

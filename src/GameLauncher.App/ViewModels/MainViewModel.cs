@@ -236,7 +236,7 @@ public class MainViewModel : ObservableObject
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
         ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
         SaveSteamGridDbApiKeyCommand = new RelayCommand(SaveSteamGridDbApiKey);
-        FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt());
+        FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt(forceRetry: true));
         ToggleHiddenCommand = new RelayCommand<GameViewModel>(ToggleHidden);
 
         _steamGridDbApiKey = _settingsStore.Load().SteamGridDbApiKey ?? string.Empty;
@@ -320,11 +320,20 @@ public class MainViewModel : ObservableObject
     /// pública, sem custo) — as demais plataformas ficam com placeholder
     /// até uma key ser configurada.
     /// </summary>
-    private void FetchMissingCoverArt(bool announceWhenNothingToDo = true)
+    /// <param name="announceWhenNothingToDo">Mostra mensagem de status mesmo quando não há nada pra buscar (silencioso na busca automática ao abrir o app).</param>
+    /// <param name="forceRetry">
+    /// Ignora CoverArtCheckedAt e tenta de novo mesmo jogos que já
+    /// falharam antes — usado pelo clique manual em "Buscar capas
+    /// faltando" (intenção explícita). A busca silenciosa automática (ao
+    /// abrir o app / atualizar biblioteca) usa false, senão bateria na
+    /// SteamGridDB/CDN toda vez pra jogos que sabidamente não têm capa.
+    /// </param>
+    private void FetchMissingCoverArt(bool announceWhenNothingToDo = true, bool forceRetry = false)
     {
         var hasApiKey = !string.IsNullOrWhiteSpace(SteamGridDbApiKey);
 
-        var candidates = Games.Where(g => string.IsNullOrWhiteSpace(g.Game.CoverImagePath));
+        var candidates = Games.Where(g =>
+            string.IsNullOrWhiteSpace(g.Game.CoverImagePath) && (forceRetry || g.Game.CoverArtCheckedAt is null));
         var targets = (hasApiKey ? candidates : candidates.Where(g => g.Game.Platform == Platform.Steam)).ToList();
 
         if (targets.Count == 0)
@@ -346,12 +355,19 @@ public class MainViewModel : ObservableObject
                 var service = hasApiKey ? _coverArtService : _steamCdnCoverArtService;
 
                 var coverPath = await service.FindCoverImagePathAsync(gameViewModel.Game);
+                var checkedAt = DateTime.UtcNow;
                 if (coverPath is not null)
                 {
                     gameViewModel.Game.CoverImagePath = coverPath;
                     _gameRepository.Upsert(gameViewModel.Game);
                     foundCount++;
                 }
+
+                // Marca mesmo quando não achou -- é isso que evita
+                // reprocessar esse jogo de novo nas próximas buscas
+                // silenciosas automáticas (só um clique manual força).
+                gameViewModel.Game.CoverArtCheckedAt = checkedAt;
+                _gameRepository.SetCoverArtCheckedAt(gameViewModel.Game.Id, checkedAt);
 
                 await Task.Delay(hasApiKey ? 150 : 30);
             }
@@ -405,6 +421,7 @@ public class MainViewModel : ObservableObject
             _screenshotRepository,
             _descriptionService,
             _campaignRepository,
+            _gameRepository,
             launch: () => LaunchGame(gameViewModel),
             remove: () => RemoveGameFromDetail(gameViewModel),
             back: CloseGameDetail);

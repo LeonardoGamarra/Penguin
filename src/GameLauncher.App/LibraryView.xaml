@@ -255,10 +255,20 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <StackPanel Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left"
-                                                Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Text="Descrição" FontSize="22" FontWeight="Bold" Foreground="#AAAAAA" Margin="0,0,0,10"/>
-                                        <TextBlock Text="{Binding Description}" FontSize="16" TextWrapping="Wrap" TextAlignment="Justify" Foreground="#EEEEEE" LineHeight="26"/>
+                                    <StackPanel Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                            <TextBlock Text="Descrição" FontSize="22" FontWeight="Bold" Foreground="#AAAAAA" VerticalAlignment="Center"/>
+                                            <Button Content="Atualizar" Command="{Binding RefreshDescriptionCommand}"
+                                                    Background="Transparent" Foreground="#3B82F6" FontSize="13" Padding="0"
+                                                    BorderThickness="0" Cursor="Hand" Margin="14,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding IsRefreshingDescription, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                            <TextBlock Text="Buscando..." Foreground="#999999" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsRefreshingDescription, Converter={StaticResource BoolToVisibility}}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" FontSize="16" TextWrapping="Wrap" TextAlignment="Justify" Foreground="#EEEEEE" LineHeight="26"
+                                                   Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}"/>
+                                        <TextBlock Text="Nenhuma descrição encontrada." FontSize="14" Foreground="#777777" FontStyle="Italic"
+                                                   Visibility="{Binding HasDescription, Converter={StaticResource InverseBoolToVisibility}}"/>
                                     </StackPanel>
                                 </Grid>
 
