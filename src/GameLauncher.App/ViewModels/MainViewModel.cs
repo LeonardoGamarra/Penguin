@@ -23,6 +23,7 @@ public class MainViewModel : ObservableObject
     private readonly IScreenshotRepository _screenshotRepository;
     private readonly GameScreenshotService _screenshotService;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
+    private readonly ISteamDescriptionService _descriptionService;
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
 
@@ -37,6 +38,20 @@ public class MainViewModel : ObservableObject
     public RelayCommand RefreshLibraryCommand { get; }
     public RelayCommand<GameViewModel> LaunchGameCommand { get; }
     public RelayCommand<GameViewModel> OpenScreenshotsFolderCommand { get; }
+    public RelayCommand<GameViewModel> ShowGameDetailCommand { get; }
+
+    private GameDetailViewModel? _selectedGameDetail;
+    public GameDetailViewModel? SelectedGameDetail
+    {
+        get => _selectedGameDetail;
+        private set
+        {
+            SetField(ref _selectedGameDetail, value);
+            RaisePropertyChanged(nameof(IsShowingDetail));
+        }
+    }
+
+    public bool IsShowingDetail => SelectedGameDetail is not null;
 
     /// <summary>Opções de intervalo pro screenshot automático, em minutos.</summary>
     public IReadOnlyList<int> AutoScreenshotIntervalOptions { get; } = new[] { 5, 10, 15, 30, 60 };
@@ -144,7 +159,8 @@ public class MainViewModel : ObservableObject
         IProcessWatcher processWatcher,
         IScreenshotRepository screenshotRepository,
         GameScreenshotService screenshotService,
-        AutoScreenshotScheduler autoScreenshotScheduler)
+        AutoScreenshotScheduler autoScreenshotScheduler,
+        ISteamDescriptionService descriptionService)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
@@ -154,10 +170,12 @@ public class MainViewModel : ObservableObject
         _screenshotRepository = screenshotRepository;
         _screenshotService = screenshotService;
         _autoScreenshotScheduler = autoScreenshotScheduler;
+        _descriptionService = descriptionService;
 
         RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
         LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
+        ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
 
         GamesView = CollectionViewSource.GetDefaultView(Games);
         GamesView.Filter = FilterGame;
@@ -245,6 +263,27 @@ public class MainViewModel : ObservableObject
 
     /// <summary>Chamado ao fechar a janela principal — libera o timer do screenshot automático.</summary>
     public void Shutdown() => _autoScreenshotScheduler.Dispose();
+
+    private void ShowGameDetail(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        SelectedGameDetail = new GameDetailViewModel(
+            gameViewModel,
+            _screenshotRepository,
+            _descriptionService,
+            launch: () => LaunchGame(gameViewModel),
+            remove: () => RemoveGameFromDetail(gameViewModel),
+            back: CloseGameDetail);
+    }
+
+    public void CloseGameDetail() => SelectedGameDetail = null;
+
+    private void RemoveGameFromDetail(GameViewModel gameViewModel)
+    {
+        RemoveGame(gameViewModel);
+        CloseGameDetail();
+    }
 
     private void OpenScreenshotsFolder(GameViewModel? gameViewModel)
     {

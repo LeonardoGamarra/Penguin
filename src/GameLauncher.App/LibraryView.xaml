@@ -6,6 +6,7 @@
     <UserControl.Resources>
         <app:NullToVisibilityConverter x:Key="NullToVisibility"/>
         <app:NullToVisibilityInvertedConverter x:Key="NullToVisibilityInverted"/>
+        <app:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibility"/>
         <app:RatioConverter x:Key="Ratio"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 
@@ -30,13 +31,10 @@
             <Setter Property="Background" Value="#2D2D30"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
-        <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
-        </Style>
 
-        <!-- Um card da biblioteca: capa (ou placeholder), overlay com gradiente
-             + nome no hover, leve zoom no hover, badge "Rodando" se aplicável. -->
-        <DataTemplate x:Key="GameCardTemplate" DataType="vm:GameViewModel">
+        <!-- Card de um jogo: capa (ou placeholder), overlay com gradiente
+             + nome no hover, leve zoom no hover, badge "Rodando". -->
+        <DataTemplate DataType="{x:Type vm:GameViewModel}">
             <Border x:Name="Card"
                     Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                     Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
@@ -49,6 +47,9 @@
                 </Border.RenderTransform>
                 <Border.InputBindings>
                     <MouseBinding MouseAction="LeftClick"
+                                  Command="{Binding DataContext.ShowGameDetailCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                  CommandParameter="{Binding}"/>
+                    <MouseBinding MouseAction="MiddleClick"
                                   Command="{Binding DataContext.LaunchGameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                   CommandParameter="{Binding}"/>
                 </Border.InputBindings>
@@ -59,6 +60,7 @@
                          Click + code-behind aqui, não Command binding. -->
                     <ContextMenu>
                         <MenuItem Header="Jogar" Click="OnPlayGameClick"/>
+                        <MenuItem Header="Ver detalhes" Click="OnShowDetailClick"/>
                         <MenuItem Header="Abrir pasta de screenshots" Click="OnOpenScreenshotsFolderClick"/>
                         <Separator/>
                         <MenuItem Header="Remover da biblioteca..." Click="OnRemoveGameClick"/>
@@ -92,10 +94,6 @@
                     </Border>
                 </Grid>
 
-                <!-- EventTrigger direto no elemento (não Style.Triggers),
-                     que é o único jeito de Storyboard.TargetName conseguir
-                     apontar pra elementos nomeados irmãos, já que Style não
-                     tem namescope de template. -->
                 <Border.Triggers>
                     <EventTrigger RoutedEvent="Border.MouseEnter">
                         <BeginStoryboard>
@@ -118,38 +116,128 @@
                 </Border.Triggers>
             </Border>
         </DataTemplate>
+
+        <!-- Card fixo "Adicionar Jogo", sempre a última posição da grade
+             (ver CompositeCollection abaixo). -->
+        <DataTemplate DataType="{x:Type vm:AddGameTileViewModel}">
+            <Border x:Name="AddCard"
+                    Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                    Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
+                    Margin="8" CornerRadius="8" Cursor="Hand"
+                    BorderThickness="2" BorderBrush="#444" Background="Transparent"
+                    MouseLeftButtonUp="OnAddGameCardClick">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="#444"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="#888"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="+" FontSize="36" HorizontalAlignment="Center" Opacity="0.6"/>
+                    <TextBlock Text="Adicionar Jogo" HorizontalAlignment="Center" Opacity="0.6" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="Buscar:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
-            <TextBox Width="180" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
-            <ComboBox Width="160" Margin="8,0,0,0" ItemsSource="{Binding PlatformFilterOptions}" SelectedItem="{Binding SelectedPlatformFilter}"/>
-            <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}"/>
+    <Grid Margin="16">
+        <!-- Grade da biblioteca -->
+        <DockPanel Visibility="{Binding IsShowingDetail, Converter={StaticResource InverseBoolToVisibility}}">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
+                <TextBlock Text="Buscar:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
+                <TextBox Width="180" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
+                <ComboBox Width="160" Margin="8,0,0,0" ItemsSource="{Binding PlatformFilterOptions}" SelectedItem="{Binding SelectedPlatformFilter}"/>
+                <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}"/>
 
-            <TextBlock Text="Tamanho" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
-            <Slider Width="100" Minimum="110" Maximum="240" Value="{Binding TileWidth}" VerticalAlignment="Center"/>
+                <TextBlock Text="Tamanho" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
+                <Slider Width="100" Minimum="110" Maximum="240" Value="{Binding TileWidth}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding TileWidth, StringFormat={}{0:0}px}" Width="40" VerticalAlignment="Center" Opacity="0.7"/>
 
-            <Button Content="Atualizar biblioteca" Command="{Binding RefreshLibraryCommand}" Margin="20,0,0,0"/>
-            <Button Content="Adicionar jogo manualmente" Click="OnAddManualGameClick" Margin="8,0,0,0"/>
-        </StackPanel>
+                <Button Content="3/linha" Margin="12,0,0,0" Click="OnPreset3Click"/>
+                <Button Content="4/linha" Margin="6,0,0,0" Click="OnPreset4Click"/>
+                <Button Content="5/linha" Margin="6,0,0,0" Click="OnPreset5Click"/>
+            </StackPanel>
 
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
-            <CheckBox Content="Screenshot automático enquanto jogando" IsChecked="{Binding AutoScreenshotEnabled}" VerticalAlignment="Center"/>
-            <TextBlock Text="a cada" Margin="12,0,6,0" VerticalAlignment="Center" Opacity="0.8"/>
-            <ComboBox ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding AutoScreenshotIntervalMinutes}" Width="60"/>
-            <TextBlock Text="min" Margin="6,0,0,0" VerticalAlignment="Center" Opacity="0.8"/>
-            <TextBlock Text="(atalho manual: Ctrl+Alt+F9)" Margin="20,0,0,0" VerticalAlignment="Center" Opacity="0.5" FontStyle="Italic" FontSize="11"/>
-        </StackPanel>
+            <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto" SizeChanged="OnScrollViewerSizeChanged">
+                <ItemsControl>
+                    <ItemsControl.ItemsSource>
+                        <CompositeCollection>
+                            <CollectionContainer Collection="{Binding GamesView}"/>
+                            <x:Static Member="vm:AddGameTileViewModel.Instance"/>
+                        </CompositeCollection>
+                    </ItemsControl.ItemsSource>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding GamesView}" ItemTemplate="{StaticResource GameCardTemplate}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-        </ScrollViewer>
-    </DockPanel>
+        <!-- Página de detalhes -->
+        <ContentControl Content="{Binding SelectedGameDetail}"
+                         Visibility="{Binding IsShowingDetail, Converter={StaticResource BoolToVisibility}}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="{x:Type vm:GameDetailViewModel}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Top" Content="← Voltar" Command="{Binding BackCommand}"
+                                HorizontalAlignment="Left" Margin="0,0,0,16"/>
+
+                        <Grid DockPanel.Dock="Top">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="260"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Width="240" Height="360" CornerRadius="8" ClipToBounds="True"
+                                    Background="#1A1A1A" VerticalAlignment="Top">
+                                <Grid>
+                                    <Image Source="{Binding Game.CoverImage}" Stretch="UniformToFill"
+                                           Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}"/>
+                                    <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" Margin="10" FontWeight="Bold" Opacity="0.8"
+                                               Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Margin="24,0,0,0">
+                                <TextBlock Text="{Binding Game.Name}" FontSize="30" FontWeight="Bold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Game.Platform, StringFormat='Plataforma: {0}'}" Margin="0,10,0,0" Opacity="0.8"/>
+                                <TextBlock Text="{Binding Game.TotalPlaytimeFormatted, StringFormat='Tempo de jogo: {0}'}" Margin="0,4,0,0" Opacity="0.8"/>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                                    <Button Content="Jogar" Command="{Binding LaunchCommand}" Background="#2ECC71" Padding="20,8"/>
+                                    <Button Content="Remover" Command="{Binding RemoveCommand}" Background="#E74C3C" Margin="10,0,0,0" Padding="20,8"/>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,24,0,0" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="Descrição" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,6"/>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.85" MaxWidth="480"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Carrossel de screenshots -->
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,24,0,0"
+                                    Visibility="{Binding HasScreenshots, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Screenshots" FontWeight="Bold" Opacity="0.7" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="◀" Command="{Binding PreviousScreenshotCommand}" Padding="10,30" VerticalAlignment="Center"/>
+                                <Border Width="440" Height="248" Margin="12,0" Background="#1A1A1A" CornerRadius="6" ClipToBounds="True">
+                                    <Image Source="{Binding CurrentScreenshot}" Stretch="Uniform"/>
+                                </Border>
+                                <Button Content="▶" Command="{Binding NextScreenshotCommand}" Padding="10,30" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding ScreenshotPositionText}" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.6"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </Grid>
 </UserControl>

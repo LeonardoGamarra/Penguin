@@ -24,6 +24,16 @@ public class NullToVisibilityInvertedConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>Visible quando o bool é false — o inverso do BooleanToVisibilityConverter embutido do WPF.</summary>
+public class InverseBooleanToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is true ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>
 /// Multiplica um double por uma proporção (ex.: largura do card -> altura
 /// dele, mantendo proporção 2:3 de capa de jogo). ConverterParameter é a

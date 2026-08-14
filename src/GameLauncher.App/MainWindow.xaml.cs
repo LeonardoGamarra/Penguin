@@ -6,6 +6,7 @@ using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
 using GameLauncher.Infrastructure.Screenshots;
+using GameLauncher.Infrastructure.Steam;
 using EaPlatform = GameLauncher.Infrastructure.Platforms.Ea;
 using EpicPlatform = GameLauncher.Infrastructure.Platforms.Epic;
 using GogPlatform = GameLauncher.Infrastructure.Platforms.Gog;
@@ -33,6 +34,8 @@ public partial class MainWindow : Window
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
 
     private void OnCalendarTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Calendar;
+
+    private void OnSettingsTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Settings;
 
     /// <summary>
     /// O atalho global só pode ser registrado depois que a janela já tem
@@ -96,10 +99,11 @@ public partial class MainWindow : Window
             "GameLauncher", "Screenshots");
         var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService);
+        ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
-            screenshotRepository, screenshotService, autoScreenshotScheduler);
+            screenshotRepository, screenshotService, autoScreenshotScheduler, descriptionService);
 
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository);
 
