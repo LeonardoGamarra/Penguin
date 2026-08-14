@@ -6,74 +6,134 @@ using GameLauncher.Core.Interfaces;
 namespace GameLauncher.App.ViewModels;
 
 /// <summary>
-/// Mostra, para um dia selecionado, os jogos jogados naquele dia
-/// ordenados do maior tempo pro menor — a base visual do "calendário de
-/// rotina gamer".
+/// Grade de mês (estilo agenda) mostrando, dentro de cada dia, os jogos
+/// mais jogados naquele dia — o "calendário de rotina gamer".
 /// </summary>
 public class CalendarViewModel : ObservableObject
 {
+    private static readonly CultureInfo PtBr = new("pt-BR");
+
+    /// <summary>Quantos jogos mostrar por dia antes de resumir em "+N jogos".</summary>
+    private const int GamesShownPerDay = 3;
+
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
 
-    public ObservableCollection<DailyEntryViewModel> Entries { get; } = new();
+    public ObservableCollection<CalendarDayViewModel> Days { get; } = new();
 
-    public RelayCommand PreviousDayCommand { get; }
-    public RelayCommand NextDayCommand { get; }
+    /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade).</summary>
+    public IReadOnlyList<string> WeekdayHeaders { get; } =
+        new[] { "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo" };
+
+    public RelayCommand PreviousMonthCommand { get; }
+    public RelayCommand NextMonthCommand { get; }
     public RelayCommand TodayCommand { get; }
 
-    private DateTime _selectedDate;
-    public DateTime SelectedDate
+    private DateTime _displayedMonth;
+    public DateTime DisplayedMonth
     {
-        get => _selectedDate;
+        get => _displayedMonth;
         private set
         {
-            SetField(ref _selectedDate, value);
-            RaisePropertyChanged(nameof(SelectedDateFormatted));
-            LoadEntries();
+            SetField(ref _displayedMonth, value);
+            RaisePropertyChanged(nameof(MonthLabel));
+            LoadMonth();
         }
     }
 
-    public string SelectedDateFormatted =>
-        SelectedDate.ToString("dddd, d 'de' MMMM 'de' yyyy", new CultureInfo("pt-BR"));
-
-    public string TotalPlaytimeFormatted => FormatDuration(TimeSpan.FromTicks(Entries.Sum(e => e.Duration.Ticks)));
+    public string MonthLabel => DisplayedMonth.ToString("MMMM 'de' yyyy", PtBr);
 
     public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository)
     {
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
 
-        PreviousDayCommand = new RelayCommand(() => SelectedDate = SelectedDate.AddDays(-1));
-        NextDayCommand = new RelayCommand(() => SelectedDate = SelectedDate.AddDays(1));
-        TodayCommand = new RelayCommand(() => SelectedDate = DateTime.Today);
+        PreviousMonthCommand = new RelayCommand(() => DisplayedMonth = DisplayedMonth.AddMonths(-1));
+        NextMonthCommand = new RelayCommand(() => DisplayedMonth = DisplayedMonth.AddMonths(1));
+        TodayCommand = new RelayCommand(() => DisplayedMonth = FirstDayOfMonth(DateTime.Today));
 
-        _selectedDate = DateTime.Today;
-        LoadEntries();
+        _displayedMonth = FirstDayOfMonth(DateTime.Today);
+        LoadMonth();
     }
 
-    private void LoadEntries()
+    private static DateTime FirstDayOfMonth(DateTime date) => new(date.Year, date.Month, 1);
+
+    /// <summary>
+    /// A grade sempre mostra semanas completas (segunda a domingo), então
+    /// alguns dias do mês anterior/seguinte aparecem esmaecidos preenchendo
+    /// a primeira/última semana — igual qualquer calendário de agenda.
+    /// </summary>
+    private void LoadMonth()
     {
         var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
-        var playtimes = _sessionRepository.GetPlaytimeByDay(SelectedDate);
 
-        Entries.Clear();
-        foreach (var playtime in playtimes)
+        var firstOfMonth = DisplayedMonth;
+        var lastOfMonth = firstOfMonth.AddMonths(1).AddDays(-1);
+        var gridStart = StartOfWeek(firstOfMonth);
+        var gridEnd = EndOfWeek(lastOfMonth);
+
+        Days.Clear();
+        for (var date = gridStart; date <= gridEnd; date = date.AddDays(1))
         {
-            var gameName = games.TryGetValue(playtime.GameId, out var game) ? game.Name : "(jogo removido)";
-            Entries.Add(new DailyEntryViewModel(gameName, playtime.Duration));
+            var playtimes = _sessionRepository.GetPlaytimeByDay(date);
+
+            var topGames = playtimes
+                .Take(GamesShownPerDay)
+                .Select(p => new DailyEntryViewModel(
+                    games.TryGetValue(p.GameId, out var game) ? game.Name : "(jogo removido)", p.Duration))
+                .ToList();
+
+            Days.Add(new CalendarDayViewModel(
+                date,
+                isInCurrentMonth: date.Month == firstOfMonth.Month,
+                isToday: date.Date == DateTime.Today,
+                isFuture: date.Date > DateTime.Today,
+                topGames,
+                overflowCount: Math.Max(0, playtimes.Count - GamesShownPerDay)));
         }
-
-        RaisePropertyChanged(nameof(TotalPlaytimeFormatted));
     }
 
-    private static string FormatDuration(TimeSpan duration)
+    private static DateTime StartOfWeek(DateTime date)
     {
-        if (duration.TotalHours >= 1)
-            return $"{(int)duration.TotalHours}h {duration.Minutes}min";
-        if (duration.TotalMinutes >= 1)
-            return $"{duration.Minutes}min";
-        return $"{duration.Seconds}s";
+        var offset = ((int)date.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+        return date.AddDays(-offset).Date;
     }
+
+    private static DateTime EndOfWeek(DateTime date)
+    {
+        var offset = ((int)DayOfWeek.Sunday - (int)date.DayOfWeek + 7) % 7;
+        return date.AddDays(offset).Date;
+    }
+}
+
+/// <summary>Um dia na grade do calendário — pode ser de fora do mês exibido (preenchimento de semana).</summary>
+public class CalendarDayViewModel
+{
+    public CalendarDayViewModel(
+        DateTime date, bool isInCurrentMonth, bool isToday, bool isFuture,
+        IReadOnlyList<DailyEntryViewModel> topGames, int overflowCount)
+    {
+        Date = date;
+        IsInCurrentMonth = isInCurrentMonth;
+        IsToday = isToday;
+        IsFuture = isFuture;
+        TopGames = topGames;
+        OverflowCount = overflowCount;
+    }
+
+    public DateTime Date { get; }
+    public int DayNumber => Date.Day;
+    public bool IsInCurrentMonth { get; }
+    public bool IsToday { get; }
+    public bool IsFuture { get; }
+
+    /// <summary>Dias fora do mês atual ou ainda no futuro ficam visualmente esmaecidos.</summary>
+    public bool IsDimmed => IsFuture || !IsInCurrentMonth;
+
+    public IReadOnlyList<DailyEntryViewModel> TopGames { get; }
+    public int OverflowCount { get; }
+    public bool HasOverflow => OverflowCount > 0;
+    public string OverflowText => OverflowCount == 1 ? "+1 jogo" : $"+{OverflowCount} jogos";
 }
 
 public class DailyEntryViewModel
@@ -87,6 +147,6 @@ public class DailyEntryViewModel
     public string GameName { get; }
     public TimeSpan Duration { get; }
     public string DurationFormatted => Duration.TotalHours >= 1
-        ? $"{(int)Duration.TotalHours}h {Duration.Minutes}min"
-        : $"{Duration.Minutes}min";
+        ? $"{(int)Duration.TotalHours}h {Duration.Minutes:00}m"
+        : $"{Duration.Minutes}m";
 }
