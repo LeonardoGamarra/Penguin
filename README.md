@@ -30,7 +30,7 @@ da sua jornada pelos jogos.
   Jogo" no final da grade), renomear (clique direito, jogos manuais) e
   remover jogos da biblioteca (não desinstala nada, só tira do nosso
   controle).
-- ✅ Screenshots: manual via atalho global (`Ctrl+Alt+F9`, funciona mesmo
+- ✅ Screenshots: manual via atalho global (`F9`, funciona mesmo
   com o jogo em foco) e automático em intervalo configurável (5/10/15/30/60
   min) enquanto algum jogo estiver rodando. Guardados em pasta por jogo
   (`%LOCALAPPDATA%\GameLauncher\Screenshots\<nome do jogo>`). Ver nota de
