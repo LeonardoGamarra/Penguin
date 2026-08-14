@@ -74,7 +74,7 @@ public partial class MainWindow : Window
 
         try
         {
-            _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.Control | ModifierKeys.Alt, Key.F9);
+            _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.None, Key.F9);
             _screenshotHotkey.Pressed += () => _viewModel.Library.CaptureManualScreenshot();
         }
         catch (InvalidOperationException ex)

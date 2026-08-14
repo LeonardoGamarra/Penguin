@@ -661,6 +661,29 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Apaga TODO o histórico de sessões de TODOS os jogos -- zera o tempo
+    /// total exibido de cada jogo e esvazia o Calendário (que lê os dados
+    /// dali, sem armazenamento próprio). Não mexe em capas, descrições,
+    /// campanhas ou screenshots. Irreversível -- a confirmação com o
+    /// usuário é responsabilidade da UI (code-behind), antes de chamar
+    /// este método.
+    /// </summary>
+    public void ResetAllPlaytimes()
+    {
+        _sessionRepository.DeleteAll();
+
+        foreach (var gameViewModel in Games)
+            gameViewModel.TotalPlaytime = TimeSpan.Zero;
+
+        StatusMessage = Loc.Instance["Status_PlaytimesReset"];
+
+        // Reaproveita o mesmo evento que uma sessão terminando dispara --
+        // o Calendário (via ShellViewModel) já escuta isso pra recarregar
+        // sozinho, sem precisar de um segundo evento só pra esse caso.
+        PlaytimeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Renomeia um jogo (hoje só oferecido pra jogos manuais na UI, mas
     /// funciona pra qualquer um — útil se o usuário digitou o nome errado
     /// ao adicionar, ou quer só ajustar como aparece na biblioteca).

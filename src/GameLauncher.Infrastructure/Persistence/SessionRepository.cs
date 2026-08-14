@@ -141,6 +141,16 @@ public class SessionRepository : ISessionRepository
         command.ExecuteNonQuery();
     }
 
+    public void DeleteAll()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM game_sessions;";
+        command.ExecuteNonQuery();
+    }
+
     private static void BindSessionParameters(SqliteCommand command, GameSession session)
     {
         command.Parameters.AddWithValue("$id", session.Id.ToString());

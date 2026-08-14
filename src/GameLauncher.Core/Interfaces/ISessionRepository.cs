@@ -19,6 +19,9 @@ public interface ISessionRepository
     /// <summary>Remove todas as sessões de um jogo (usado ao remover o jogo da biblioteca).</summary>
     void DeleteByGame(Guid gameId);
 
+    /// <summary>Remove TODAS as sessões de TODOS os jogos (usado pelo "Resetar tempos" das Configurações) — zera o tempo total de cada jogo e esvazia o Calendário.</summary>
+    void DeleteAll();
+
     /// <summary>
     /// Tempo jogado por jogo dentro de um único dia (horário local),
     /// ordenado do maior tempo pro menor — a base do calendário de rotina
