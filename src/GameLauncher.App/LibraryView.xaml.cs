@@ -95,6 +95,23 @@ public partial class LibraryView : UserControl
             ViewModel.RemoveGame(gameViewModel);
     }
 
+    /// <summary>
+    /// Abre a screenshot no visualizador de imagens padrão do Windows —
+    /// mais simples e mais capaz (zoom, navegação) do que construir uma
+    /// janela de visualização própria, e o usuário já vai reconhecer o app.
+    /// </summary>
+    private void OnScreenshotThumbnailClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not ScreenshotThumbnailViewModel screenshot)
+            return;
+
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = screenshot.FilePath,
+            UseShellExecute = true,
+        });
+    }
+
     private void OnScrollViewerSizeChanged(object sender, SizeChangedEventArgs e)
     {
         _lastKnownViewportWidth = e.NewSize.Width;
