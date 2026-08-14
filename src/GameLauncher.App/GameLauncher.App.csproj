@@ -19,6 +19,7 @@
          ver README). -->
     <AssemblyTitle>Penguin</AssemblyTitle>
     <Product>Penguin</Product>
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
