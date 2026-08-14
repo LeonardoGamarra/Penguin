@@ -1,10 +1,7 @@
-<Window x:Class="GameLauncher.App.CalendarWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Calendário de Rotina Gamer" Height="500" Width="520"
-        WindowStartupLocation="CenterOwner"
-        Background="#1E1E1E">
-    <Window.Resources>
+<UserControl x:Class="GameLauncher.App.CalendarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
         <Style TargetType="Button">
             <Setter Property="Background" Value="#2D2D30"/>
             <Setter Property="Foreground" Value="White"/>
@@ -15,7 +12,7 @@
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#DDDDDD"/>
         </Style>
-    </Window.Resources>
+    </UserControl.Resources>
 
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4" HorizontalAlignment="Center">
@@ -41,4 +38,4 @@
             </ListView.View>
         </ListView>
     </DockPanel>
-</Window>
+</UserControl>

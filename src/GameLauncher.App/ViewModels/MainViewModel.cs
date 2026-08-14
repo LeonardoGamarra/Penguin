@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.Core.Entities;
@@ -24,12 +26,77 @@ public class MainViewModel : ObservableObject
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
 
+    /// <summary>
+    /// View filtrada/ordenada sobre Games — é o que a grade da biblioteca
+    /// deve exibir. Continua sendo a mesma coleção por baixo, então o
+    /// código que atualiza um jogo específico (tempo jogado, status de
+    /// execução) não precisa saber nada sobre filtro/ordenação.
+    /// </summary>
+    public ICollectionView GamesView { get; }
+
     public RelayCommand RefreshLibraryCommand { get; }
     public RelayCommand<GameViewModel> LaunchGameCommand { get; }
     public RelayCommand<GameViewModel> OpenScreenshotsFolderCommand { get; }
 
     /// <summary>Opções de intervalo pro screenshot automático, em minutos.</summary>
     public IReadOnlyList<int> AutoScreenshotIntervalOptions { get; } = new[] { 5, 10, 15, 30, 60 };
+
+    public IReadOnlyList<SortOptionItem> SortOptions { get; } = new[]
+    {
+        new SortOptionItem("Nome (A-Z)", LibrarySortOption.NameAscending),
+        new SortOptionItem("Mais jogado", LibrarySortOption.PlaytimeDescending),
+        new SortOptionItem("Adicionado recentemente", LibrarySortOption.RecentlyAdded),
+    };
+
+    public IReadOnlyList<PlatformFilterItem> PlatformFilterOptions { get; } = new[]
+    {
+        new PlatformFilterItem("Todas as plataformas", null),
+        new PlatformFilterItem("Steam", Platform.Steam),
+        new PlatformFilterItem("Epic Games", Platform.EpicGames),
+        new PlatformFilterItem("GOG", Platform.Gog),
+        new PlatformFilterItem("EA", Platform.Ea),
+        new PlatformFilterItem("Manual", Platform.Manual),
+    };
+
+    private string _searchText = string.Empty;
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            SetField(ref _searchText, value);
+            GamesView.Refresh();
+        }
+    }
+
+    private PlatformFilterItem _selectedPlatformFilter = null!;
+    public PlatformFilterItem SelectedPlatformFilter
+    {
+        get => _selectedPlatformFilter;
+        set
+        {
+            SetField(ref _selectedPlatformFilter, value);
+            GamesView.Refresh();
+        }
+    }
+
+    private SortOptionItem _selectedSortOption = null!;
+    public SortOptionItem SelectedSortOption
+    {
+        get => _selectedSortOption;
+        set
+        {
+            SetField(ref _selectedSortOption, value);
+            ApplySort();
+        }
+    }
+
+    private double _tileWidth = 160;
+    public double TileWidth
+    {
+        get => _tileWidth;
+        set => SetField(ref _tileWidth, value);
+    }
 
     private string _statusMessage = "Pronto.";
     public string StatusMessage
@@ -92,6 +159,20 @@ public class MainViewModel : ObservableObject
         LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
 
+        GamesView = CollectionViewSource.GetDefaultView(Games);
+        GamesView.Filter = FilterGame;
+        if (GamesView is ListCollectionView liveView)
+        {
+            // Sem isso, a grade só reordena por "mais jogado" quando algo
+            // dispara um Refresh() manual — com live sorting, ela já
+            // reordena sozinha assim que o tempo total de um jogo muda.
+            liveView.IsLiveSorting = true;
+            liveView.LiveSortingProperties.Add(nameof(GameViewModel.TotalPlaytime));
+        }
+        _selectedPlatformFilter = PlatformFilterOptions[0];
+        _selectedSortOption = SortOptions[0];
+        ApplySort();
+
         _processWatcher.GameStarted += OnGameStarted;
         _processWatcher.GameStopped += OnGameStopped;
 
@@ -103,6 +184,35 @@ public class MainViewModel : ObservableObject
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(Games.Select(g => g.Game).ToList());
         _processWatcher.Start();
+    }
+
+    private bool FilterGame(object item)
+    {
+        var game = (GameViewModel)item;
+
+        if (_selectedPlatformFilter?.Value is { } platform && game.Game.Platform != platform)
+            return false;
+
+        return string.IsNullOrWhiteSpace(SearchText)
+            || game.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ApplySort()
+    {
+        GamesView.SortDescriptions.Clear();
+        switch (SelectedSortOption?.Value)
+        {
+            case LibrarySortOption.PlaytimeDescending:
+                GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.TotalPlaytime), ListSortDirection.Descending));
+                break;
+            case LibrarySortOption.RecentlyAdded:
+                GamesView.SortDescriptions.Add(new SortDescription($"{nameof(GameViewModel.Game)}.{nameof(Game.InstalledAt)}", ListSortDirection.Descending));
+                break;
+            case LibrarySortOption.NameAscending:
+            default:
+                GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.Name), ListSortDirection.Ascending));
+                break;
+        }
     }
 
     /// <summary>Disparado pelo atalho global de screenshot (ver GlobalHotkey) — tira foto de todos os jogos em execução no momento.</summary>
