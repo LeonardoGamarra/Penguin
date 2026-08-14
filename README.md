@@ -61,6 +61,18 @@ tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
   de novo) e para de ter tempo de jogo contado, mas continua instalado e
   cadastrado. Sobrevive a um novo escaneamento das plataformas (não volta
   sozinho a aparecer só porque o jogo continua instalado).
+- ✅ **Descrição e capa com cache local de verdade**: a descrição da Steam
+  só é buscada da internet na primeira vez que a página do jogo abre (e de
+  novo automaticamente depois de 1 dia, ou na hora via botão "Atualizar");
+  capas faltantes seguem a mesma regra na busca automática silenciosa
+  (jogo sem capa só é tentado de novo depois de 1 dia, "Buscar capas
+  faltando" força na hora). De quebra, corrigido um bug real onde
+  "Atualizar biblioteca" apagava a capa já cacheada de todos os jogos a
+  cada execução (o `Upsert` sobrescrevia com `NULL`), e o idioma da
+  descrição trocado de `l=portuguese` (Portugal) pra `l=brazilian`
+  (Brasil) — são códigos de idioma separados na API da Steam, e vários
+  jogos (Euro Truck Simulator 2, GTA V Enhanced) só têm ficha traduzida
+  no segundo.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -143,33 +155,13 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. **Melhorar armazenamento de capas e descrições (cache offline)**:
-   - As capas já são cacheadas em disco (`%LOCALAPPDATA%\GameLauncher\Covers`),
-     mas a *descrição* de cada jogo (texto vindo da Steam Store API) é
-     buscada da internet toda vez que o app abre — é isso que deixa a
-     abertura lenta e depende de conexão. Precisa passar a salvar o texto
-     localmente (nova coluna/tabela) na primeira busca e só rebuscar sob
-     demanda (ex.: botão "Atualizar descrição" nas Configurações ou na
-     página do jogo), não a cada abertura do app.
-   - Coisa parecida vale pras capas: hoje o `SteamGridDbCoverArtService`
-     rebusca capa faltante toda vez que abre e não há key configurada —
-     vale revisar se dá pra evitar rebuscas desnecessárias de jogos que já
-     tentaram e falharam (evitar bater na API toda hora à toa).
-   - **Atenção ao idioma**: a Steam Store API (`store.steampowered.com/api/appdetails`)
-     retorna a descrição no idioma da *store* consultada, controlado pelo
-     parâmetro `l` (ex.: `l=portuguese`, `l=english`) — sem ele, o
-     idioma retornado pode variar. Hoje o `SteamStoreDescriptionService`
-     não fixa esse parâmetro explicitamente, o que explica descrições em
-     idiomas diferentes entre jogos. Corrigir isso faz parte dessa tarefa
-     (e passa a ter mais a ver ainda com o item 4 abaixo, se o app também
-     ganhar idioma configurável).
-2. **Idioma português e inglês (i18n)**: hoje todo texto da UI está
+1. **Idioma português e inglês (i18n)**: hoje todo texto da UI está
    hardcoded em português direto no XAML/ViewModels. Pra suportar os dois
    idiomas, precisa extrair esses textos pra arquivos de recurso (`.resx`
    ou dicionário próprio), um seletor de idioma nas Configurações, e
    decidir também o idioma da descrição buscada da Steam (ver item 3)
    conforme o idioma escolhido no app.
-3. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
+2. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
    tempo só funciona com o app aberto na tela — diferente da Steam/Epic/
    GOG/EA, que rodam um client em segundo plano o tempo todo. A ideia é:
    - Opção nas Configurações pra iniciar o app junto com o Windows (ex.:
@@ -192,14 +184,14 @@ dotnet test
      compatível com WPF) pro ícone de bandeja, e mudar `App.xaml`
      (`ShutdownMode`) pra não fechar o app quando a janela principal for
      só escondida em vez de fechada.
-4. Galeria de screenshots dentro do próprio app fora da página de
+3. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
-5. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+4. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-6. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+5. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT
