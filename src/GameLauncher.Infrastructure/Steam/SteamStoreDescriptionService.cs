@@ -15,20 +15,11 @@ public class SteamStoreDescriptionService : ISteamDescriptionService
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(6) };
 
-    // A API da Steam trata "portuguese" (Portugal) e "brazilian" (Brasil)
-    // como idiomas totalmente separados -- muitos jogos só têm ficha
-    // traduzida num dos dois (ou só no brazilian, que é o mercado maior).
-    // Testado na prática: Euro Truck Simulator 2 e GTA V Enhanced voltam
-    // em inglês com l=portuguese (sem ficha em PT-PT) mas em português
-    // correto com l=brazilian. Como o app é todo pt-BR (ver CultureInfo
-    // "pt-BR" no Calendário/detalhes), o código certo é "brazilian".
-    private const string SteamLanguageCode = "brazilian";
-
-    public async Task<string?> GetDescriptionAsync(string steamAppId)
+    public async Task<string?> GetDescriptionAsync(string steamAppId, string languageCode)
     {
         try
         {
-            var url = $"https://store.steampowered.com/api/appdetails?appids={steamAppId}&l={SteamLanguageCode}";
+            var url = $"https://store.steampowered.com/api/appdetails?appids={steamAppId}&l={languageCode}";
             var json = await Http.GetStringAsync(url);
 
             using var document = JsonDocument.Parse(json);
@@ -54,11 +45,11 @@ public class SteamStoreDescriptionService : ISteamDescriptionService
         }
     }
 
-    public async Task<string?> SearchDescriptionByNameAsync(string gameName)
+    public async Task<string?> SearchDescriptionByNameAsync(string gameName, string languageCode)
     {
         try
         {
-            var searchUrl = $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(gameName)}&l={SteamLanguageCode}&cc=us";
+            var searchUrl = $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(gameName)}&l={languageCode}&cc=us";
             var json = await Http.GetStringAsync(searchUrl);
 
             using var document = JsonDocument.Parse(json);
@@ -74,7 +65,7 @@ public class SteamStoreDescriptionService : ISteamDescriptionService
                 return null; // Provavelmente o jogo errado -- melhor não mostrar nada do que mostrar a descrição de outro jogo.
 
             var appId = idElement.GetInt32().ToString();
-            return await GetDescriptionAsync(appId);
+            return await GetDescriptionAsync(appId, languageCode);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {

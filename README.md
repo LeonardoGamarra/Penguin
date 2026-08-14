@@ -1,8 +1,17 @@
-# Game Launcher
+# Penguin
 
-Launcher pessoal que centraliza jogos de várias plataformas (Steam, Epic,
-GOG, EA), mede tempo de gameplay, gera um calendário de rotina gamer e
-tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
+Launcher pessoal (nome do projeto: **Penguin**) que centraliza jogos de
+várias plataformas (Steam, Epic, GOG, EA), mede tempo de gameplay, gera
+um calendário de rotina gamer e tira screenshots (manuais e automáticos)
+da sua jornada pelos jogos.
+
+> O nome "Penguin" é só a marca visível pro usuário (título da janela,
+> ícone, textos da UI, nome do produto no `.exe`). Por baixo o código
+> continua com o nome antigo (`GameLauncher.*` como namespace/projeto,
+> `%LOCALAPPDATA%\GameLauncher` como pasta de dados) — renomear isso
+> também seria uma mudança mecânica grande em quase todo arquivo do
+> repositório, sem ganho real pro usuário, e arriscaria a migração dos
+> dados já salvos. Ver "Próximos passos" se algum dia isso mudar.
 
 ## Status atual
 
@@ -73,6 +82,18 @@ tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
   (Brasil) — são códigos de idioma separados na API da Steam, e vários
   jogos (Euro Truck Simulator 2, GTA V Enhanced) só têm ficha traduzida
   no segundo.
+- ✅ **Idioma português e inglês (i18n)**: seletor de idioma nas
+  Configurações (Português/English), com troca instantânea — não precisa
+  reiniciar o app. Todo texto fixo da UI (menus, botões, diálogos,
+  mensagens de status, Calendário) vem de um dicionário próprio
+  (`GameLauncher.App.Localization.Loc`, ver comentário na classe pra por
+  que não é `.resx`: trocar de idioma em tempo real com `.resx` exige
+  mexer na culture da thread e não atualiza bindings já na tela sozinho).
+  A descrição da Steam agora também respeita esse idioma: muda o idioma
+  do app e a próxima vez que a página de um jogo abrir ela é rebuscada no
+  idioma novo (mesmo com o cache de 1 dia ainda "fresco" — ver
+  `Game.DescriptionLanguage`), ao contrário de antes, que sempre buscava
+  em `brazilian` fixo.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -155,13 +176,7 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. **Idioma português e inglês (i18n)**: hoje todo texto da UI está
-   hardcoded em português direto no XAML/ViewModels. Pra suportar os dois
-   idiomas, precisa extrair esses textos pra arquivos de recurso (`.resx`
-   ou dicionário próprio), um seletor de idioma nas Configurações, e
-   decidir também o idioma da descrição buscada da Steam (ver item 3)
-   conforme o idioma escolhido no app.
-2. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
+1. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
    tempo só funciona com o app aberto na tela — diferente da Steam/Epic/
    GOG/EA, que rodam um client em segundo plano o tempo todo. A ideia é:
    - Opção nas Configurações pra iniciar o app junto com o Windows (ex.:
@@ -184,14 +199,14 @@ dotnet test
      compatível com WPF) pro ícone de bandeja, e mudar `App.xaml`
      (`ShutdownMode`) pra não fechar o app quando a janela principal for
      só escondida em vez de fechada.
-3. Galeria de screenshots dentro do próprio app fora da página de
+2. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
-4. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+3. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-5. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+4. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT

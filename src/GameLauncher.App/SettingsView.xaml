@@ -1,6 +1,7 @@
 <UserControl x:Class="GameLauncher.App.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:GameLauncher.App.Localization">
     <UserControl.Resources>
         <Style TargetType="Button">
             <Setter Property="Background" Value="#2D2D30"/>
@@ -35,49 +36,56 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
-            <TextBlock Text="Configurações" FontSize="24" FontWeight="Bold" Margin="0,0,0,24"/>
+            <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="24" FontWeight="Bold" Margin="0,0,0,24"/>
 
             <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="Biblioteca" Style="{StaticResource SectionTitle}"/>
-                <Button Content="Atualizar biblioteca" Command="{Binding RefreshLibraryCommand}"/>
-                <TextBlock Text="Procura de novo por jogos instalados na Steam, Epic, GOG e EA."
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0"/>
-            </StackPanel>
-
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="Screenshots" Style="{StaticResource SectionTitle}"/>
-                <CheckBox Content="Screenshot automático enquanto jogando" IsChecked="{Binding AutoScreenshotEnabled}"/>
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <TextBlock Text="a cada" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
-                    <ComboBox ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding AutoScreenshotIntervalMinutes}" Width="60"/>
-                    <TextBlock Text="min, enquanto algum jogo estiver rodando" VerticalAlignment="Center" Margin="6,0,0,0" Opacity="0.8"/>
-                </StackPanel>
-                <TextBlock Text="Atalho manual: Ctrl+Alt+F9 (funciona mesmo com o jogo em foco)."
-                           Opacity="0.6" FontSize="11" Margin="0,10,0,0"/>
-            </StackPanel>
-
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="Capas de jogos (SteamGridDB)" Style="{StaticResource SectionTitle}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,10">
-                    <Run Text="Jogos da Steam já têm capa automática. Pra Epic/GOG/EA/manuais, cole aqui uma API key gratuita da "/>
-                    <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api" RequestNavigate="OnSteamGridDbLinkClick">steamgriddb.com</Hyperlink>
-                    <Run Text=" (crie uma conta, faça login com Steam, e gere a key em Preferences &gt; API)."/>
-                </TextBlock>
-                <StackPanel Orientation="Horizontal">
-                    <TextBox Width="360" Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}"/>
-                    <Button Content="Salvar key" Command="{Binding SaveSteamGridDbApiKeyCommand}" Margin="8,0,0,0"/>
-                </StackPanel>
-                <Button Content="Buscar capas faltando" Command="{Binding FetchMissingCoverArtCommand}" Margin="0,10,0,0"/>
-                <TextBlock Text="Procura capa só dos jogos que não são da Steam e ainda não têm uma. Pode demorar um pouco dependendo de quantos jogos faltam."
+                <TextBlock Text="{Binding Path=[Settings_Language], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguageOption}"/>
+                <TextBlock Text="{Binding Path=[Settings_LanguageDesc], Source={x:Static loc:Loc.Instance}}"
                            Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="Dicas" Style="{StaticResource SectionTitle}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="• Clique esquerdo num jogo abre a página de detalhes dele."/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="• Clique do meio (botão do scroll) num jogo já inicia ele direto, sem abrir a página de detalhes."/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="• Clique direito num jogo abre um menu rápido (jogar, screenshots, remover)."/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="• O card &quot;Adicionar Jogo&quot; no final da biblioteca cadastra um jogo que não está em nenhuma das plataformas suportadas."/>
+                <TextBlock Text="{Binding Path=[Settings_Library], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <Button Content="{Binding Path=[Settings_RefreshLibrary], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshLibraryCommand}"/>
+                <TextBlock Text="{Binding Path=[Settings_RefreshLibraryDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource SectionBlock}">
+                <TextBlock Text="{Binding Path=[Settings_Screenshots], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <CheckBox Content="{Binding Path=[Settings_AutoScreenshot], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding AutoScreenshotEnabled}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Path=[Settings_Every], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
+                    <ComboBox ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding AutoScreenshotIntervalMinutes}" Width="60"/>
+                    <TextBlock Text="{Binding Path=[Settings_MinWhilePlaying], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="6,0,0,0" Opacity="0.8"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Path=[Settings_ManualShortcut], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,10,0,0"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource SectionBlock}">
+                <TextBlock Text="{Binding Path=[Settings_CoversTitle], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,10">
+                    <Run Text="{Binding Path=[Settings_CoversIntro1], Source={x:Static loc:Loc.Instance}, Mode=OneWay}"/>
+                    <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api" RequestNavigate="OnSteamGridDbLinkClick">steamgriddb.com</Hyperlink>
+                    <Run Text="{Binding Path=[Settings_CoversIntro2], Source={x:Static loc:Loc.Instance}, Mode=OneWay}"/>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="360" Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Button Content="{Binding Path=[Settings_SaveKey], Source={x:Static loc:Loc.Instance}}" Command="{Binding SaveSteamGridDbApiKeyCommand}" Margin="8,0,0,0"/>
+                </StackPanel>
+                <Button Content="{Binding Path=[Settings_FetchMissingCovers], Source={x:Static loc:Loc.Instance}}" Command="{Binding FetchMissingCoverArtCommand}" Margin="0,10,0,0"/>
+                <TextBlock Text="{Binding Path=[Settings_FetchMissingCoversDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource SectionBlock}">
+                <TextBlock Text="{Binding Path=[Settings_Tips], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip1], Source={x:Static loc:Loc.Instance}}"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip2], Source={x:Static loc:Loc.Instance}}"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip3], Source={x:Static loc:Loc.Instance}}"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="{Binding Path=[Settings_Tip4], Source={x:Static loc:Loc.Instance}}"/>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

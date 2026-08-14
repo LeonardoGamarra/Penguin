@@ -38,6 +38,7 @@ public static class DatabaseInitializer
                 is_hidden INTEGER NOT NULL DEFAULT 0,
                 description TEXT,
                 description_fetched_at TEXT,
+                description_language TEXT,
                 cover_art_checked_at TEXT,
                 UNIQUE(platform, platform_game_id)
             );
@@ -79,6 +80,7 @@ public static class DatabaseInitializer
         AddColumnIfMissing(connection, table: "games", column: "description", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "description_fetched_at", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "cover_art_checked_at", definition: "TEXT");
+        AddColumnIfMissing(connection, table: "games", column: "description_language", definition: "TEXT");
     }
 
     /// <summary>

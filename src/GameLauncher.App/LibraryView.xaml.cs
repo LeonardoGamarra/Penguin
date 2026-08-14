@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using GameLauncher.App.Localization;
 using GameLauncher.App.ViewModels;
 using Microsoft.Win32;
 
@@ -40,8 +41,8 @@ public partial class LibraryView : UserControl
 
         var fileDialog = new OpenFileDialog
         {
-            Title = "Selecione o executável do jogo",
-            Filter = "Executáveis (*.exe)|*.exe",
+            Title = Loc.Instance["Dialog_SelectExecutable"],
+            Filter = Loc.Instance["Dialog_ExecutableFilter"],
         };
 
         if (fileDialog.ShowDialog(owner) != true)
@@ -103,8 +104,8 @@ public partial class LibraryView : UserControl
         var owner = Window.GetWindow(this);
         var result = MessageBox.Show(
             owner,
-            $"Remover '{gameViewModel.Name}' da biblioteca? Isso não desinstala o jogo, só tira ele do nosso controle (incluindo o histórico de tempo jogado e screenshots).",
-            "Remover jogo",
+            Loc.Instance.Format("Dialog_RemoveGameMessageFormat", gameViewModel.Name),
+            Loc.Instance["Dialog_RemoveGameTitle"],
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
@@ -133,8 +134,8 @@ public partial class LibraryView : UserControl
             case CampaignState.InProgress:
                 var completeResult = MessageBox.Show(
                     owner,
-                    $"Confirma que zerou a campanha de '{detail.Game.Name}'? Isso registra a data de conclusão e o tempo jogado até aqui — não dá pra desfazer.",
-                    "Concluir campanha",
+                    Loc.Instance.Format("Dialog_CompleteCampaignMessageFormat", detail.Game.Name),
+                    Loc.Instance["Dialog_CompleteCampaignTitle"],
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
 
@@ -145,8 +146,8 @@ public partial class LibraryView : UserControl
             case CampaignState.Completed:
                 var resetResult = MessageBox.Show(
                     owner,
-                    $"Resetar a campanha de '{detail.Game.Name}'? Isso apaga a data de início/fim registrada — ela deixa de contar como zerada no calendário e não dá pra desfazer.",
-                    "Resetar campanha",
+                    Loc.Instance.Format("Dialog_ResetCampaignMessageFormat", detail.Game.Name),
+                    Loc.Instance["Dialog_ResetCampaignTitle"],
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
 

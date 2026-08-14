@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Threading;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.App.Localization;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Diagnostics;
@@ -86,22 +87,44 @@ public class MainViewModel : ObservableObject
     /// <summary>Opções de intervalo pro screenshot automático, em minutos.</summary>
     public IReadOnlyList<int> AutoScreenshotIntervalOptions { get; } = new[] { 5, 10, 15, 30, 60 };
 
-    public IReadOnlyList<SortOptionItem> SortOptions { get; } = new[]
+    // Reconstruídas a cada troca de idioma (ver ReloadLocalizedOptions) --
+    // o Label de cada item vem do Loc, então não pode ser fixado uma vez
+    // só no inicializador de campo.
+    private IReadOnlyList<SortOptionItem> _sortOptions = null!;
+    public IReadOnlyList<SortOptionItem> SortOptions
     {
-        new SortOptionItem("Nome (A-Z)", LibrarySortOption.NameAscending),
-        new SortOptionItem("Mais jogado", LibrarySortOption.PlaytimeDescending),
-        new SortOptionItem("Adicionado recentemente", LibrarySortOption.RecentlyAdded),
+        get => _sortOptions;
+        private set => SetField(ref _sortOptions, value);
+    }
+
+    private IReadOnlyList<PlatformFilterItem> _platformFilterOptions = null!;
+    public IReadOnlyList<PlatformFilterItem> PlatformFilterOptions
+    {
+        get => _platformFilterOptions;
+        private set => SetField(ref _platformFilterOptions, value);
+    }
+
+    public IReadOnlyList<LanguageOption> LanguageOptions { get; } = new[]
+    {
+        new LanguageOption("Português (Brasil)", AppLanguage.PtBr),
+        new LanguageOption("English (US)", AppLanguage.En),
     };
 
-    public IReadOnlyList<PlatformFilterItem> PlatformFilterOptions { get; } = new[]
+    private LanguageOption _selectedLanguageOption = null!;
+    public LanguageOption SelectedLanguageOption
     {
-        new PlatformFilterItem("Todas as plataformas", null),
-        new PlatformFilterItem("Steam", Platform.Steam),
-        new PlatformFilterItem("Epic Games", Platform.EpicGames),
-        new PlatformFilterItem("GOG", Platform.Gog),
-        new PlatformFilterItem("EA", Platform.Ea),
-        new PlatformFilterItem("Manual", Platform.Manual),
-    };
+        get => _selectedLanguageOption;
+        set
+        {
+            if (_selectedLanguageOption == value) return;
+            SetField(ref _selectedLanguageOption, value);
+
+            Loc.Instance.Language = value.Value;
+            var settings = _settingsStore.Load();
+            settings.Language = Loc.ToSettingsCode(value.Value);
+            _settingsStore.Save(settings);
+        }
+    }
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -147,13 +170,12 @@ public class MainViewModel : ObservableObject
         }
     }
 
-    public IReadOnlyList<GamesPerRowOption> GamesPerRowOptions { get; } = new[]
+    private IReadOnlyList<GamesPerRowOption> _gamesPerRowOptions = null!;
+    public IReadOnlyList<GamesPerRowOption> GamesPerRowOptions
     {
-        new GamesPerRowOption("4 por linha", 350),
-        new GamesPerRowOption("5 por linha", 275),
-        new GamesPerRowOption("6 por linha", 228),
-        new GamesPerRowOption("7 por linha", 193),
-    };
+        get => _gamesPerRowOptions;
+        private set => SetField(ref _gamesPerRowOptions, value);
+    }
 
     private GamesPerRowOption _selectedGamesPerRow = null!;
     public GamesPerRowOption SelectedGamesPerRow
@@ -173,7 +195,7 @@ public class MainViewModel : ObservableObject
         private set => SetField(ref _tileWidth, value);
     }
 
-    private string _statusMessage = "Pronto.";
+    private string _statusMessage = Loc.Instance["Status_Ready"];
     public string StatusMessage
     {
         get => _statusMessage;
@@ -190,12 +212,12 @@ public class MainViewModel : ObservableObject
             if (value)
             {
                 _autoScreenshotScheduler.Start();
-                StatusMessage = $"Screenshot automático ativado (a cada {_autoScreenshotIntervalMinutes}min, enquanto algum jogo estiver rodando).";
+                StatusMessage = Loc.Instance.Format("Status_AutoScreenshotEnabledFormat", _autoScreenshotIntervalMinutes);
             }
             else
             {
                 _autoScreenshotScheduler.Stop();
-                StatusMessage = "Screenshot automático desativado.";
+                StatusMessage = Loc.Instance["Status_AutoScreenshotDisabled"];
             }
         }
     }
@@ -248,7 +270,23 @@ public class MainViewModel : ObservableObject
         FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt(forceRetry: true));
         ToggleHiddenCommand = new RelayCommand<GameViewModel>(ToggleHidden);
 
-        _steamGridDbApiKey = _settingsStore.Load().SteamGridDbApiKey ?? string.Empty;
+        var loadedSettings = _settingsStore.Load();
+        _steamGridDbApiKey = loadedSettings.SteamGridDbApiKey ?? string.Empty;
+
+        // Precisa ser o primeiro uso do idioma: CalendarViewModel (montado
+        // logo depois deste construtor terminar, ver MainWindow.xaml.cs)
+        // já lê Loc.Instance.Language/Culture na própria construção.
+        Loc.Instance.Language = Loc.FromSettingsCode(loadedSettings.Language);
+        _selectedLanguageOption = LanguageOptions.First(o => o.Value == Loc.Instance.Language);
+
+        ReloadLocalizedOptions();
+        Loc.Instance.LanguageChanged += (_, _) =>
+        {
+            ReloadLocalizedOptions();
+            StatusMessage = Loc.Instance["Status_Ready"];
+            foreach (var gameViewModel in Games)
+                gameViewModel.RefreshLocalizedText();
+        };
 
         GamesView = CollectionViewSource.GetDefaultView(Games);
         GamesView.Filter = FilterGame;
@@ -278,6 +316,57 @@ public class MainViewModel : ObservableObject
         // carregar do banco e reescanear as plataformas.
         RefreshLibrary();
         _processWatcher.Start();
+    }
+
+    /// <summary>
+    /// (Re)monta as listas de opções cujo texto vem do Loc — chamada na
+    /// construção e de novo a cada troca de idioma. Preserva a seleção
+    /// atual (por valor, não por referência do objeto antigo) quando ela
+    /// já existir, senão a ComboBox perderia a escolha do usuário toda vez
+    /// que o idioma mudasse.
+    /// </summary>
+    private void ReloadLocalizedOptions()
+    {
+        var previousSort = _selectedSortOption?.Value;
+        SortOptions = new[]
+        {
+            new SortOptionItem(Loc.Instance["Sort_NameAscending"], LibrarySortOption.NameAscending),
+            new SortOptionItem(Loc.Instance["Sort_PlaytimeDescending"], LibrarySortOption.PlaytimeDescending),
+            new SortOptionItem(Loc.Instance["Sort_RecentlyAdded"], LibrarySortOption.RecentlyAdded),
+        };
+        if (previousSort is { } sortValue)
+            _selectedSortOption = SortOptions.First(o => o.Value == sortValue);
+
+        var previousPlatform = _selectedPlatformFilter?.Value;
+        PlatformFilterOptions = new[]
+        {
+            new PlatformFilterItem(Loc.Instance["Platform_All"], null),
+            new PlatformFilterItem("Steam", Platform.Steam),
+            new PlatformFilterItem("Epic Games", Platform.EpicGames),
+            new PlatformFilterItem("GOG", Platform.Gog),
+            new PlatformFilterItem("EA", Platform.Ea),
+            new PlatformFilterItem(Loc.Instance["Platform_Manual"], Platform.Manual),
+        };
+        _selectedPlatformFilter = PlatformFilterOptions.First(o => o.Value == previousPlatform);
+
+        var previousTileWidth = _selectedGamesPerRow?.TileWidth;
+        GamesPerRowOptions = new[]
+        {
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 4), 350),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 5), 275),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 6), 228),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 7), 193),
+        };
+        if (previousTileWidth is { } tileWidth)
+            _selectedGamesPerRow = GamesPerRowOptions.First(o => o.TileWidth == tileWidth);
+
+        // Os campos acima foram trocados direto (não pelos setters
+        // públicos, pra não disparar GamesView.Refresh()/ApplySort() à
+        // toa) -- sem isso a ComboBox continuaria com o SelectedItem
+        // antigo (objeto que não existe mais na lista recriada).
+        RaisePropertyChanged(nameof(SelectedSortOption));
+        RaisePropertyChanged(nameof(SelectedPlatformFilter));
+        RaisePropertyChanged(nameof(SelectedGamesPerRow));
     }
 
     private bool FilterGame(object item)
@@ -314,8 +403,10 @@ public class MainViewModel : ObservableObject
 
     private void SaveSteamGridDbApiKey()
     {
-        _settingsStore.Save(new AppSettings { SteamGridDbApiKey = SteamGridDbApiKey });
-        StatusMessage = "API key da SteamGridDB salva.";
+        var settings = _settingsStore.Load();
+        settings.SteamGridDbApiKey = SteamGridDbApiKey;
+        _settingsStore.Save(settings);
+        StatusMessage = Loc.Instance["Status_ApiKeySaved"];
     }
 
     /// <summary>
@@ -351,11 +442,11 @@ public class MainViewModel : ObservableObject
         if (targets.Count == 0)
         {
             if (announceWhenNothingToDo)
-                StatusMessage = "Todos os jogos elegíveis já têm capa.";
+                StatusMessage = Loc.Instance["Status_AllCoveredGamesHaveCover"];
             return;
         }
 
-        StatusMessage = $"Buscando capas para {targets.Count} jogo(s)...";
+        StatusMessage = Loc.Instance.Format("Status_FetchingCoversFormat", targets.Count);
 
         Task.Run(async () =>
         {
@@ -388,7 +479,7 @@ public class MainViewModel : ObservableObject
             {
                 LoadFromDatabase();
                 _processWatcher.SetWatchedLibrary(WatchableGames());
-                StatusMessage = $"Capas encontradas para {foundCount} de {targets.Count} jogo(s).";
+                StatusMessage = Loc.Instance.Format("Status_CoversFoundFormat", foundCount, targets.Count);
             });
         });
     }
@@ -399,7 +490,7 @@ public class MainViewModel : ObservableObject
         var runningGames = Games.Where(g => g.IsRunning).ToList();
         if (runningGames.Count == 0)
         {
-            StatusMessage = "Nenhum jogo em execução pra tirar screenshot.";
+            StatusMessage = Loc.Instance["Status_NoRunningGameForScreenshot"];
             return;
         }
 
@@ -407,8 +498,8 @@ public class MainViewModel : ObservableObject
         {
             var screenshot = _screenshotService.TryCapture(gameViewModel.Game);
             StatusMessage = screenshot is not null
-                ? $"Screenshot de '{gameViewModel.Name}' salvo."
-                : $"Não consegui capturar a janela de '{gameViewModel.Name}'.";
+                ? Loc.Instance.Format("Status_ScreenshotSavedFormat", gameViewModel.Name)
+                : Loc.Instance.Format("Status_ScreenshotFailedFormat", gameViewModel.Name);
         }
     }
 
@@ -417,7 +508,7 @@ public class MainViewModel : ObservableObject
         RunOnUiThread(() =>
         {
             var vm = Games.FirstOrDefault(g => g.Game.Id == screenshot.GameId);
-            StatusMessage = $"Screenshot automático de '{vm?.Name ?? "jogo"}' salvo.";
+            StatusMessage = Loc.Instance.Format("Status_AutoScreenshotSavedFormat", vm?.Name ?? Loc.Instance["Status_AutoScreenshotFallbackGameName"]);
         });
     }
 
@@ -428,6 +519,7 @@ public class MainViewModel : ObservableObject
     {
         if (gameViewModel is null) return;
 
+        SelectedGameDetail?.Dispose();
         SelectedGameDetail = new GameDetailViewModel(
             gameViewModel,
             _screenshotRepository,
@@ -441,7 +533,11 @@ public class MainViewModel : ObservableObject
         SelectedGameDetail.CampaignChanged += (_, _) => CampaignChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void CloseGameDetail() => SelectedGameDetail = null;
+    public void CloseGameDetail()
+    {
+        SelectedGameDetail?.Dispose();
+        SelectedGameDetail = null;
+    }
 
     private void RemoveGameFromDetail(GameViewModel gameViewModel)
     {
@@ -460,7 +556,7 @@ public class MainViewModel : ObservableObject
 
     private void RefreshLibrary()
     {
-        StatusMessage = "Procurando jogos instalados...";
+        StatusMessage = Loc.Instance["Status_ScanningGames"];
 
         var totalDiscovered = 0;
         foreach (var scanner in _scanners)
@@ -475,7 +571,7 @@ public class MainViewModel : ObservableObject
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
-        StatusMessage = $"{totalDiscovered} jogo(s) encontrado(s).";
+        StatusMessage = Loc.Instance.Format("Status_GamesFoundFormat", totalDiscovered);
 
         // Preenche capa dos jogos que ainda não têm, sem precisar de clique
         // manual — silencioso quando não há nada a fazer, pra não competir
@@ -504,7 +600,7 @@ public class MainViewModel : ObservableObject
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
-        StatusMessage = $"'{name}' adicionado à biblioteca.";
+        StatusMessage = Loc.Instance.Format("Status_GameAddedFormat", name);
     }
 
     /// <summary>
@@ -523,7 +619,7 @@ public class MainViewModel : ObservableObject
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
-        StatusMessage = $"'{gameViewModel.Name}' removido da biblioteca.";
+        StatusMessage = Loc.Instance.Format("Status_GameRemovedFormat", gameViewModel.Name);
     }
 
     /// <summary>
@@ -539,7 +635,7 @@ public class MainViewModel : ObservableObject
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
-        StatusMessage = $"Jogo renomeado para '{newName}'.";
+        StatusMessage = Loc.Instance.Format("Status_GameRenamedFormat", newName);
     }
 
     /// <summary>
@@ -559,8 +655,8 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = hide
-            ? $"'{gameViewModel.Name}' ocultado da biblioteca."
-            : $"'{gameViewModel.Name}' voltou a aparecer na biblioteca.";
+            ? Loc.Instance.Format("Status_GameHiddenFormat", gameViewModel.Name)
+            : Loc.Instance.Format("Status_GameUnhiddenFormat", gameViewModel.Name);
     }
 
     /// <summary>
@@ -589,20 +685,20 @@ public class MainViewModel : ObservableObject
 
         if (!_launchersByPlatform.TryGetValue(gameViewModel.Game.Platform, out var launcher))
         {
-            StatusMessage = $"Plataforma {gameViewModel.Game.Platform} ainda não suportada para lançamento.";
+            StatusMessage = Loc.Instance.Format("Status_PlatformNotSupportedFormat", gameViewModel.Game.Platform);
             return;
         }
 
         try
         {
             launcher.Launch(gameViewModel.Game);
-            StatusMessage = $"Iniciando {gameViewModel.Name}...";
+            StatusMessage = Loc.Instance.Format("Status_LaunchingGameFormat", gameViewModel.Name);
         }
         catch (Exception ex)
         {
             // Falhas síncronas (ex.: executável não encontrado) não podem
             // derrubar a UI inteira — viram mensagem de status.
-            StatusMessage = $"Falha ao iniciar {gameViewModel.Name}: {ex.Message}";
+            StatusMessage = Loc.Instance.Format("Status_LaunchFailedFormat", gameViewModel.Name, ex.Message);
         }
     }
 
@@ -620,7 +716,7 @@ public class MainViewModel : ObservableObject
             if (vm is not null)
             {
                 vm.IsRunning = true;
-                StatusMessage = $"{vm.Name} está em execução.";
+                StatusMessage = Loc.Instance.Format("Status_GameRunningFormat", vm.Name);
             }
         });
     }
@@ -636,7 +732,7 @@ public class MainViewModel : ObservableObject
             {
                 vm.IsRunning = false;
                 vm.TotalPlaytime = _sessionRepository.GetTotalPlaytime(session.GameId);
-                StatusMessage = $"{vm.Name}: sessão de {session.Duration:hh\\:mm\\:ss} registrada.";
+                StatusMessage = Loc.Instance.Format("Status_SessionRecordedFormat", vm.Name, session.Duration.ToString(@"hh\:mm\:ss"));
             }
         });
     }

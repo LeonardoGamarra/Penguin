@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using GameLauncher.App.Localization;
 using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.App;
@@ -19,8 +20,8 @@ public partial class App : Application
         FileLogger.LogException("[App] Exceção não tratada", e.Exception);
 
         MessageBox.Show(
-            $"Ocorreu um erro inesperado:\n\n{e.Exception.Message}\n\nDetalhes em %LOCALAPPDATA%\\GameLauncher\\launcher.log",
-            "Erro",
+            Loc.Instance.Format("Error_UnhandledMessage", e.Exception.Message),
+            Loc.Instance["Error_Title"],
             MessageBoxButton.OK,
             MessageBoxImage.Error);
 

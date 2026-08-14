@@ -66,7 +66,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -82,7 +82,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -114,15 +114,16 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
-    public void SaveDescription(Guid id, string? description, DateTime fetchedAtUtc)
+    public void SaveDescription(Guid id, string? description, string language, DateTime fetchedAtUtc)
     {
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE games SET description = $description, description_fetched_at = $fetchedAt WHERE id = $id;";
+        command.CommandText = "UPDATE games SET description = $description, description_language = $language, description_fetched_at = $fetchedAt WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
         command.Parameters.AddWithValue("$description", (object?)description ?? DBNull.Value);
+        command.Parameters.AddWithValue("$language", language);
         command.Parameters.AddWithValue("$fetchedAt", fetchedAtUtc.ToString("O"));
 
         command.ExecuteNonQuery();
@@ -155,5 +156,6 @@ public class GameRepository : IGameRepository
         Description = reader.IsDBNull(9) ? null : reader.GetString(9),
         DescriptionFetchedAt = reader.IsDBNull(10) ? null : SqliteDateTime.ParseUtc(reader.GetString(10)),
         CoverArtCheckedAt = reader.IsDBNull(11) ? null : SqliteDateTime.ParseUtc(reader.GetString(11)),
+        DescriptionLanguage = reader.IsDBNull(12) ? null : reader.GetString(12),
     };
 }

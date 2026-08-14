@@ -106,11 +106,12 @@ public class GameRepositoryTests : IDisposable
         repo.Upsert(game);
 
         var fetchedAt = new DateTime(2026, 8, 14, 12, 0, 0, DateTimeKind.Utc);
-        repo.SaveDescription(game.Id, "Um jogo sobre escalar uma montanha.", fetchedAt);
+        repo.SaveDescription(game.Id, "Um jogo sobre escalar uma montanha.", "brazilian", fetchedAt);
 
         var reloaded = repo.GetAll().Single();
         Assert.Equal("Um jogo sobre escalar uma montanha.", reloaded.Description);
         Assert.Equal(fetchedAt, reloaded.DescriptionFetchedAt);
+        Assert.Equal("brazilian", reloaded.DescriptionLanguage);
 
         // Rescan não pode apagar a descrição cacheada.
         var rescannedGame = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
@@ -133,7 +134,7 @@ public class GameRepositoryTests : IDisposable
         repo.Upsert(game);
 
         var fetchedAt = DateTime.UtcNow;
-        repo.SaveDescription(game.Id, description: null, fetchedAt);
+        repo.SaveDescription(game.Id, description: null, "brazilian", fetchedAt);
 
         var reloaded = repo.GetAll().Single();
         Assert.Null(reloaded.Description);
