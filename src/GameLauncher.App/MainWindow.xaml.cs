@@ -15,12 +15,28 @@ namespace GameLauncher.App;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private readonly IGameRepository _gameRepository;
+    private readonly ISessionRepository _sessionRepository;
 
     public MainWindow()
     {
         InitializeComponent();
-        _viewModel = BuildMainViewModel();
+
+        var dbPath = DatabaseInitializer.GetDefaultDatabasePath();
+        var connectionString = $"Data Source={dbPath}";
+        DatabaseInitializer.Initialize(connectionString);
+
+        _gameRepository = new GameRepository(connectionString);
+        _sessionRepository = new SessionRepository(connectionString);
+
+        _viewModel = BuildMainViewModel(_gameRepository, _sessionRepository);
         DataContext = _viewModel;
+    }
+
+    private void OnOpenCalendarClick(object sender, RoutedEventArgs e)
+    {
+        var calendarWindow = new CalendarWindow(_gameRepository, _sessionRepository) { Owner = this };
+        calendarWindow.Show();
     }
 
     /// <summary>
@@ -69,12 +85,8 @@ public partial class MainWindow : Window
     /// para o tamanho atual do projeto). Se a lista de dependências crescer
     /// muito, é aqui que entraria Microsoft.Extensions.DependencyInjection.
     /// </summary>
-    private static MainViewModel BuildMainViewModel()
+    private static MainViewModel BuildMainViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository)
     {
-        var dbPath = DatabaseInitializer.GetDefaultDatabasePath();
-        var connectionString = $"Data Source={dbPath}";
-        DatabaseInitializer.Initialize(connectionString);
-
         var scanners = new List<IPlatformScanner>
         {
             new SteamPlatform.SteamScanner(),
@@ -90,8 +102,6 @@ public partial class MainWindow : Window
             new EaPlatform.EaLauncher(),
             new ManualPlatform.ManualLauncher(),
         };
-        IGameRepository gameRepository = new GameRepository(connectionString);
-        ISessionRepository sessionRepository = new SessionRepository(connectionString);
         IProcessWatcher processWatcher = new ProcessWatcher();
 
         return new MainViewModel(scanners, launchers, gameRepository, sessionRepository, processWatcher);
