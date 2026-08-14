@@ -37,8 +37,10 @@ sucesso até em fullscreen exclusivo (varia por jogo/engine, sem garantia
 universal). Limitação conhecida: a imagem capturada pode sair um pouco
 menos saturada que a tela real (observado mesmo sem HDR ativo — suspeita
 de perfil de cor/ICC do monitor não sendo respeitado pelo BitBlt). Não
-compromete o objetivo (guardar a lembrança), mas se um dia isso incomodar,
-a correção passaria por trocar para Windows.Graphics.Capture.
+compromete o objetivo (guardar a lembrança), mas como o propósito
+justamente é registrar essas memórias da forma mais fiel possível, migrar
+para Windows.Graphics.Capture é um passo planejado, não só uma opção —
+ver item nos próximos passos.
 
 ### Nota sobre a EA e lançamento automático
 
@@ -119,5 +121,9 @@ dotnet test
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-5. (Opcional) Migrar captura de screenshot para Windows.Graphics.Capture
-   se a fidelidade de cor do GDI incomodar no uso real.
+5. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+   só um nice-to-have: o objetivo dos screenshots é registrar memórias
+   fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
+   cor (ver nota acima). Fica pendente porque exige integração WinRT
+   (mais complexa que o resto do projeto), mas está planejado, não só
+   cogitado.
