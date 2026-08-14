@@ -77,8 +77,7 @@ public class CalendarViewModel : ObservableObject
         {
             var playtimes = _sessionRepository.GetPlaytimeByDay(date);
 
-            var topGames = playtimes
-                .Take(GamesShownPerDay)
+            var allGames = playtimes
                 .Select(p => new DailyEntryViewModel(
                     games.TryGetValue(p.GameId, out var game) ? game.Name : "(jogo removido)", p.Duration))
                 .ToList();
@@ -88,8 +87,8 @@ public class CalendarViewModel : ObservableObject
                 isInCurrentMonth: date.Month == firstOfMonth.Month,
                 isToday: date.Date == DateTime.Today,
                 isFuture: date.Date > DateTime.Today,
-                topGames,
-                overflowCount: Math.Max(0, playtimes.Count - GamesShownPerDay)));
+                allGames,
+                GamesShownPerDay));
         }
     }
 
@@ -111,14 +110,20 @@ public class CalendarDayViewModel
 {
     public CalendarDayViewModel(
         DateTime date, bool isInCurrentMonth, bool isToday, bool isFuture,
-        IReadOnlyList<DailyEntryViewModel> topGames, int overflowCount)
+        IReadOnlyList<DailyEntryViewModel> allGames, int gamesShownPerDay)
     {
         Date = date;
         IsInCurrentMonth = isInCurrentMonth;
         IsToday = isToday;
         IsFuture = isFuture;
-        TopGames = topGames;
-        OverflowCount = overflowCount;
+        TopGames = allGames.Take(gamesShownPerDay).ToList();
+        OverflowCount = Math.Max(0, allGames.Count - gamesShownPerDay);
+
+        // Tooltip com a lista completa (não só o top N mostrado no card) —
+        // null quando não há nada jogado, pra não aparecer um balão vazio.
+        TooltipText = allGames.Count > 0
+            ? string.Join(Environment.NewLine, allGames.Select(g => $"{g.GameName} — {g.DurationFormatted}"))
+            : null;
     }
 
     public DateTime Date { get; }
@@ -134,6 +139,8 @@ public class CalendarDayViewModel
     public int OverflowCount { get; }
     public bool HasOverflow => OverflowCount > 0;
     public string OverflowText => OverflowCount == 1 ? "+1 jogo" : $"+{OverflowCount} jogos";
+
+    public string? TooltipText { get; }
 }
 
 public class DailyEntryViewModel

@@ -13,17 +13,18 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
+            <Setter Property="Foreground" Value="White"/>
         </Style>
 
         <!-- Cabeçalho "Segunda-feira"..."Domingo" -->
         <DataTemplate x:Key="WeekdayHeaderTemplate">
-            <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontWeight="Bold" Opacity="0.55" Margin="0,0,0,10"/>
+            <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#BBBBBB" Margin="0,0,0,10"/>
         </DataTemplate>
 
         <!-- Um dia da grade: número, e os jogos mais jogados naquele dia. -->
         <DataTemplate x:Key="CalendarDayTemplate" DataType="{x:Type vm:CalendarDayViewModel}">
-            <Border Margin="3" MinHeight="112" Padding="10,8" BorderThickness="1">
+            <Border Margin="3" MinHeight="112" Padding="10,8" BorderThickness="1"
+                    ToolTipService.ToolTip="{Binding TooltipText}">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="#242428"/>
@@ -44,10 +45,9 @@
                     <TextBlock DockPanel.Dock="Top" Text="{Binding DayNumber}" FontSize="14" FontWeight="Bold" Margin="0,0,0,6">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Setter Property="Foreground" Value="White"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                                        <Setter Property="Foreground" Value="#5A5A5A"/>
+                                        <Setter Property="Foreground" Value="#8A8A8A"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -64,12 +64,12 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding GameName}" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding DurationFormatted}" FontSize="11" Opacity="0.55" Margin="6,0,0,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding DurationFormatted}" FontSize="11" Foreground="#AAAAAA" Margin="6,0,0,0"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="{Binding OverflowText}" FontSize="11" Opacity="0.45"
+                        <TextBlock Text="{Binding OverflowText}" FontSize="11" Foreground="#999999"
                                    Visibility="{Binding HasOverflow, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
                 </DockPanel>
@@ -96,12 +96,8 @@
             </ComboBox>
         </Grid>
 
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,16,0,0">
-            <Ellipse Width="10" Height="10" Fill="#3B82F6" VerticalAlignment="Center"/>
-            <TextBlock Text="Dia atual" Margin="6,0,20,0" Opacity="0.7" VerticalAlignment="Center"/>
-            <TextBlock Text="Jogos ordenados do mais jogado pro menos jogado no dia."
-                       Opacity="0.5" FontStyle="Italic" FontSize="11" VerticalAlignment="Center"/>
-        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="Jogos ordenados do mais jogado pro menos jogado no dia. Passe o mouse num dia pra ver a lista completa."
+                   Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,16,0,0"/>
 
         <ItemsControl ItemsSource="{Binding WeekdayHeaders}" ItemTemplate="{StaticResource WeekdayHeaderTemplate}" DockPanel.Dock="Top">
             <ItemsControl.ItemsPanel>
@@ -111,14 +107,12 @@
             </ItemsControl.ItemsPanel>
         </ItemsControl>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource CalendarDayTemplate}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="7"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-        </ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource CalendarDayTemplate}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="7"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
     </DockPanel>
 </UserControl>
