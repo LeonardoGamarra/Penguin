@@ -106,6 +106,41 @@ public partial class LibraryView : UserControl
     }
 
     /// <summary>
+    /// Um botão só, cuja ação depende do estado atual da campanha — só o
+    /// clique que marca "Campanha Concluída" precisa de confirmação (uma
+    /// ação que registra dado permanente e não deve ser acidental).
+    /// </summary>
+    private void OnCampaignButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameDetailViewModel detail)
+            return;
+
+        switch (detail.CampaignState)
+        {
+            case CampaignState.NotStarted:
+                detail.StartCampaign();
+                break;
+
+            case CampaignState.InProgress:
+                var owner = Window.GetWindow(this);
+                var result = MessageBox.Show(
+                    owner,
+                    $"Confirma que zerou a campanha de '{detail.Game.Name}'? Isso registra a data de conclusão e o tempo jogado até aqui — não dá pra desfazer.",
+                    "Concluir campanha",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (result == MessageBoxResult.Yes)
+                    detail.CompleteCampaign();
+                break;
+
+            case CampaignState.Completed:
+                detail.ResetCampaign();
+                break;
+        }
+    }
+
+    /// <summary>
     /// Abre a screenshot no visualizador de imagens padrão do Windows —
     /// mais simples e mais capaz (zoom, navegação) do que construir uma
     /// janela de visualização própria, e o usuário já vai reconhecer o app.

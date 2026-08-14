@@ -56,6 +56,18 @@ public static class DatabaseInitializer
             );
 
             CREATE INDEX IF NOT EXISTS idx_screenshots_game_id ON screenshots(game_id);
+
+            CREATE TABLE IF NOT EXISTS campaign_runs (
+                id TEXT PRIMARY KEY,
+                game_id TEXT NOT NULL REFERENCES games(id),
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                playtime_at_start_ticks INTEGER NOT NULL,
+                playtime_at_end_ticks INTEGER
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_campaign_runs_game_id ON campaign_runs(game_id);
+            CREATE INDEX IF NOT EXISTS idx_campaign_runs_ended_at ON campaign_runs(ended_at);
             """;
         command.ExecuteNonQuery();
     }

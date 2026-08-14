@@ -92,6 +92,16 @@
 
                     <Ellipse Width="8" Height="8" Fill="#3B82F6" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
                               Visibility="{Binding IsToday, Converter={StaticResource BoolToVisibility}}"/>
+
+                    <!-- Marcadores de campanha: 🚩 começo, 🏆 conclusão; deslocados
+                         à esquerda do ponto de "hoje" pra não sobrepor. -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,12,0"
+                                ToolTipService.ToolTip="{Binding TooltipText}">
+                        <TextBlock Text="🚩" FontSize="11" Margin="0,0,3,0"
+                                   Visibility="{Binding HasStartedCampaigns, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="🏆" FontSize="11"
+                                   Visibility="{Binding HasCompletedCampaigns, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -133,6 +143,16 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <!-- Uma linha do ranking "jogos zerados" (ano ou período selecionado), reaproveitada nos dois lugares. -->
+        <DataTemplate x:Key="ZeroedGameTemplate" DataType="{x:Type vm:ZeroedGameViewModel}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="🏆" FontSize="14" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding GameName}" FontWeight="Bold" Foreground="White" FontSize="13"
+                           Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding EndedAtFormatted}" Foreground="#AAAAAA" FontSize="13"
+                           Margin="6,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -170,6 +190,8 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="40"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="40"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
@@ -197,6 +219,11 @@
                         </ItemsControl>
                         <TextBlock Text="{Binding YearOtherGamesText}" Foreground="#999999" FontSize="12"
                                    Visibility="{Binding HasYearOtherGames, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4" Visibility="{Binding HasYearZeroedGames, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="🎉 Jogos zerados no ano" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding YearZeroedGames}" ItemTemplate="{StaticResource ZeroedGameTemplate}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -258,6 +285,8 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="32"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="32"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" MaxWidth="420">
@@ -304,6 +333,11 @@
                         </ItemsControl>
                         <TextBlock Text="{Binding OtherGamesText}" Foreground="#999999" FontSize="12"
                                    Visibility="{Binding HasOtherGames, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4" MaxWidth="320" Visibility="{Binding HasZeroedGames, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Jogos zerados no período" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <ItemsControl ItemsSource="{Binding ZeroedGamesInPeriod}" ItemTemplate="{StaticResource ZeroedGameTemplate}"/>
                     </StackPanel>
                 </Grid>
             </StackPanel>

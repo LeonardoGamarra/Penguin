@@ -46,6 +46,15 @@ tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
   selecionado (tempo total, média, jogo mais jogado, gráfico de barras e
   ranking com medalhas ouro/prata/bronze) se adapta entre dia e mês
   conforme a visão ativa.
+- ✅ **Tracking de campanha por jogo**: na página do jogo, um botão que vai
+  de "Começo de Campanha" → "Campanha Concluída" (com confirmação) →
+  "Campanha Concluída! - Resetar?". Guarda data de início, data de fim e o
+  tempo jogado *durante* a campanha (tempo total no fim menos tempo total
+  no início, não o total do jogo). Resetar permite jogar (e zerar) de novo
+  sem perder o histórico anterior. O calendário marca o dia de início
+  (🚩) e o de conclusão (🏆) de cada campanha, e as estatísticas de
+  período (dia/mês na visão Mês, mês(es) na visão Ano) e o resumo do ano
+  ganham uma lista de "jogos zerados" com data de conclusão.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -128,31 +137,7 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. **Tracking de campanha por jogo** (ideia detalhada, ainda não iniciada):
-   - Na página de detalhes do jogo, um botão **"Começo de Campanha"**.
-     Clicar registra a data de início da história (fica marcado no
-     calendário) e o tempo total de jogo acumulado até aquele momento
-     (pra poder subtrair depois).
-   - Enquanto a campanha está em andamento, o botão vira **"Campanha
-     Concluída"**. Clicar pede confirmação (ação não deve ser acidental)
-     e registra a data de fim.
-   - Com início e fim registrados, a página do jogo passa a mostrar:
-     data de início, data de fim, e o tempo jogado *durante* a campanha
-     (tempo total no momento do fim menos tempo total no momento do
-     início — não o tempo total do jogo, que pode incluir outras
-     sessões antes/depois).
-   - Depois de concluída, o botão vira **"Campanha Concluída! -
-     Resetar?"**, permitindo reiniciar a contagem (novo início do zero)
-     caso o jogador queira jogar de novo.
-   - As datas de início/fim aparecem no calendário, e as estatísticas de
-     período (mês e ano) ganham um novo dado: **quantidade de jogos
-     zerados no período e seus títulos**.
-   - Implicações técnicas a considerar quando for implementar: nova
-     entidade (algo como `CampaignRun` — jogo, data início, data fim
-     nullable, tempo acumulado no início), nova tabela SQLite +
-     repositório, e extensão do `CalendarViewModel`/stats pra agregar
-     "jogos zerados" por dia/mês/ano.
-2. **Função "Ocultar jogo"**: diferente de remover, ocultar precisa
+1. **Função "Ocultar jogo"**: diferente de remover, ocultar precisa
    sobreviver a um novo escaneamento das plataformas.
    - Hoje, remover um jogo da biblioteca não impede que ele volte: como o
      jogo continua instalado, o próximo scan do Steam/Epic/GOG/EA
@@ -166,7 +151,7 @@ dotnet test
      da tabela SQLite, e os scanners de plataforma precisam saber
      "reencontrar" um jogo já cadastrado como oculto sem desfazer o
      `IsHidden` (senão o scan reverteria a ocultação sozinho).
-3. **Melhorar armazenamento de capas e descrições (cache offline)**:
+2. **Melhorar armazenamento de capas e descrições (cache offline)**:
    - As capas já são cacheadas em disco (`%LOCALAPPDATA%\GameLauncher\Covers`),
      mas a *descrição* de cada jogo (texto vindo da Steam Store API) é
      buscada da internet toda vez que o app abre — é isso que deixa a
@@ -186,13 +171,13 @@ dotnet test
      idiomas diferentes entre jogos. Corrigir isso faz parte dessa tarefa
      (e passa a ter mais a ver ainda com o item 4 abaixo, se o app também
      ganhar idioma configurável).
-4. **Idioma português e inglês (i18n)**: hoje todo texto da UI está
+3. **Idioma português e inglês (i18n)**: hoje todo texto da UI está
    hardcoded em português direto no XAML/ViewModels. Pra suportar os dois
    idiomas, precisa extrair esses textos pra arquivos de recurso (`.resx`
    ou dicionário próprio), um seletor de idioma nas Configurações, e
    decidir também o idioma da descrição buscada da Steam (ver item 3)
    conforme o idioma escolhido no app.
-5. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
+4. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
    tempo só funciona com o app aberto na tela — diferente da Steam/Epic/
    GOG/EA, que rodam um client em segundo plano o tempo todo. A ideia é:
    - Opção nas Configurações pra iniciar o app junto com o Windows (ex.:
@@ -215,14 +200,14 @@ dotnet test
      compatível com WPF) pro ícone de bandeja, e mudar `App.xaml`
      (`ShutdownMode`) pra não fechar o app quando a janela principal for
      só escondida em vez de fechada.
-6. Galeria de screenshots dentro do próprio app fora da página de
+5. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
-7. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+6. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-8. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+7. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT

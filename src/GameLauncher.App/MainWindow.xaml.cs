@@ -79,6 +79,7 @@ public partial class MainWindow : Window
 
         IGameRepository gameRepository = new GameRepository(connectionString);
         ISessionRepository sessionRepository = new SessionRepository(connectionString);
+        ICampaignRepository campaignRepository = new CampaignRepository(connectionString);
 
         var scanners = new List<IPlatformScanner>
         {
@@ -118,10 +119,10 @@ public partial class MainWindow : Window
 
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
-            screenshotRepository, screenshotService, autoScreenshotScheduler, descriptionService,
+            screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
             coverArtService, steamCdnCoverArtService, settingsStore);
 
-        var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository);
+        var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository);
 
         return new ShellViewModel(libraryViewModel, calendarViewModel);
     }
