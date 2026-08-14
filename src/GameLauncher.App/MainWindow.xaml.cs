@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.App.Localization;
 using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.CoverArt;
@@ -56,7 +57,7 @@ public partial class MainWindow : Window
         {
             // Ex.: combinação já usada por outro programa -- não é fatal,
             // só o atalho manual de screenshot fica indisponível.
-            _viewModel.Library.StatusMessage = $"Atalho de screenshot (Ctrl+Alt+F9) não pôde ser registrado: {ex.Message}";
+            _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", ex.Message);
         }
     }
 

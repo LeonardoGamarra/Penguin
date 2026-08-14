@@ -1,4 +1,5 @@
 using System.Windows;
+using GameLauncher.App.Localization;
 
 namespace GameLauncher.App;
 
@@ -19,7 +20,7 @@ public partial class RenameGameWindow : Window
     {
         if (string.IsNullOrWhiteSpace(NewName))
         {
-            MessageBox.Show(this, "Digite um nome para o jogo.", "Nome obrigatório", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, Loc.Instance["Dialog_NameRequiredMessage"], Loc.Instance["Dialog_NameRequiredTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

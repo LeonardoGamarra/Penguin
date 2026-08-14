@@ -8,6 +8,12 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>GameLauncher.App</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- Nome do produto exibido no Explorer (propriedades do .exe, tooltip
+         da barra de tarefas): o namespace/projeto continua GameLauncher.*
+         de propósito (rename mecânico grande, sem ganho real pro usuário;
+         ver README). -->
+    <AssemblyTitle>Penguin</AssemblyTitle>
+    <Product>Penguin</Product>
   </PropertyGroup>
 
   <ItemGroup>

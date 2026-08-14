@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.IO;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.App.Localization;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 using CorePlatform = GameLauncher.Core.Entities.Platform;
@@ -26,7 +26,7 @@ public enum CampaignState
 /// screenshots já capturadas, o progresso de campanha, e os atalhos pra
 /// jogar/remover/voltar.
 /// </summary>
-public class GameDetailViewModel : ObservableObject
+public class GameDetailViewModel : ObservableObject, IDisposable
 {
     // Recuo de parágrafo aplicado no início da descrição: três espaços
     // "em" ( ), mais largos que um espaço normal, pra ficar visível.
@@ -41,11 +41,13 @@ public class GameDetailViewModel : ObservableObject
     /// </summary>
     private static readonly TimeSpan DescriptionCacheLifetime = TimeSpan.FromDays(1);
 
-    private static readonly CultureInfo PtBr = new("pt-BR");
-
     private readonly ICampaignRepository _campaignRepository;
     private readonly IGameRepository _gameRepository;
     private readonly ISteamDescriptionService _descriptionService;
+
+    /// <summary>Guardados só pra poder cancelar as inscrições em Dispose() — sem isso, cada página de jogo aberta ficaria presa na memória (referenciada por Loc.Instance.LanguageChanged, ou pelo GameViewModel de longa duração no caso do PropertyChanged) pra sempre.</summary>
+    private readonly EventHandler _languageChangedHandler;
+    private readonly System.ComponentModel.PropertyChangedEventHandler _gamePropertyChangedHandler;
 
     /// <summary>Campanha em andamento (EndedAt nulo) do jogo, ou a última concluída — nulo se nunca começou nenhuma.</summary>
     private CampaignRun? _currentCampaign;
@@ -67,6 +69,21 @@ public class GameDetailViewModel : ObservableObject
 
     public IReadOnlyList<ScreenshotThumbnailViewModel> Screenshots { get; }
     public bool HasScreenshots => Screenshots.Count > 0;
+
+    public string PlatformLabel => Loc.Instance.Format("Detail_PlatformFormat", Game.Platform);
+
+    private string _playtimeLabel = string.Empty;
+    /// <summary>
+    /// Formatado aqui (não com StringFormat fixo no XAML) pra poder trocar
+    /// de idioma sozinho -- por isso também precisa ficar de olho em
+    /// Game.TotalPlaytimeFormatted (ver construtor), que muda ao vivo se
+    /// uma sessão terminar com a página do jogo ainda aberta.
+    /// </summary>
+    public string PlaytimeLabel
+    {
+        get => _playtimeLabel;
+        private set => SetField(ref _playtimeLabel, value);
+    }
 
     private string? _description;
     public string? Description
@@ -103,9 +120,9 @@ public class GameDetailViewModel : ObservableObject
 
     public string CampaignButtonText => CampaignState switch
     {
-        CampaignState.InProgress => "Concluir Campanha",
-        CampaignState.Completed => "Campanha Concluída! - Resetar?",
-        _ => "Começo de Campanha",
+        CampaignState.InProgress => Loc.Instance["Detail_CampaignComplete"],
+        CampaignState.Completed => Loc.Instance["Detail_CampaignCompletedReset"],
+        _ => Loc.Instance["Detail_CampaignStart"],
     };
 
     /// <summary>Mostra o bloco de datas (início/fim) sempre que já existe alguma campanha registrada, em andamento ou não.</summary>
@@ -116,22 +133,41 @@ public class GameDetailViewModel : ObservableObject
     public string CampaignStartedAtFormatted
     {
         get => _campaignStartedAtFormatted;
-        private set => SetField(ref _campaignStartedAtFormatted, value);
+        private set
+        {
+            SetField(ref _campaignStartedAtFormatted, value);
+            RaisePropertyChanged(nameof(CampaignStartedAtLabel));
+        }
     }
+
+    /// <summary>Texto pronto ("Início da campanha: 14 de agosto de 2026") — evita StringFormat fixo em XAML, que não pode trocar de idioma sozinho.</summary>
+    public string CampaignStartedAtLabel => Loc.Instance.Format("Detail_CampaignStartedAtFormat", CampaignStartedAtFormatted);
 
     private string _campaignEndedAtFormatted = string.Empty;
     public string CampaignEndedAtFormatted
     {
         get => _campaignEndedAtFormatted;
-        private set => SetField(ref _campaignEndedAtFormatted, value);
+        private set
+        {
+            SetField(ref _campaignEndedAtFormatted, value);
+            RaisePropertyChanged(nameof(CampaignEndedAtLabel));
+        }
     }
+
+    public string CampaignEndedAtLabel => Loc.Instance.Format("Detail_CampaignEndedAtFormat", CampaignEndedAtFormatted);
 
     private string _campaignPlaytimeFormatted = string.Empty;
     public string CampaignPlaytimeFormatted
     {
         get => _campaignPlaytimeFormatted;
-        private set => SetField(ref _campaignPlaytimeFormatted, value);
+        private set
+        {
+            SetField(ref _campaignPlaytimeFormatted, value);
+            RaisePropertyChanged(nameof(CampaignPlaytimeLabel));
+        }
     }
+
+    public string CampaignPlaytimeLabel => Loc.Instance.Format("Detail_CampaignPlaytimeFormat", CampaignPlaytimeFormatted);
 
     public GameDetailViewModel(
         GameViewModel game,
@@ -147,6 +183,14 @@ public class GameDetailViewModel : ObservableObject
         _campaignRepository = campaignRepository;
         _gameRepository = gameRepository;
         _descriptionService = descriptionService;
+
+        PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", game.TotalPlaytimeFormatted);
+        _gamePropertyChangedHandler = (_, e) =>
+        {
+            if (e.PropertyName == nameof(GameViewModel.TotalPlaytimeFormatted))
+                PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
+        };
+        Game.PropertyChanged += _gamePropertyChangedHandler;
 
         // Se o arquivo foi apagado manualmente do disco depois de
         // capturado, o registro no banco fica órfão — filtra da lista (a
@@ -173,13 +217,16 @@ public class GameDetailViewModel : ObservableObject
 
         // Cacheada localmente desde a primeira busca (ver
         // Game.DescriptionFetchedAt): se já foi buscada há menos de 1 dia
-        // (mesmo que o resultado tenha sido "nada encontrado"), usa o
-        // valor salvo sem bater na Steam de novo. Passado esse prazo,
-        // busca de novo sozinha (silenciosa) -- o usuário não precisa
-        // lembrar de clicar em "Atualizar" pra eventualmente pegar uma
-        // tradução nova ou corrigir uma resposta ruim de antes.
+        // NO IDIOMA ATUAL DO APP (mesmo que o resultado tenha sido "nada
+        // encontrado"), usa o valor salvo sem bater na Steam de novo.
+        // Passado esse prazo -- ou se o idioma do app mudou desde a última
+        // busca -- busca de novo sozinha (silenciosa): o usuário não
+        // precisa lembrar de clicar em "Atualizar" pra eventualmente pegar
+        // uma tradução nova, corrigir uma resposta ruim de antes, ou ver a
+        // descrição no idioma que acabou de escolher nas Configurações.
         var isCacheFresh = game.Game.DescriptionFetchedAt is { } fetchedAt
-            && DateTime.UtcNow - fetchedAt < DescriptionCacheLifetime;
+            && DateTime.UtcNow - fetchedAt < DescriptionCacheLifetime
+            && game.Game.DescriptionLanguage == Loc.Instance.SteamLanguageCode;
 
         if (isCacheFresh)
             Description = FormatForDisplay(game.Game.Description);
@@ -187,23 +234,46 @@ public class GameDetailViewModel : ObservableObject
             _ = FetchAndSaveDescriptionAsync();
 
         LoadCampaignState();
+
+        // Enquanto essa página estiver aberta, uma troca de idioma nas
+        // Configurações precisa: rebuscar a descrição (idioma mudou),
+        // reformatar as datas de campanha (nome do mês) e retraduzir o
+        // texto do botão de campanha.
+        _languageChangedHandler = (_, _) =>
+        {
+            _ = FetchAndSaveDescriptionAsync();
+            LoadCampaignState();
+            RaisePropertyChanged(nameof(CampaignButtonText));
+            RaisePropertyChanged(nameof(PlatformLabel));
+            PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
+        };
+        Loc.Instance.LanguageChanged += _languageChangedHandler;
     }
 
-    /// <summary>Busca a descrição na Steam, salva no banco (mesmo se não achar nada — isso também é cacheado) e atualiza a exibição.</summary>
+    /// <summary>Chamado ao sair da página de detalhes (ver MainViewModel.CloseGameDetail/ShowGameDetail) — sem isso, essa instância ficaria presa na memória pra sempre.</summary>
+    public void Dispose()
+    {
+        Loc.Instance.LanguageChanged -= _languageChangedHandler;
+        Game.PropertyChanged -= _gamePropertyChangedHandler;
+    }
+
+    /// <summary>Busca a descrição na Steam (no idioma atual do app), salva no banco (mesmo se não achar nada — isso também é cacheado) e atualiza a exibição.</summary>
     private async Task FetchAndSaveDescriptionAsync()
     {
         IsRefreshingDescription = true;
         try
         {
+            var languageCode = Loc.Instance.SteamLanguageCode;
             var descriptionTask = Game.Game.Platform == CorePlatform.Steam
-                ? _descriptionService.GetDescriptionAsync(Game.Game.PlatformGameId)
-                : _descriptionService.SearchDescriptionByNameAsync(Game.Game.Name);
+                ? _descriptionService.GetDescriptionAsync(Game.Game.PlatformGameId, languageCode)
+                : _descriptionService.SearchDescriptionByNameAsync(Game.Game.Name, languageCode);
             var description = await descriptionTask;
 
             var fetchedAt = DateTime.UtcNow;
             Game.Game.Description = description;
             Game.Game.DescriptionFetchedAt = fetchedAt;
-            _gameRepository.SaveDescription(Game.Game.Id, description, fetchedAt);
+            Game.Game.DescriptionLanguage = languageCode;
+            _gameRepository.SaveDescription(Game.Game.Id, description, languageCode, fetchedAt);
 
             Description = FormatForDisplay(description);
         }
@@ -235,7 +305,12 @@ public class GameDetailViewModel : ObservableObject
         CampaignPlaytimeFormatted = _currentCampaign?.CampaignPlaytime is { } duration ? CalendarViewModel.FormatDuration(duration) : string.Empty;
     }
 
-    private static string FormatDate(DateTime utcDate) => utcDate.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", PtBr);
+    private static string FormatDate(DateTime utcDate)
+    {
+        var culture = Loc.Instance.Culture;
+        var pattern = Loc.Instance.Language == AppLanguage.En ? "MMMM d, yyyy" : "dd 'de' MMMM 'de' yyyy";
+        return utcDate.ToLocalTime().ToString(pattern, culture);
+    }
 
     /// <summary>Registra o início de uma nova campanha, guardando o tempo total já jogado até agora como ponto de partida.</summary>
     public void StartCampaign()

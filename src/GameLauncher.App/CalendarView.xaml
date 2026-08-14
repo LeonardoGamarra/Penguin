@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:GameLauncher.App.Infrastructure"
-             xmlns:vm="clr-namespace:GameLauncher.App.ViewModels">
+             xmlns:vm="clr-namespace:GameLauncher.App.ViewModels"
+             xmlns:loc="clr-namespace:GameLauncher.App.Localization">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <app:RatioConverter x:Key="Ratio"/>
@@ -136,7 +137,7 @@
                     <TextBlock Text="{Binding MonthLabel}" FontSize="16" FontWeight="Bold" Foreground="White"/>
                     <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Foreground="#3B82F6" Margin="0,12,0,0"
                                Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
-                    <TextBlock Text="Sem jogo registrado" FontSize="12" Foreground="#666666" Margin="0,12,0,0"
+                    <TextBlock Text="{Binding Path=[Calendar_NoPlaytimeRecorded], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#666666" Margin="0,12,0,0"
                                Visibility="{Binding HasPlaytime, Converter={StaticResource InverseBoolToVisibility}}"/>
                     <TextBlock Text="{Binding TopGameName}" FontSize="12" Foreground="#AAAAAA" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
@@ -165,19 +166,19 @@
 
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding PeriodLabel}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Button Content="◀" Command="{Binding PreviousCommand}" Padding="10,6" Margin="20,0,0,0"/>
-                    <Button Content="▶" Command="{Binding NextCommand}" Padding="10,6" Margin="6,0,0,0"/>
-                    <Button Content="Hoje" Command="{Binding TodayCommand}" Margin="12,0,0,0"/>
+                    <Button Content="{Binding Path=[Calendar_Previous], Source={x:Static loc:Loc.Instance}}" Command="{Binding PreviousCommand}" Padding="10,6" Margin="20,0,0,0"/>
+                    <Button Content="{Binding Path=[Calendar_Next], Source={x:Static loc:Loc.Instance}}" Command="{Binding NextCommand}" Padding="10,6" Margin="6,0,0,0"/>
+                    <Button Content="{Binding Path=[Calendar_Today], Source={x:Static loc:Loc.Instance}}" Command="{Binding TodayCommand}" Margin="12,0,0,0"/>
                 </StackPanel>
 
                 <ComboBox Grid.Column="1" Width="100" VerticalAlignment="Center"
                           ItemsSource="{Binding ViewModeOptions}" SelectedItem="{Binding SelectedViewModeOption}"/>
             </Grid>
 
-            <TextBlock Text="Clique num dia pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo."
+            <TextBlock Text="{Binding Path=[Calendar_DayHintText], Source={x:Static loc:Loc.Instance}}"
                        Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
                        Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}"/>
-            <TextBlock Text="Clique num mês pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo."
+            <TextBlock Text="{Binding Path=[Calendar_MonthHintText], Source={x:Static loc:Loc.Instance}}"
                        Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
                        Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}"/>
 
@@ -195,12 +196,12 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="🎮 Tempo total no ano" FontSize="12" Foreground="#999999"/>
+                        <TextBlock Text="{Binding Path=[Calendar_YearTotalPlaytime], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#999999"/>
                         <TextBlock Text="{Binding YearTotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="🏆 Jogos mais jogados no ano" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Path=[Calendar_YearTopGames], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding YearTopGames}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:GameDistributionViewModel}">
@@ -222,7 +223,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="4" Visibility="{Binding HasYearFinishedGames, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="🎉 Jogos zerados no ano" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Path=[Calendar_YearFinishedGames], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding YearFinishedGames}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
                     </StackPanel>
                 </Grid>
@@ -259,11 +260,11 @@
                  pra não dar sensação de "espaço vazio" na primeira abertura. -->
             <StackPanel x:Name="StatsPanel" Margin="0,32,0,0"
                         Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="Resumo do período selecionado" FontSize="18" FontWeight="Bold" Margin="0,0,0,16"/>
+                <TextBlock Text="{Binding Path=[Calendar_SelectionSummary], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Margin="0,0,0,16"/>
 
                 <UniformGrid Columns="4" Margin="0,0,0,28">
                     <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="🎮 Tempo total" FontSize="12" Foreground="#999999"/>
+                        <TextBlock Text="{Binding Path=[Calendar_TotalPlaytime], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#999999"/>
                         <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,16,0">
@@ -271,7 +272,7 @@
                         <TextBlock Text="{Binding AveragePerDayFormatted}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="🏆 Jogo mais jogado" FontSize="12" Foreground="#999999"/>
+                        <TextBlock Text="{Binding Path=[Calendar_TopGame], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#999999"/>
                         <TextBlock Text="{Binding TopGameSummary}" FontSize="14" FontWeight="Bold" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel>
@@ -314,7 +315,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" MaxWidth="320">
-                        <TextBlock Text="Jogos mais jogados no período" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding Path=[Calendar_TopGamesInPeriod], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,12"/>
                         <ItemsControl ItemsSource="{Binding TopGamesInPeriod}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:GameDistributionViewModel}">
@@ -336,7 +337,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="4" MaxWidth="320" Visibility="{Binding HasFinishedGames, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="Jogos zerados no período" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding Path=[Calendar_FinishedGamesInPeriod], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,12"/>
                         <ItemsControl ItemsSource="{Binding FinishedGamesInPeriod}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
                     </StackPanel>
                 </Grid>

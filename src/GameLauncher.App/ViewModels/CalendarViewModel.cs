@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.App.Localization;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 
@@ -25,8 +25,6 @@ public record CalendarViewModeOption(string Label, CalendarViewMode Mode)
 /// </summary>
 public class CalendarViewModel : ObservableObject
 {
-    private static readonly CultureInfo PtBr = new("pt-BR");
-
     // WPF não renderiza emoji colorido em TextBlock/Run (usa glyph
     // monocromático da fonte de fallback) — por isso o ranking usa uma
     // bolinha colorida com essas cores em vez de emoji de medalha.
@@ -77,15 +75,20 @@ public class CalendarViewModel : ObservableObject
     /// <summary>Disparado sempre que a seleção muda — a view usa isso pra rolar até as estatísticas.</summary>
     public event EventHandler? SelectionChanged;
 
-    /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade) — usado na visão Mês.</summary>
-    public IReadOnlyList<string> WeekdayHeaders { get; } =
-        new[] { "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo" };
+    /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade) — usado na visão Mês. Reconstruído a cada troca de idioma (ver ReloadLocalizedOptions).</summary>
+    private IReadOnlyList<string> _weekdayHeaders = null!;
+    public IReadOnlyList<string> WeekdayHeaders
+    {
+        get => _weekdayHeaders;
+        private set => SetField(ref _weekdayHeaders, value);
+    }
 
-    public IReadOnlyList<CalendarViewModeOption> ViewModeOptions { get; } =
-    [
-        new CalendarViewModeOption("Mês", CalendarViewMode.Month),
-        new CalendarViewModeOption("Ano", CalendarViewMode.Year),
-    ];
+    private IReadOnlyList<CalendarViewModeOption> _viewModeOptions = null!;
+    public IReadOnlyList<CalendarViewModeOption> ViewModeOptions
+    {
+        get => _viewModeOptions;
+        private set => SetField(ref _viewModeOptions, value);
+    }
 
     private CalendarViewModeOption _selectedViewModeOption;
     public CalendarViewModeOption SelectedViewModeOption
@@ -109,9 +112,9 @@ public class CalendarViewModel : ObservableObject
     public bool IsYearView => ViewMode == CalendarViewMode.Year;
 
     /// <summary>Rótulos do painel de estatísticas mudam de sentido conforme a unidade selecionada é dia (Mês) ou mês (Ano).</summary>
-    public string AverageLabel => IsYearView ? "📊 Média mensal" : "📊 Média por dia";
-    public string CountLabel => IsYearView ? "📅 Meses jogados" : "📅 Dias jogados";
-    public string ChartTitle => IsYearView ? "Tempo jogado por mês" : "Tempo jogado por dia";
+    public string AverageLabel => Loc.Instance[IsYearView ? "Calendar_AveragePerMonth" : "Calendar_AveragePerDay"];
+    public string CountLabel => Loc.Instance[IsYearView ? "Calendar_MonthsPlayed" : "Calendar_DaysPlayed"];
+    public string ChartTitle => Loc.Instance[IsYearView ? "Calendar_ChartByMonth" : "Calendar_ChartByDay"];
 
     public RelayCommand PreviousCommand { get; }
     public RelayCommand NextCommand { get; }
@@ -120,7 +123,7 @@ public class CalendarViewModel : ObservableObject
     public string PeriodLabel => ViewMode switch
     {
         CalendarViewMode.Year => _periodAnchor.Year.ToString(),
-        _ => $"{CapitalizedMonth(_periodAnchor)} de {_periodAnchor.Year}",
+        _ => Loc.Instance.Format("Calendar_PeriodLabelMonthFormat", CapitalizedMonth(_periodAnchor), _periodAnchor.Year),
     };
 
     private bool _hasSelection;
@@ -171,7 +174,9 @@ public class CalendarViewModel : ObservableObject
     }
 
     public bool HasOtherGames => OtherGamesCount > 0;
-    public string OtherGamesText => OtherGamesCount == 1 ? "1 outro jogo" : $"{OtherGamesCount} outros jogos";
+    public string OtherGamesText => OtherGamesCount == 1
+        ? Loc.Instance["Calendar_OtherGamesOneFormat"]
+        : Loc.Instance.Format("Calendar_OtherGamesManyFormat", OtherGamesCount);
 
     private string _yearTotalPlaytimeFormatted = string.Empty;
     public string YearTotalPlaytimeFormatted
@@ -193,7 +198,9 @@ public class CalendarViewModel : ObservableObject
     }
 
     public bool HasYearOtherGames => YearOtherGamesCount > 0;
-    public string YearOtherGamesText => YearOtherGamesCount == 1 ? "1 outro jogo" : $"{YearOtherGamesCount} outros jogos";
+    public string YearOtherGamesText => YearOtherGamesCount == 1
+        ? Loc.Instance["Calendar_OtherGamesOneFormat"]
+        : Loc.Instance.Format("Calendar_OtherGamesManyFormat", YearOtherGamesCount);
 
     public bool HasFinishedGames => FinishedGamesInPeriod.Count > 0;
     public bool HasYearFinishedGames => YearFinishedGames.Count > 0;
@@ -204,6 +211,7 @@ public class CalendarViewModel : ObservableObject
         _sessionRepository = sessionRepository;
         _campaignRepository = campaignRepository;
 
+        ReloadLocalizedOptions();
         _selectedViewModeOption = ViewModeOptions[0];
 
         PreviousCommand = new RelayCommand(() => Navigate(-1));
@@ -216,6 +224,47 @@ public class CalendarViewModel : ObservableObject
 
         _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
         ReloadPeriod();
+
+        // Troca de idioma não só re-traduz textos fixos (via binding no
+        // Loc) como também precisa recalcular tudo que já foi formatado em
+        // string (nomes de mês, "de"/sem "de", resumos do período) e
+        // reconstruir as listas com Label localizada (dias da semana,
+        // opções Mês/Ano) sem perder a seleção/modo atual.
+        Loc.Instance.LanguageChanged += (_, _) =>
+        {
+            var currentMode = ViewMode;
+            ReloadLocalizedOptions();
+            _selectedViewModeOption = ViewModeOptions.First(o => o.Mode == currentMode);
+            RaisePropertyChanged(nameof(SelectedViewModeOption));
+            // IsDayGridView/IsYearView não mudam de VALOR aqui (o modo
+            // continua o mesmo, só a Label do option trocou de idioma),
+            // mas os bindings de Visibility no XAML (grade do Mês vs.
+            // resumo do Ano) só reavaliam quando alguém dispara o
+            // PropertyChanged -- sem isso, o painel do modo antigo (se
+            // algum dia tiver ficado Visible por qualquer motivo) nunca
+            // reavalia e pode continuar aparecendo do lado do modo atual.
+            RaisePropertyChanged(nameof(IsDayGridView));
+            RaisePropertyChanged(nameof(IsYearView));
+            RaisePropertyChanged(nameof(AverageLabel));
+            RaisePropertyChanged(nameof(CountLabel));
+            RaisePropertyChanged(nameof(ChartTitle));
+            ReloadPeriod();
+        };
+    }
+
+    private void ReloadLocalizedOptions()
+    {
+        WeekdayHeaders = new[]
+        {
+            Loc.Instance["Weekday_Monday"], Loc.Instance["Weekday_Tuesday"], Loc.Instance["Weekday_Wednesday"],
+            Loc.Instance["Weekday_Thursday"], Loc.Instance["Weekday_Friday"], Loc.Instance["Weekday_Saturday"],
+            Loc.Instance["Weekday_Sunday"],
+        };
+        ViewModeOptions = new[]
+        {
+            new CalendarViewModeOption(Loc.Instance["Calendar_ViewMonth"], CalendarViewMode.Month),
+            new CalendarViewModeOption(Loc.Instance["Calendar_ViewYear"], CalendarViewMode.Year),
+        };
     }
 
     private static DateTime FirstDayOfMonth(DateTime date) => new(date.Year, date.Month, 1);
@@ -502,12 +551,12 @@ public class CalendarViewModel : ObservableObject
 
         TotalPlaytimeFormatted = FormatDuration(totalPlaytime);
         AveragePerDayFormatted = FormatDuration(averagePerDay);
-        DaysPlayedSummary = $"{daysWithPlay} de {_selectedDates.Count}";
+        DaysPlayedSummary = Loc.Instance.Format("Calendar_CountOfTotalFormat", daysWithPlay, _selectedDates.Count);
 
         var orderedGames = perGameTotals.OrderByDescending(kv => kv.Value).ToList();
         TopGameSummary = orderedGames.Count > 0
-            ? $"{GameName(games, orderedGames[0].Key)} — {FormatDuration(orderedGames[0].Value)}"
-            : "—";
+            ? Loc.Instance.Format("Calendar_TopGameSummaryFormat", GameName(games, orderedGames[0].Key), FormatDuration(orderedGames[0].Value))
+            : Loc.Instance["Calendar_TopGameSummaryEmpty"];
 
         var maxDayTicks = dayTotals.Count > 0 ? dayTotals.Max(d => d.Total.Ticks) : 0;
         DayBars.Clear();
@@ -567,12 +616,12 @@ public class CalendarViewModel : ObservableObject
 
         TotalPlaytimeFormatted = FormatDuration(totalPlaytime);
         AveragePerDayFormatted = FormatDuration(averagePerMonth);
-        DaysPlayedSummary = $"{monthsWithPlay} de {_selectedMonths.Count}";
+        DaysPlayedSummary = Loc.Instance.Format("Calendar_CountOfTotalFormat", monthsWithPlay, _selectedMonths.Count);
 
         var orderedGames = perGameTotals.OrderByDescending(kv => kv.Value).ToList();
         TopGameSummary = orderedGames.Count > 0
-            ? $"{GameName(games, orderedGames[0].Key)} — {FormatDuration(orderedGames[0].Value)}"
-            : "—";
+            ? Loc.Instance.Format("Calendar_TopGameSummaryFormat", GameName(games, orderedGames[0].Key), FormatDuration(orderedGames[0].Value))
+            : Loc.Instance["Calendar_TopGameSummaryEmpty"];
 
         var maxMonthTicks = monthTotals.Count > 0 ? monthTotals.Max(m => m.Total.Ticks) : 0;
         DayBars.Clear();
@@ -600,17 +649,18 @@ public class CalendarViewModel : ObservableObject
     }
 
     private static string GameName(IReadOnlyDictionary<Guid, Game> games, Guid gameId) =>
-        games.TryGetValue(gameId, out var game) ? game.Name : "(jogo removido)";
+        games.TryGetValue(gameId, out var game) ? game.Name : Loc.Instance["Calendar_RemovedGame"];
 
     internal static string FormatDuration(TimeSpan duration) => duration.TotalHours >= 1
         ? $"{(int)duration.TotalHours}h {duration.Minutes:00}m"
         : $"{duration.Minutes}m";
 
-    /// <summary>Nome do mês em pt-BR com a primeira letra maiúscula (ToString("MMMM"/"MMM") vem todo em minúsculas).</summary>
+    /// <summary>Nome do mês, no idioma da UI, com a primeira letra maiúscula (ToString("MMMM"/"MMM") vem todo em minúsculas).</summary>
     internal static string CapitalizedMonth(DateTime date, string format = "MMMM")
     {
-        var text = date.ToString(format, PtBr);
-        return text.Length == 0 ? text : char.ToUpper(text[0], PtBr) + text[1..];
+        var culture = Loc.Instance.Culture;
+        var text = date.ToString(format, culture);
+        return text.Length == 0 ? text : char.ToUpper(text[0], culture) + text[1..];
     }
 
     private static DateTime StartOfWeek(DateTime date)
@@ -652,8 +702,8 @@ public class CalendarDayViewModel : ObservableObject
         // as campanhas iniciadas/concluídas naquele dia — null quando não
         // há nada a mostrar, pra não aparecer um balão vazio.
         var tooltipLines = allGames.Select(g => $"{g.GameName} — {g.DurationFormatted}")
-            .Concat(startedCampaignGames.Select(name => $"🚩 Começo de campanha: {name}"))
-            .Concat(completedCampaignGames.Select(name => $"🏆 Campanha concluída: {name}"))
+            .Concat(startedCampaignGames.Select(name => Loc.Instance.Format("Calendar_CampaignStartedTooltipFormat", name)))
+            .Concat(completedCampaignGames.Select(name => Loc.Instance.Format("Calendar_CampaignCompletedTooltipFormat", name)))
             .ToList();
         TooltipText = tooltipLines.Count > 0 ? string.Join(Environment.NewLine, tooltipLines) : null;
     }
@@ -677,7 +727,9 @@ public class CalendarDayViewModel : ObservableObject
     public IReadOnlyList<DailyEntryViewModel> TopGames { get; }
     public int OverflowCount { get; }
     public bool HasOverflow => OverflowCount > 0;
-    public string OverflowText => OverflowCount == 1 ? "+1 jogo" : $"+{OverflowCount} jogos";
+    public string OverflowText => OverflowCount == 1
+        ? Loc.Instance["Calendar_OverflowOneFormat"]
+        : Loc.Instance.Format("Calendar_OverflowManyFormat", OverflowCount);
 
     /// <summary>Jogos cuja campanha começou nesse dia — marcado no card com 🚩.</summary>
     public IReadOnlyList<string> StartedCampaignGames { get; }

@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.App.Localization;
 using GameLauncher.Core.Entities;
 using CorePlatform = GameLauncher.Core.Entities.Platform;
 
@@ -24,13 +25,25 @@ public class GameViewModel : ObservableObject
         CoverImage = ResolveCoverImage(game);
     }
 
+    /// <summary>
+    /// ToggleHiddenMenuText não é um binding simples de texto fixo (é
+    /// "Ocultar"/"Mostrar" dependendo do estado), então uma troca de idioma
+    /// precisa notificar explicitamente pra reavaliar -- chamado pelo
+    /// MainViewModel (o único que sabe quando o idioma mudou) pra todos os
+    /// jogos carregados no momento, em vez de cada GameViewModel se
+    /// inscrever direto em Loc.Instance.LanguageChanged (isso vazaria
+    /// memória: a cada refresh da biblioteca os GameViewModel antigos são
+    /// descartados, mas ficariam presos vivos pelo handler no Loc).
+    /// </summary>
+    public void RefreshLocalizedText() => RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+
     public string Name => Game.Name;
     public string Platform => Game.Platform.ToString();
     public bool IsManual => Game.Platform == CorePlatform.Manual;
     public bool IsHidden => Game.IsHidden;
 
     /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
-    public string ToggleHiddenMenuText => IsHidden ? "Mostrar na biblioteca" : "Ocultar da biblioteca";
+    public string ToggleHiddenMenuText => Loc.Instance[IsHidden ? "Game_ShowInLibrary" : "Game_HideFromLibrary"];
 
     /// <summary>
     /// Null quando não há capa disponível — a UI mostra um placeholder

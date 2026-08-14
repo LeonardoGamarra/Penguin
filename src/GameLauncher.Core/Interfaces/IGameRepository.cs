@@ -21,8 +21,8 @@ public interface IGameRepository
     /// </summary>
     void SetHidden(Guid id, bool isHidden);
 
-    /// <summary>Salva a descrição buscada da Steam (ou null, se a busca não achou nada) e quando foi buscada — cache local, ver Game.DescriptionFetchedAt.</summary>
-    void SaveDescription(Guid id, string? description, DateTime fetchedAtUtc);
+    /// <summary>Salva a descrição buscada da Steam (ou null, se a busca não achou nada), em que idioma e quando foi buscada — cache local, ver Game.DescriptionFetchedAt/DescriptionLanguage.</summary>
+    void SaveDescription(Guid id, string? description, string language, DateTime fetchedAtUtc);
 
     /// <summary>Marca quando a busca automática de capa tentou esse jogo pela última vez — ver Game.CoverArtCheckedAt.</summary>
     void SetCoverArtCheckedAt(Guid id, DateTime checkedAtUtc);

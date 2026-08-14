@@ -1,0 +1,390 @@
+using System.ComponentModel;
+using System.Globalization;
+
+namespace GameLauncher.App.Localization;
+
+/// <summary>
+/// Dicionário de textos da UI, com troca de idioma em tempo real (sem
+/// precisar reiniciar o app): todo texto localizado no XAML usa
+/// {Binding Path=[Chave], Source={x:Static loc:Loc.Instance}} — um
+/// indexer com INotifyPropertyChanged, que ao trocar de idioma dispara
+/// PropertyChanged("Item[]") e o WPF reavalia sozinho todo binding que
+/// depende do indexer. Preferido a .resx porque .resx amarra o idioma à
+/// culture da thread/satellite assembly, o que exige reiniciar a UI (ou
+/// truques a mais) pra refletir a troca imediatamente.
+/// </summary>
+public sealed class Loc : INotifyPropertyChanged
+{
+    public static Loc Instance { get; } = new();
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Disparado depois de uma troca de idioma — usado por viewmodels que precisam recalcular listas/labels que não são simples bindings de texto (ex.: opções de ComboBox, formatação de data).</summary>
+    public event EventHandler? LanguageChanged;
+
+    private AppLanguage _language = AppLanguage.PtBr;
+    public AppLanguage Language
+    {
+        get => _language;
+        set
+        {
+            if (_language == value)
+                return;
+            _language = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
+            LanguageChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Texto localizado pela chave — usado tanto no binding do XAML quanto direto no código-behind/viewmodels.</summary>
+    public string this[string key] => (_language == AppLanguage.PtBr ? PtBr : En).TryGetValue(key, out var value)
+        ? value
+        : key; // Chave sem tradução vira o próprio nome da chave -- fica óbvio no app em vez de quebrar silenciosamente.
+
+    /// <summary>Atalho pra texto localizado com placeholders (string.Format).</summary>
+    public string Format(string key, params object?[] args) => string.Format(this[key], args);
+
+    /// <summary>Código de idioma da Steam Store API (parâmetro "l=") correspondente ao idioma atual da UI.</summary>
+    public string SteamLanguageCode => _language == AppLanguage.PtBr ? "brazilian" : "english";
+
+    /// <summary>Culture usada pra formatar datas (nomes de mês/dia) — acompanha o idioma escolhido, não o Windows.</summary>
+    public CultureInfo Culture => _language == AppLanguage.PtBr ? new CultureInfo("pt-BR") : new CultureInfo("en-US");
+
+    public static AppLanguage FromSettingsCode(string? code) => code == "en-US" ? AppLanguage.En : AppLanguage.PtBr;
+
+    public static string ToSettingsCode(AppLanguage language) => language == AppLanguage.En ? "en-US" : "pt-BR";
+
+    private static readonly Dictionary<string, string> PtBr = new()
+    {
+        // Navegação (MainWindow)
+        ["Nav_Library"] = "BIBLIOTECA",
+        ["Nav_Calendar"] = "CALENDÁRIO",
+        ["Nav_Settings"] = "CONFIGURAÇÕES",
+        ["Shortcut_RegisterFailed"] = "Atalho de screenshot (Ctrl+Alt+F9) não pôde ser registrado: {0}",
+        ["Error_Title"] = "Erro",
+        ["Error_UnhandledMessage"] = "Ocorreu um erro inesperado:\n\n{0}\n\nDetalhes em %LOCALAPPDATA%\\GameLauncher\\launcher.log",
+
+        // Configurações
+        ["Settings_Title"] = "Configurações",
+        ["Settings_Library"] = "Biblioteca",
+        ["Settings_RefreshLibrary"] = "Atualizar biblioteca",
+        ["Settings_RefreshLibraryDesc"] = "Procura de novo por jogos instalados na Steam, Epic, GOG e EA.",
+        ["Settings_Screenshots"] = "Screenshots",
+        ["Settings_AutoScreenshot"] = "Screenshot automático enquanto jogando",
+        ["Settings_Every"] = "a cada",
+        ["Settings_MinWhilePlaying"] = "min, enquanto algum jogo estiver rodando",
+        ["Settings_ManualShortcut"] = "Atalho manual: Ctrl+Alt+F9 (funciona mesmo com o jogo em foco).",
+        ["Settings_CoversTitle"] = "Capas de jogos (SteamGridDB)",
+        ["Settings_CoversIntro1"] = "Jogos da Steam já têm capa automática. Pra Epic/GOG/EA/manuais, cole aqui uma API key gratuita da ",
+        ["Settings_CoversIntro2"] = " (crie uma conta, faça login com Steam, e gere a key em Preferences > API).",
+        ["Settings_SaveKey"] = "Salvar key",
+        ["Settings_FetchMissingCovers"] = "Buscar capas faltando",
+        ["Settings_FetchMissingCoversDesc"] = "Procura capa só dos jogos que não são da Steam e ainda não têm uma. Pode demorar um pouco dependendo de quantos jogos faltam.",
+        ["Settings_Language"] = "Idioma",
+        ["Settings_LanguageDesc"] = "Muda o idioma da interface. Descrições da Steam já buscadas nesse idioma são rebuscadas automaticamente na próxima vez que a página do jogo abrir.",
+        ["Settings_Tips"] = "Dicas",
+        ["Settings_Tip1"] = "• Clique esquerdo num jogo abre a página de detalhes dele.",
+        ["Settings_Tip2"] = "• Clique do meio (botão do scroll) num jogo já inicia ele direto, sem abrir a página de detalhes.",
+        ["Settings_Tip3"] = "• Clique direito num jogo abre um menu rápido (jogar, screenshots, remover).",
+        ["Settings_Tip4"] = "• O card \"Adicionar Jogo\" no final da biblioteca cadastra um jogo que não está em nenhuma das plataformas suportadas.",
+
+        // Biblioteca
+        ["Library_SearchLabel"] = "Buscar:",
+        ["Library_GamesPerRow"] = "Jogos por linha",
+        ["Library_ShowHidden"] = "Mostrar ocultos",
+        ["Library_Running"] = "Rodando",
+        ["Library_Hidden"] = "Oculto",
+        ["Library_AddGameCard"] = "Adicionar Jogo",
+        ["Menu_Play"] = "Jogar",
+        ["Menu_ShowDetails"] = "Ver detalhes",
+        ["Menu_OpenScreenshotsFolder"] = "Abrir pasta de screenshots",
+        ["Menu_Rename"] = "Renomear...",
+        ["Menu_RemoveFromLibrary"] = "Remover da biblioteca...",
+        ["Game_ShowInLibrary"] = "Mostrar na biblioteca",
+        ["Game_HideFromLibrary"] = "Ocultar da biblioteca",
+
+        // Página de detalhes
+        ["Detail_Back"] = "← Voltar",
+        ["Detail_PlatformFormat"] = "Plataforma: {0}",
+        ["Detail_PlaytimeFormat"] = "Tempo de jogo: {0}",
+        ["Detail_Play"] = "Jogar",
+        ["Detail_Remove"] = "Remover",
+        ["Detail_Description"] = "Descrição",
+        ["Detail_RefreshDescription"] = "Atualizar",
+        ["Detail_RefreshingDescription"] = "Buscando...",
+        ["Detail_NoDescription"] = "Nenhuma descrição encontrada.",
+        ["Detail_Screenshots"] = "Screenshots",
+        ["Detail_CampaignStart"] = "Começo de Campanha",
+        ["Detail_CampaignComplete"] = "Concluir Campanha",
+        ["Detail_CampaignCompletedReset"] = "Campanha Concluída! - Resetar?",
+        ["Detail_CampaignStartedAtFormat"] = "Início da campanha: {0}",
+        ["Detail_CampaignEndedAtFormat"] = "Fim da campanha: {0}",
+        ["Detail_CampaignPlaytimeFormat"] = "Tempo até zerar: {0}",
+
+        // Diálogos (arquivo/confirmação)
+        ["Dialog_SelectExecutable"] = "Selecione o executável do jogo",
+        ["Dialog_ExecutableFilter"] = "Executáveis (*.exe)|*.exe",
+        ["Dialog_RemoveGameTitle"] = "Remover jogo",
+        ["Dialog_RemoveGameMessageFormat"] = "Remover '{0}' da biblioteca? Isso não desinstala o jogo, só tira ele do nosso controle (incluindo o histórico de tempo jogado e screenshots).",
+        ["Dialog_CompleteCampaignTitle"] = "Concluir campanha",
+        ["Dialog_CompleteCampaignMessageFormat"] = "Confirma que zerou a campanha de '{0}'? Isso registra a data de conclusão e o tempo jogado até aqui — não dá pra desfazer.",
+        ["Dialog_ResetCampaignTitle"] = "Resetar campanha",
+        ["Dialog_ResetCampaignMessageFormat"] = "Resetar a campanha de '{0}'? Isso apaga a data de início/fim registrada — ela deixa de contar como zerada no calendário e não dá pra desfazer.",
+
+        // Adicionar/renomear jogo manual
+        ["AddGame_Title"] = "Adicionar jogo",
+        ["AddGame_NameLabel"] = "Nome do jogo:",
+        ["AddGame_ExecutableLabel"] = "Executável:",
+        ["AddGame_Cancel"] = "Cancelar",
+        ["AddGame_Add"] = "Adicionar",
+        ["RenameGame_Title"] = "Renomear jogo",
+        ["RenameGame_NewNameLabel"] = "Novo nome:",
+        ["RenameGame_Cancel"] = "Cancelar",
+        ["RenameGame_Rename"] = "Renomear",
+        ["Dialog_NameRequiredTitle"] = "Nome obrigatório",
+        ["Dialog_NameRequiredMessage"] = "Digite um nome para o jogo.",
+
+        // Opções (sort/filtro/jogos por linha)
+        ["Sort_NameAscending"] = "Nome (A-Z)",
+        ["Sort_PlaytimeDescending"] = "Mais jogado",
+        ["Sort_RecentlyAdded"] = "Adicionado recentemente",
+        ["Platform_All"] = "Todas as plataformas",
+        ["Platform_Manual"] = "Manual",
+        ["PerRowFormat"] = "{0} por linha",
+
+        // Calendário
+        ["Weekday_Monday"] = "Segunda-feira",
+        ["Weekday_Tuesday"] = "Terça-feira",
+        ["Weekday_Wednesday"] = "Quarta-feira",
+        ["Weekday_Thursday"] = "Quinta-feira",
+        ["Weekday_Friday"] = "Sexta-feira",
+        ["Weekday_Saturday"] = "Sábado",
+        ["Weekday_Sunday"] = "Domingo",
+        ["Calendar_ViewMonth"] = "Mês",
+        ["Calendar_ViewYear"] = "Ano",
+        ["Calendar_Previous"] = "◀",
+        ["Calendar_Next"] = "▶",
+        ["Calendar_Today"] = "Hoje",
+        ["Calendar_PeriodLabelMonthFormat"] = "{0} de {1}",
+        ["Calendar_DayHintText"] = "Clique num dia pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo.",
+        ["Calendar_MonthHintText"] = "Clique num mês pra selecionar. Ctrl+clique adiciona vários; Shift+clique seleciona um intervalo.",
+        ["Calendar_YearTotalPlaytime"] = "🎮 Tempo total no ano",
+        ["Calendar_YearTopGames"] = "🏆 Jogos mais jogados no ano",
+        ["Calendar_YearFinishedGames"] = "🎉 Jogos zerados no ano",
+        ["Calendar_NoPlaytimeRecorded"] = "Sem jogo registrado",
+        ["Calendar_SelectionSummary"] = "Resumo do período selecionado",
+        ["Calendar_TotalPlaytime"] = "🎮 Tempo total",
+        ["Calendar_AveragePerMonth"] = "📊 Média mensal",
+        ["Calendar_AveragePerDay"] = "📊 Média por dia",
+        ["Calendar_MonthsPlayed"] = "📅 Meses jogados",
+        ["Calendar_DaysPlayed"] = "📅 Dias jogados",
+        ["Calendar_TopGame"] = "🏆 Jogo mais jogado",
+        ["Calendar_ChartByMonth"] = "Tempo jogado por mês",
+        ["Calendar_ChartByDay"] = "Tempo jogado por dia",
+        ["Calendar_TopGamesInPeriod"] = "Jogos mais jogados no período",
+        ["Calendar_FinishedGamesInPeriod"] = "Jogos zerados no período",
+        ["Calendar_OtherGamesOneFormat"] = "1 outro jogo",
+        ["Calendar_OtherGamesManyFormat"] = "{0} outros jogos",
+        ["Calendar_OverflowOneFormat"] = "+1 jogo",
+        ["Calendar_OverflowManyFormat"] = "+{0} jogos",
+        ["Calendar_CountOfTotalFormat"] = "{0} de {1}",
+        ["Calendar_TopGameSummaryFormat"] = "{0} — {1}",
+        ["Calendar_TopGameSummaryEmpty"] = "—",
+        ["Calendar_RemovedGame"] = "(jogo removido)",
+        ["Calendar_CampaignStartedTooltipFormat"] = "🚩 Começo de campanha: {0}",
+        ["Calendar_CampaignCompletedTooltipFormat"] = "🏆 Campanha concluída: {0}",
+
+        // Mensagens de status (Biblioteca)
+        ["Status_Ready"] = "Pronto.",
+        ["Status_AutoScreenshotEnabledFormat"] = "Screenshot automático ativado (a cada {0}min, enquanto algum jogo estiver rodando).",
+        ["Status_AutoScreenshotDisabled"] = "Screenshot automático desativado.",
+        ["Status_ApiKeySaved"] = "API key da SteamGridDB salva.",
+        ["Status_AllCoveredGamesHaveCover"] = "Todos os jogos elegíveis já têm capa.",
+        ["Status_FetchingCoversFormat"] = "Buscando capas para {0} jogo(s)...",
+        ["Status_CoversFoundFormat"] = "Capas encontradas para {0} de {1} jogo(s).",
+        ["Status_NoRunningGameForScreenshot"] = "Nenhum jogo em execução pra tirar screenshot.",
+        ["Status_ScreenshotSavedFormat"] = "Screenshot de '{0}' salvo.",
+        ["Status_ScreenshotFailedFormat"] = "Não consegui capturar a janela de '{0}'.",
+        ["Status_AutoScreenshotSavedFormat"] = "Screenshot automático de '{0}' salvo.",
+        ["Status_AutoScreenshotFallbackGameName"] = "jogo",
+        ["Status_ScanningGames"] = "Procurando jogos instalados...",
+        ["Status_GamesFoundFormat"] = "{0} jogo(s) encontrado(s).",
+        ["Status_GameAddedFormat"] = "'{0}' adicionado à biblioteca.",
+        ["Status_GameRemovedFormat"] = "'{0}' removido da biblioteca.",
+        ["Status_GameRenamedFormat"] = "Jogo renomeado para '{0}'.",
+        ["Status_GameHiddenFormat"] = "'{0}' ocultado da biblioteca.",
+        ["Status_GameUnhiddenFormat"] = "'{0}' voltou a aparecer na biblioteca.",
+        ["Status_PlatformNotSupportedFormat"] = "Plataforma {0} ainda não suportada para lançamento.",
+        ["Status_LaunchingGameFormat"] = "Iniciando {0}...",
+        ["Status_LaunchFailedFormat"] = "Falha ao iniciar {0}: {1}",
+        ["Status_GameRunningFormat"] = "{0} está em execução.",
+        ["Status_SessionRecordedFormat"] = "{0}: sessão de {1} registrada.",
+    };
+
+    private static readonly Dictionary<string, string> En = new()
+    {
+        // Navigation (MainWindow)
+        ["Nav_Library"] = "LIBRARY",
+        ["Nav_Calendar"] = "CALENDAR",
+        ["Nav_Settings"] = "SETTINGS",
+        ["Shortcut_RegisterFailed"] = "Screenshot shortcut (Ctrl+Alt+F9) could not be registered: {0}",
+        ["Error_Title"] = "Error",
+        ["Error_UnhandledMessage"] = "An unexpected error occurred:\n\n{0}\n\nDetails in %LOCALAPPDATA%\\GameLauncher\\launcher.log",
+
+        // Settings
+        ["Settings_Title"] = "Settings",
+        ["Settings_Library"] = "Library",
+        ["Settings_RefreshLibrary"] = "Refresh library",
+        ["Settings_RefreshLibraryDesc"] = "Scans again for games installed on Steam, Epic, GOG and EA.",
+        ["Settings_Screenshots"] = "Screenshots",
+        ["Settings_AutoScreenshot"] = "Automatic screenshot while playing",
+        ["Settings_Every"] = "every",
+        ["Settings_MinWhilePlaying"] = "min, while any game is running",
+        ["Settings_ManualShortcut"] = "Manual shortcut: Ctrl+Alt+F9 (works even with the game in focus).",
+        ["Settings_CoversTitle"] = "Game covers (SteamGridDB)",
+        ["Settings_CoversIntro1"] = "Steam games already get an automatic cover. For Epic/GOG/EA/manual games, paste a free API key from ",
+        ["Settings_CoversIntro2"] = " here (create an account, log in with Steam, and generate the key under Preferences > API).",
+        ["Settings_SaveKey"] = "Save key",
+        ["Settings_FetchMissingCovers"] = "Find missing covers",
+        ["Settings_FetchMissingCoversDesc"] = "Only looks for a cover for non-Steam games that don't have one yet. May take a while depending on how many are missing.",
+        ["Settings_Language"] = "Language",
+        ["Settings_LanguageDesc"] = "Changes the interface language. Steam descriptions already fetched in that language are re-fetched automatically the next time the game page opens.",
+        ["Settings_Tips"] = "Tips",
+        ["Settings_Tip1"] = "• Left-clicking a game opens its details page.",
+        ["Settings_Tip2"] = "• Middle-clicking (scroll button) a game launches it right away, without opening the details page.",
+        ["Settings_Tip3"] = "• Right-clicking a game opens a quick menu (play, screenshots, remove).",
+        ["Settings_Tip4"] = "• The \"Add Game\" card at the end of the library registers a game that isn't on any of the supported platforms.",
+
+        // Library
+        ["Library_SearchLabel"] = "Search:",
+        ["Library_GamesPerRow"] = "Games per row",
+        ["Library_ShowHidden"] = "Show hidden",
+        ["Library_Running"] = "Running",
+        ["Library_Hidden"] = "Hidden",
+        ["Library_AddGameCard"] = "Add Game",
+        ["Menu_Play"] = "Play",
+        ["Menu_ShowDetails"] = "View details",
+        ["Menu_OpenScreenshotsFolder"] = "Open screenshots folder",
+        ["Menu_Rename"] = "Rename...",
+        ["Menu_RemoveFromLibrary"] = "Remove from library...",
+        ["Game_ShowInLibrary"] = "Show in library",
+        ["Game_HideFromLibrary"] = "Hide from library",
+
+        // Game details page
+        ["Detail_Back"] = "← Back",
+        ["Detail_PlatformFormat"] = "Platform: {0}",
+        ["Detail_PlaytimeFormat"] = "Playtime: {0}",
+        ["Detail_Play"] = "Play",
+        ["Detail_Remove"] = "Remove",
+        ["Detail_Description"] = "Description",
+        ["Detail_RefreshDescription"] = "Refresh",
+        ["Detail_RefreshingDescription"] = "Fetching...",
+        ["Detail_NoDescription"] = "No description found.",
+        ["Detail_Screenshots"] = "Screenshots",
+        ["Detail_CampaignStart"] = "Start Campaign",
+        ["Detail_CampaignComplete"] = "Complete Campaign",
+        ["Detail_CampaignCompletedReset"] = "Campaign Completed! - Reset?",
+        ["Detail_CampaignStartedAtFormat"] = "Campaign started: {0}",
+        ["Detail_CampaignEndedAtFormat"] = "Campaign ended: {0}",
+        ["Detail_CampaignPlaytimeFormat"] = "Time to finish: {0}",
+
+        // Dialogs (file/confirmation)
+        ["Dialog_SelectExecutable"] = "Select the game's executable",
+        ["Dialog_ExecutableFilter"] = "Executables (*.exe)|*.exe",
+        ["Dialog_RemoveGameTitle"] = "Remove game",
+        ["Dialog_RemoveGameMessageFormat"] = "Remove '{0}' from the library? This doesn't uninstall the game, it just takes it out of our tracking (including playtime history and screenshots).",
+        ["Dialog_CompleteCampaignTitle"] = "Complete campaign",
+        ["Dialog_CompleteCampaignMessageFormat"] = "Confirm you finished the campaign for '{0}'? This records the completion date and time played so far — it can't be undone.",
+        ["Dialog_ResetCampaignTitle"] = "Reset campaign",
+        ["Dialog_ResetCampaignMessageFormat"] = "Reset the campaign for '{0}'? This erases the recorded start/end date — it stops counting as finished on the calendar and can't be undone.",
+
+        // Add/rename manual game
+        ["AddGame_Title"] = "Add game",
+        ["AddGame_NameLabel"] = "Game name:",
+        ["AddGame_ExecutableLabel"] = "Executable:",
+        ["AddGame_Cancel"] = "Cancel",
+        ["AddGame_Add"] = "Add",
+        ["RenameGame_Title"] = "Rename game",
+        ["RenameGame_NewNameLabel"] = "New name:",
+        ["RenameGame_Cancel"] = "Cancel",
+        ["RenameGame_Rename"] = "Rename",
+        ["Dialog_NameRequiredTitle"] = "Name required",
+        ["Dialog_NameRequiredMessage"] = "Enter a name for the game.",
+
+        // Options (sort/filter/games per row)
+        ["Sort_NameAscending"] = "Name (A-Z)",
+        ["Sort_PlaytimeDescending"] = "Most played",
+        ["Sort_RecentlyAdded"] = "Recently added",
+        ["Platform_All"] = "All platforms",
+        ["Platform_Manual"] = "Manual",
+        ["PerRowFormat"] = "{0} per row",
+
+        // Calendar
+        ["Weekday_Monday"] = "Monday",
+        ["Weekday_Tuesday"] = "Tuesday",
+        ["Weekday_Wednesday"] = "Wednesday",
+        ["Weekday_Thursday"] = "Thursday",
+        ["Weekday_Friday"] = "Friday",
+        ["Weekday_Saturday"] = "Saturday",
+        ["Weekday_Sunday"] = "Sunday",
+        ["Calendar_ViewMonth"] = "Month",
+        ["Calendar_ViewYear"] = "Year",
+        ["Calendar_Previous"] = "◀",
+        ["Calendar_Next"] = "▶",
+        ["Calendar_Today"] = "Today",
+        ["Calendar_PeriodLabelMonthFormat"] = "{0} {1}",
+        ["Calendar_DayHintText"] = "Click a day to select it. Ctrl+click adds more; Shift+click selects a range.",
+        ["Calendar_MonthHintText"] = "Click a month to select it. Ctrl+click adds more; Shift+click selects a range.",
+        ["Calendar_YearTotalPlaytime"] = "🎮 Total time this year",
+        ["Calendar_YearTopGames"] = "🏆 Most played games this year",
+        ["Calendar_YearFinishedGames"] = "🎉 Games finished this year",
+        ["Calendar_NoPlaytimeRecorded"] = "No playtime recorded",
+        ["Calendar_SelectionSummary"] = "Selected period summary",
+        ["Calendar_TotalPlaytime"] = "🎮 Total time",
+        ["Calendar_AveragePerMonth"] = "📊 Monthly average",
+        ["Calendar_AveragePerDay"] = "📊 Daily average",
+        ["Calendar_MonthsPlayed"] = "📅 Months played",
+        ["Calendar_DaysPlayed"] = "📅 Days played",
+        ["Calendar_TopGame"] = "🏆 Most played game",
+        ["Calendar_ChartByMonth"] = "Time played per month",
+        ["Calendar_ChartByDay"] = "Time played per day",
+        ["Calendar_TopGamesInPeriod"] = "Most played games in period",
+        ["Calendar_FinishedGamesInPeriod"] = "Games finished in period",
+        ["Calendar_OtherGamesOneFormat"] = "1 other game",
+        ["Calendar_OtherGamesManyFormat"] = "{0} other games",
+        ["Calendar_OverflowOneFormat"] = "+1 game",
+        ["Calendar_OverflowManyFormat"] = "+{0} games",
+        ["Calendar_CountOfTotalFormat"] = "{0} of {1}",
+        ["Calendar_TopGameSummaryFormat"] = "{0} — {1}",
+        ["Calendar_TopGameSummaryEmpty"] = "—",
+        ["Calendar_RemovedGame"] = "(removed game)",
+        ["Calendar_CampaignStartedTooltipFormat"] = "🚩 Campaign started: {0}",
+        ["Calendar_CampaignCompletedTooltipFormat"] = "🏆 Campaign completed: {0}",
+
+        // Status messages (Library)
+        ["Status_Ready"] = "Ready.",
+        ["Status_AutoScreenshotEnabledFormat"] = "Automatic screenshot enabled (every {0}min, while any game is running).",
+        ["Status_AutoScreenshotDisabled"] = "Automatic screenshot disabled.",
+        ["Status_ApiKeySaved"] = "SteamGridDB API key saved.",
+        ["Status_AllCoveredGamesHaveCover"] = "All eligible games already have a cover.",
+        ["Status_FetchingCoversFormat"] = "Fetching covers for {0} game(s)...",
+        ["Status_CoversFoundFormat"] = "Covers found for {0} of {1} game(s).",
+        ["Status_NoRunningGameForScreenshot"] = "No game running to take a screenshot of.",
+        ["Status_ScreenshotSavedFormat"] = "Screenshot of '{0}' saved.",
+        ["Status_ScreenshotFailedFormat"] = "Couldn't capture the window for '{0}'.",
+        ["Status_AutoScreenshotSavedFormat"] = "Automatic screenshot of '{0}' saved.",
+        ["Status_AutoScreenshotFallbackGameName"] = "game",
+        ["Status_ScanningGames"] = "Looking for installed games...",
+        ["Status_GamesFoundFormat"] = "{0} game(s) found.",
+        ["Status_GameAddedFormat"] = "'{0}' added to the library.",
+        ["Status_GameRemovedFormat"] = "'{0}' removed from the library.",
+        ["Status_GameRenamedFormat"] = "Game renamed to '{0}'.",
+        ["Status_GameHiddenFormat"] = "'{0}' hidden from the library.",
+        ["Status_GameUnhiddenFormat"] = "'{0}' is showing in the library again.",
+        ["Status_PlatformNotSupportedFormat"] = "Platform {0} not supported for launching yet.",
+        ["Status_LaunchingGameFormat"] = "Starting {0}...",
+        ["Status_LaunchFailedFormat"] = "Failed to start {0}: {1}",
+        ["Status_GameRunningFormat"] = "{0} is running.",
+        ["Status_SessionRecordedFormat"] = "{0}: session of {1} recorded.",
+    };
+}

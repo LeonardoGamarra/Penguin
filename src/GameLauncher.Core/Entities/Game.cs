@@ -50,6 +50,17 @@ public class Game
     public DateTime? DescriptionFetchedAt { get; set; }
 
     /// <summary>
+    /// Em que idioma a Description atual foi buscada ("pt-BR"/"en-US") —
+    /// null pra descrições salvas antes desse campo existir (tratadas como
+    /// pt-BR, idioma padrão de então). Se o idioma do app mudar, esse
+    /// campo não bate mais com o idioma atual e a descrição é rebuscada
+    /// mesmo que o cache de 1 dia ainda esteja "fresco" (ver
+    /// GameDetailViewModel) — senão o usuário trocaria pra inglês e
+    /// continuaria vendo texto em português até o cache expirar sozinho.
+    /// </summary>
+    public string? DescriptionLanguage { get; set; }
+
+    /// <summary>
     /// Quando a busca automática de capa (ver MainViewModel.FetchMissingCoverArt)
     /// tentou esse jogo pela última vez, mesmo sem sucesso — evita ficar
     /// batendo na SteamGridDB/CDN toda vez que o app abre pra jogos que já
