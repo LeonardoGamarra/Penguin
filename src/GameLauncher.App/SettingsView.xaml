@@ -46,6 +46,13 @@
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">
+                <TextBlock Text="{Binding Path=[Settings_Startup], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
+                <CheckBox Content="{Binding Path=[Settings_StartWithWindows], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding StartWithWindows}"/>
+                <TextBlock Text="{Binding Path=[Settings_StartWithWindowsDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource SectionBlock}">
                 <TextBlock Text="{Binding Path=[Settings_Library], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
                 <Button Content="{Binding Path=[Settings_RefreshLibrary], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshLibraryCommand}"/>
                 <TextBlock Text="{Binding Path=[Settings_RefreshLibraryDesc], Source={x:Static loc:Loc.Instance}}"

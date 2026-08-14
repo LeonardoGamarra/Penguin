@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using GameLauncher.App.Infrastructure;
 using GameLauncher.App.Localization;
 using GameLauncher.App.ViewModels;
@@ -22,6 +24,16 @@ public partial class MainWindow : Window
 {
     private readonly ShellViewModel _viewModel;
     private GlobalHotkey? _screenshotHotkey;
+    private System.Windows.Forms.NotifyIcon? _trayIcon;
+
+    /// <summary>
+    /// True só depois de "Sair" ser escolhido de verdade (menu da bandeja)
+    /// -- diferencia isso de um clique no X da janela, que agora só
+    /// esconde (ver OnClosing). Sem essa distinção, Application.Shutdown()
+    /// (que tenta fechar as janelas ainda abertas) reentraria em
+    /// OnClosing e cancelaria o próprio fechamento que ele mesmo pediu.
+    /// </summary>
+    private bool _isExiting;
 
     public MainWindow()
     {
@@ -31,7 +43,16 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         SourceInitialized += OnSourceInitialized;
-        Closed += OnClosed;
+        Closing += OnClosing;
+
+        // Força a criação do handle nativo da janela mesmo sem mostrá-la
+        // (ver App.OnStartup) -- SourceInitialized (que registra o atalho
+        // global e o tema escuro da barra de título) só dispara depois
+        // disso, e o atalho de screenshot precisa continuar funcionando
+        // mesmo iniciando direto na bandeja.
+        _ = new WindowInteropHelper(this).EnsureHandle();
+
+        InitializeTrayIcon();
     }
 
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
@@ -61,10 +82,90 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    /// <summary>
+    /// Clicar no X da janela não fecha o app mais -- só esconde pra
+    /// bandeja, igual Steam/Epic/GOG/EA. Sair de verdade é só pelo menu
+    /// da bandeja (ver ExitApplication), que seta _isExiting antes de
+    /// pedir o fechamento de verdade -- é o que deixa esse handler passar
+    /// direto (sem cancelar) quando é essa a intenção.
+    /// </summary>
+    private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_isExiting)
+            return;
+
+        e.Cancel = true;
+        Hide();
+    }
+
+    /// <summary>
+    /// Monta o ícone da bandeja (sempre presente, independente de ter
+    /// iniciado minimizado ou não) com um menu de clique direito pra abrir
+    /// a janela de volta ou sair do app de verdade.
+    /// </summary>
+    private void InitializeTrayIcon()
+    {
+        var openItem = new System.Windows.Forms.ToolStripMenuItem(Loc.Instance["Tray_Open"]);
+        openItem.Click += (_, _) => ShowMainWindow();
+
+        var exitItem = new System.Windows.Forms.ToolStripMenuItem(Loc.Instance["Tray_Exit"]);
+        exitItem.Click += (_, _) => ExitApplication();
+
+        var contextMenu = new System.Windows.Forms.ContextMenuStrip();
+        contextMenu.Items.Add(openItem);
+        contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        contextMenu.Items.Add(exitItem);
+
+        // O ToolStripMenuItem não é um binding do WPF -- precisa
+        // retraduzir o texto na mão quando o idioma mudar.
+        Loc.Instance.LanguageChanged += (_, _) =>
+        {
+            openItem.Text = Loc.Instance["Tray_Open"];
+            exitItem.Text = Loc.Instance["Tray_Exit"];
+        };
+
+        // Reaproveita o ícone já embutido no próprio .exe (ApplicationIcon
+        // no .csproj) em vez de carregar um arquivo à parte -- funciona
+        // não importa de onde o app foi instalado/executado.
+        var exePath = Environment.ProcessPath ?? System.Diagnostics.Process.GetCurrentProcess().MainModule!.FileName;
+        var icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+
+        _trayIcon = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = icon,
+            Text = "Penguin",
+            Visible = true,
+            ContextMenuStrip = contextMenu,
+        };
+        _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+    }
+
+    private void ShowMainWindow()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>
+    /// Único caminho de saída de verdade do app -- fecha tudo que roda em
+    /// background (tracking de tempo, screenshot automático), tira o
+    /// ícone da bandeja e só então derruba o processo. ShutdownMode
+    /// "OnExplicitShutdown" (ver App.xaml) garante que nada além disso
+    /// aciona o fechamento sozinho.
+    /// </summary>
+    private void ExitApplication()
+    {
+        if (_isExiting)
+            return;
+        _isExiting = true;
+
+        _trayIcon?.Dispose();
+        _trayIcon = null;
         _screenshotHotkey?.Dispose();
         _viewModel.Library.Shutdown();
+
+        System.Windows.Application.Current.Shutdown();
     }
 
     /// <summary>

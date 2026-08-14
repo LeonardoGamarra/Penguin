@@ -82,6 +82,9 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_FetchMissingCoversDesc"] = "Procura capa só dos jogos que não são da Steam e ainda não têm uma. Pode demorar um pouco dependendo de quantos jogos faltam.",
         ["Settings_Language"] = "Idioma",
         ["Settings_LanguageDesc"] = "Muda o idioma da interface. Descrições da Steam já buscadas nesse idioma são rebuscadas automaticamente na próxima vez que a página do jogo abrir.",
+        ["Settings_Startup"] = "Inicialização",
+        ["Settings_StartWithWindows"] = "Iniciar com o Windows",
+        ["Settings_StartWithWindowsDesc"] = "Abre direto minimizado na bandeja do sistema (perto do relógio), sem mostrar a janela sozinho no login. Clique direito no ícone pra abrir a janela ou sair de verdade.",
         ["Settings_Tips"] = "Dicas",
         ["Settings_Tip1"] = "• Clique esquerdo num jogo abre a página de detalhes dele.",
         ["Settings_Tip2"] = "• Clique do meio (botão do scroll) num jogo já inicia ele direto, sem abrir a página de detalhes.",
@@ -219,6 +222,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_LaunchFailedFormat"] = "Falha ao iniciar {0}: {1}",
         ["Status_GameRunningFormat"] = "{0} está em execução.",
         ["Status_SessionRecordedFormat"] = "{0}: sessão de {1} registrada.",
+        ["Status_StartWithWindowsEnabled"] = "Vai iniciar com o Windows (minimizado na bandeja).",
+        ["Status_StartWithWindowsDisabled"] = "Não vai mais iniciar com o Windows.",
+        ["Tray_Open"] = "Abrir Penguin",
+        ["Tray_Exit"] = "Sair",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -249,6 +256,9 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_FetchMissingCoversDesc"] = "Only looks for a cover for non-Steam games that don't have one yet. May take a while depending on how many are missing.",
         ["Settings_Language"] = "Language",
         ["Settings_LanguageDesc"] = "Changes the interface language. Steam descriptions already fetched in that language are re-fetched automatically the next time the game page opens.",
+        ["Settings_Startup"] = "Startup",
+        ["Settings_StartWithWindows"] = "Start with Windows",
+        ["Settings_StartWithWindowsDesc"] = "Opens straight to the system tray (near the clock), minimized, without showing the window on its own at login. Right-click the tray icon to open the window or exit for good.",
         ["Settings_Tips"] = "Tips",
         ["Settings_Tip1"] = "• Left-clicking a game opens its details page.",
         ["Settings_Tip2"] = "• Middle-clicking (scroll button) a game launches it right away, without opening the details page.",
@@ -386,5 +396,9 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_LaunchFailedFormat"] = "Failed to start {0}: {1}",
         ["Status_GameRunningFormat"] = "{0} is running.",
         ["Status_SessionRecordedFormat"] = "{0}: session of {1} recorded.",
+        ["Status_StartWithWindowsEnabled"] = "Will start with Windows (minimized to tray).",
+        ["Status_StartWithWindowsDisabled"] = "Will no longer start with Windows.",
+        ["Tray_Open"] = "Open Penguin",
+        ["Tray_Exit"] = "Exit",
     };
 }
