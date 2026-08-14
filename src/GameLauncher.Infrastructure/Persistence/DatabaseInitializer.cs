@@ -36,6 +36,9 @@ public static class DatabaseInitializer
                 cover_image_path TEXT,
                 installed_at TEXT NOT NULL,
                 is_hidden INTEGER NOT NULL DEFAULT 0,
+                description TEXT,
+                description_fetched_at TEXT,
+                cover_art_checked_at TEXT,
                 UNIQUE(platform, platform_game_id)
             );
 
@@ -73,6 +76,9 @@ public static class DatabaseInitializer
         command.ExecuteNonQuery();
 
         AddColumnIfMissing(connection, table: "games", column: "is_hidden", definition: "INTEGER NOT NULL DEFAULT 0");
+        AddColumnIfMissing(connection, table: "games", column: "description", definition: "TEXT");
+        AddColumnIfMissing(connection, table: "games", column: "description_fetched_at", definition: "TEXT");
+        AddColumnIfMissing(connection, table: "games", column: "cover_art_checked_at", definition: "TEXT");
     }
 
     /// <summary>

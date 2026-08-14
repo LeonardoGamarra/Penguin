@@ -32,9 +32,20 @@ public class GameDetailViewModel : ObservableObject
     // "em" ( ), mais largos que um espaço normal, pra ficar visível.
     private const string ParagraphIndent = "   ";
 
+    /// <summary>
+    /// A descrição cacheada só é reaproveitada por até 1 dia -- depois
+    /// disso a página busca de novo sozinha (silenciosamente) na próxima
+    /// vez que for aberta. Equilíbrio entre "não bater na Steam toda vez
+    /// que o app abre" e "eventualmente se auto-corrigir" (ex.: um jogo
+    /// ganhou tradução nova, ou a resposta anterior veio incompleta).
+    /// </summary>
+    private static readonly TimeSpan DescriptionCacheLifetime = TimeSpan.FromDays(1);
+
     private static readonly CultureInfo PtBr = new("pt-BR");
 
     private readonly ICampaignRepository _campaignRepository;
+    private readonly IGameRepository _gameRepository;
+    private readonly ISteamDescriptionService _descriptionService;
 
     /// <summary>Campanha em andamento (EndedAt nulo) do jogo, ou a última concluída — nulo se nunca começou nenhuma.</summary>
     private CampaignRun? _currentCampaign;
@@ -52,6 +63,7 @@ public class GameDetailViewModel : ObservableObject
     public RelayCommand LaunchCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand BackCommand { get; }
+    public RelayCommand RefreshDescriptionCommand { get; }
 
     public IReadOnlyList<ScreenshotThumbnailViewModel> Screenshots { get; }
     public bool HasScreenshots => Screenshots.Count > 0;
@@ -68,6 +80,13 @@ public class GameDetailViewModel : ObservableObject
     }
 
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+
+    private bool _isRefreshingDescription;
+    public bool IsRefreshingDescription
+    {
+        get => _isRefreshingDescription;
+        private set => SetField(ref _isRefreshingDescription, value);
+    }
 
     private CampaignState _campaignState;
     public CampaignState CampaignState
@@ -119,12 +138,15 @@ public class GameDetailViewModel : ObservableObject
         IScreenshotRepository screenshotRepository,
         ISteamDescriptionService descriptionService,
         ICampaignRepository campaignRepository,
+        IGameRepository gameRepository,
         Action launch,
         Action remove,
         Action back)
     {
         Game = game;
         _campaignRepository = campaignRepository;
+        _gameRepository = gameRepository;
+        _descriptionService = descriptionService;
 
         // Se o arquivo foi apagado manualmente do disco depois de
         // capturado, o registro no banco fica órfão — filtra da lista (a
@@ -147,24 +169,55 @@ public class GameDetailViewModel : ObservableObject
         LaunchCommand = new RelayCommand(launch);
         RemoveCommand = new RelayCommand(remove);
         BackCommand = new RelayCommand(back);
+        RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());
 
-        var descriptionTask = game.Game.Platform == CorePlatform.Steam
-            ? descriptionService.GetDescriptionAsync(game.Game.PlatformGameId)
-            : descriptionService.SearchDescriptionByNameAsync(game.Game.Name);
-        _ = LoadDescriptionAsync(descriptionTask);
+        // Cacheada localmente desde a primeira busca (ver
+        // Game.DescriptionFetchedAt): se já foi buscada há menos de 1 dia
+        // (mesmo que o resultado tenha sido "nada encontrado"), usa o
+        // valor salvo sem bater na Steam de novo. Passado esse prazo,
+        // busca de novo sozinha (silenciosa) -- o usuário não precisa
+        // lembrar de clicar em "Atualizar" pra eventualmente pegar uma
+        // tradução nova ou corrigir uma resposta ruim de antes.
+        var isCacheFresh = game.Game.DescriptionFetchedAt is { } fetchedAt
+            && DateTime.UtcNow - fetchedAt < DescriptionCacheLifetime;
+
+        if (isCacheFresh)
+            Description = FormatForDisplay(game.Game.Description);
+        else
+            _ = FetchAndSaveDescriptionAsync();
 
         LoadCampaignState();
     }
 
-    private async Task LoadDescriptionAsync(Task<string?> descriptionTask)
+    /// <summary>Busca a descrição na Steam, salva no banco (mesmo se não achar nada — isso também é cacheado) e atualiza a exibição.</summary>
+    private async Task FetchAndSaveDescriptionAsync()
     {
-        var description = await descriptionTask;
+        IsRefreshingDescription = true;
+        try
+        {
+            var descriptionTask = Game.Game.Platform == CorePlatform.Steam
+                ? _descriptionService.GetDescriptionAsync(Game.Game.PlatformGameId)
+                : _descriptionService.SearchDescriptionByNameAsync(Game.Game.Name);
+            var description = await descriptionTask;
 
-        // TextBlock preserva espaços quando o texto vem de binding (só o
-        // XAML literal é que é aparado), então dá pra simular um recuo de
-        // parágrafo assim, sem precisar de FlowDocument.
-        Description = string.IsNullOrWhiteSpace(description) ? description : ParagraphIndent + description;
+            var fetchedAt = DateTime.UtcNow;
+            Game.Game.Description = description;
+            Game.Game.DescriptionFetchedAt = fetchedAt;
+            _gameRepository.SaveDescription(Game.Game.Id, description, fetchedAt);
+
+            Description = FormatForDisplay(description);
+        }
+        finally
+        {
+            IsRefreshingDescription = false;
+        }
     }
+
+    // TextBlock preserva espaços quando o texto vem de binding (só o XAML
+    // literal é que é aparado), então dá pra simular um recuo de parágrafo
+    // assim, sem precisar de FlowDocument.
+    private static string? FormatForDisplay(string? description) =>
+        string.IsNullOrWhiteSpace(description) ? description : ParagraphIndent + description;
 
     private void LoadCampaignState()
     {

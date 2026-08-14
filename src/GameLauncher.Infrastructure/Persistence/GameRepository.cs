@@ -26,11 +26,26 @@ public class GameRepository : IGameRepository
                 name = excluded.name,
                 executable_path = excluded.executable_path,
                 process_name = excluded.process_name,
-                cover_image_path = excluded.cover_image_path;
+                cover_image_path = COALESCE(excluded.cover_image_path, games.cover_image_path);
             """;
         // is_hidden de propósito NÃO entra no DO UPDATE SET acima: um
         // rescan das plataformas reencontra o jogo instalado e chama
         // Upsert de novo, e isso não pode desfazer uma ocultação manual.
+        // description/description_fetched_at/cover_art_checked_at também
+        // ficam de fora: só SaveDescription/SetCoverArtCheckedAt escrevem
+        // neles, o scanner nem sabe que existem.
+        //
+        // cover_image_path usa COALESCE em vez de sobrescrever direto: o
+        // scanner nunca preenche esse campo (não é responsabilidade dele),
+        // então todo Game vindo de um rescan chega aqui com CoverImagePath
+        // nulo -- sem o COALESCE, cada "Atualizar biblioteca" apagava a
+        // capa já encontrada e cacheada de TODOS os jogos, obrigando o
+        // FetchMissingCoverArt a reprocessar a biblioteca inteira sempre
+        // (o cache em disco evitava o download de novo, mas não o
+        // trabalho de checar cada jogo um por um). O COALESCE preserva o
+        // valor já salvo quando quem está chamando Upsert não sabe de
+        // nenhum novo (só o próprio FetchMissingCoverArt sabe, e é ele
+        // quem de fato passa um CoverImagePath não-nulo pra sobrescrever.
 
         command.Parameters.AddWithValue("$id", game.Id.ToString());
         command.Parameters.AddWithValue("$name", game.Name);
@@ -51,7 +66,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -67,7 +82,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -99,6 +114,33 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SaveDescription(Guid id, string? description, DateTime fetchedAtUtc)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET description = $description, description_fetched_at = $fetchedAt WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$description", (object?)description ?? DBNull.Value);
+        command.Parameters.AddWithValue("$fetchedAt", fetchedAtUtc.ToString("O"));
+
+        command.ExecuteNonQuery();
+    }
+
+    public void SetCoverArtCheckedAt(Guid id, DateTime checkedAtUtc)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET cover_art_checked_at = $checkedAt WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$checkedAt", checkedAtUtc.ToString("O"));
+
+        command.ExecuteNonQuery();
+    }
+
     private static Game ReadGame(SqliteDataReader reader) => new()
     {
         Id = Guid.Parse(reader.GetString(0)),
@@ -110,5 +152,8 @@ public class GameRepository : IGameRepository
         CoverImagePath = reader.IsDBNull(6) ? null : reader.GetString(6),
         InstalledAt = SqliteDateTime.ParseUtc(reader.GetString(7)),
         IsHidden = reader.GetInt64(8) != 0,
+        Description = reader.IsDBNull(9) ? null : reader.GetString(9),
+        DescriptionFetchedAt = reader.IsDBNull(10) ? null : SqliteDateTime.ParseUtc(reader.GetString(10)),
+        CoverArtCheckedAt = reader.IsDBNull(11) ? null : SqliteDateTime.ParseUtc(reader.GetString(11)),
     };
 }
