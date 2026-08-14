@@ -1,79 +1,609 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using GameLauncher.App.Infrastructure;
+using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 
 namespace GameLauncher.App.ViewModels;
 
+public enum CalendarViewMode
+{
+    Month,
+    Year,
+}
+
+/// <summary>Item de exibição pro seletor Mês/Ano.</summary>
+public record CalendarViewModeOption(string Label, CalendarViewMode Mode)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
-/// Mostra, para um dia selecionado, os jogos jogados naquele dia
-/// ordenados do maior tempo pro menor — a base visual do "calendário de
-/// rotina gamer".
+/// Calendário de rotina gamer, com duas visões (Mês e Ano) que compartilham
+/// o mesmo painel de estatísticas do período selecionado -- em Mês a
+/// seleção é de dias, em Ano é de meses.
 /// </summary>
 public class CalendarViewModel : ObservableObject
 {
+    private static readonly CultureInfo PtBr = new("pt-BR");
+
+    // WPF não renderiza emoji colorido em TextBlock/Run (usa glyph
+    // monocromático da fonte de fallback) — por isso o ranking usa uma
+    // bolinha colorida com essas cores em vez de emoji de medalha.
+    private static readonly string[] MedalColors = { "#FFD700", "#C0C0C0", "#CD7F32" };
+
+    /// <summary>Quantos jogos mostrar por dia antes de resumir em "+N jogos".</summary>
+    private const int GamesShownPerDay = 3;
+
+    /// <summary>Quantos jogos mostrar num ranking (período selecionado ou ano inteiro) antes de resumir.</summary>
+    private const int TopGamesShownInPeriod = 3;
+
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
 
-    public ObservableCollection<DailyEntryViewModel> Entries { get; } = new();
+    /// <summary>
+    /// Dias selecionados na visão Mês — sobrevive à troca de mês exibido de
+    /// propósito, pra dar pra comparar dias de meses diferentes se o
+    /// usuário quiser.
+    /// </summary>
+    private readonly HashSet<DateTime> _selectedDates = new();
+    private DateTime? _dateSelectionAnchor;
 
-    public RelayCommand PreviousDayCommand { get; }
-    public RelayCommand NextDayCommand { get; }
-    public RelayCommand TodayCommand { get; }
+    /// <summary>Meses selecionados na visão Ano — mesma lógica, mas por mês em vez de por dia.</summary>
+    private readonly HashSet<DateTime> _selectedMonths = new();
+    private DateTime? _monthSelectionAnchor;
 
-    private DateTime _selectedDate;
-    public DateTime SelectedDate
+    /// <summary>
+    /// Data-âncora do período atualmente exibido — o significado depende
+    /// do modo: primeiro dia do mês (Mês) ou 1º de janeiro do ano (Ano).
+    /// </summary>
+    private DateTime _periodAnchor;
+
+    public ObservableCollection<CalendarDayViewModel> Days { get; } = new();
+    public ObservableCollection<MonthTileViewModel> MonthTiles { get; } = new();
+    public ObservableCollection<DayBarViewModel> DayBars { get; } = new();
+    public ObservableCollection<GameDistributionViewModel> TopGamesInPeriod { get; } = new();
+
+    /// <summary>Ranking dos jogos mais jogados no ano inteiro exibido — sempre visível na visão Ano, independente de seleção.</summary>
+    public ObservableCollection<GameDistributionViewModel> YearTopGames { get; } = new();
+
+    /// <summary>Disparado sempre que a seleção muda — a view usa isso pra rolar até as estatísticas.</summary>
+    public event EventHandler? SelectionChanged;
+
+    /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade) — usado na visão Mês.</summary>
+    public IReadOnlyList<string> WeekdayHeaders { get; } =
+        new[] { "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo" };
+
+    public IReadOnlyList<CalendarViewModeOption> ViewModeOptions { get; } =
+    [
+        new CalendarViewModeOption("Mês", CalendarViewMode.Month),
+        new CalendarViewModeOption("Ano", CalendarViewMode.Year),
+    ];
+
+    private CalendarViewModeOption _selectedViewModeOption;
+    public CalendarViewModeOption SelectedViewModeOption
     {
-        get => _selectedDate;
-        private set
+        get => _selectedViewModeOption;
+        set
         {
-            SetField(ref _selectedDate, value);
-            RaisePropertyChanged(nameof(SelectedDateFormatted));
-            LoadEntries();
+            SetField(ref _selectedViewModeOption, value);
+            RaisePropertyChanged(nameof(IsDayGridView));
+            RaisePropertyChanged(nameof(IsYearView));
+            RaisePropertyChanged(nameof(AverageLabel));
+            RaisePropertyChanged(nameof(CountLabel));
+            RaisePropertyChanged(nameof(ChartTitle));
+            ReloadPeriod();
         }
     }
 
-    public string SelectedDateFormatted =>
-        SelectedDate.ToString("dddd, d 'de' MMMM 'de' yyyy", new CultureInfo("pt-BR"));
+    private CalendarViewMode ViewMode => SelectedViewModeOption.Mode;
 
-    public string TotalPlaytimeFormatted => FormatDuration(TimeSpan.FromTicks(Entries.Sum(e => e.Duration.Ticks)));
+    public bool IsDayGridView => ViewMode == CalendarViewMode.Month;
+    public bool IsYearView => ViewMode == CalendarViewMode.Year;
+
+    /// <summary>Rótulos do painel de estatísticas mudam de sentido conforme a unidade selecionada é dia (Mês) ou mês (Ano).</summary>
+    public string AverageLabel => IsYearView ? "📊 Média mensal" : "📊 Média por dia";
+    public string CountLabel => IsYearView ? "📅 Meses jogados" : "📅 Dias jogados";
+    public string ChartTitle => IsYearView ? "Tempo jogado por mês" : "Tempo jogado por dia";
+
+    public RelayCommand PreviousCommand { get; }
+    public RelayCommand NextCommand { get; }
+    public RelayCommand TodayCommand { get; }
+
+    public string PeriodLabel => ViewMode switch
+    {
+        CalendarViewMode.Year => _periodAnchor.Year.ToString(),
+        _ => $"{CapitalizedMonth(_periodAnchor)} de {_periodAnchor.Year}",
+    };
+
+    private bool _hasSelection;
+    public bool HasSelection
+    {
+        get => _hasSelection;
+        private set => SetField(ref _hasSelection, value);
+    }
+
+    private string _totalPlaytimeFormatted = string.Empty;
+    public string TotalPlaytimeFormatted
+    {
+        get => _totalPlaytimeFormatted;
+        private set => SetField(ref _totalPlaytimeFormatted, value);
+    }
+
+    private string _averagePerDayFormatted = string.Empty;
+    public string AveragePerDayFormatted
+    {
+        get => _averagePerDayFormatted;
+        private set => SetField(ref _averagePerDayFormatted, value);
+    }
+
+    private string _topGameSummary = string.Empty;
+    public string TopGameSummary
+    {
+        get => _topGameSummary;
+        private set => SetField(ref _topGameSummary, value);
+    }
+
+    private string _daysPlayedSummary = string.Empty;
+    public string DaysPlayedSummary
+    {
+        get => _daysPlayedSummary;
+        private set => SetField(ref _daysPlayedSummary, value);
+    }
+
+    private int _otherGamesCount;
+    public int OtherGamesCount
+    {
+        get => _otherGamesCount;
+        private set
+        {
+            SetField(ref _otherGamesCount, value);
+            RaisePropertyChanged(nameof(HasOtherGames));
+            RaisePropertyChanged(nameof(OtherGamesText));
+        }
+    }
+
+    public bool HasOtherGames => OtherGamesCount > 0;
+    public string OtherGamesText => OtherGamesCount == 1 ? "1 outro jogo" : $"{OtherGamesCount} outros jogos";
+
+    private string _yearTotalPlaytimeFormatted = string.Empty;
+    public string YearTotalPlaytimeFormatted
+    {
+        get => _yearTotalPlaytimeFormatted;
+        private set => SetField(ref _yearTotalPlaytimeFormatted, value);
+    }
+
+    private int _yearOtherGamesCount;
+    public int YearOtherGamesCount
+    {
+        get => _yearOtherGamesCount;
+        private set
+        {
+            SetField(ref _yearOtherGamesCount, value);
+            RaisePropertyChanged(nameof(HasYearOtherGames));
+            RaisePropertyChanged(nameof(YearOtherGamesText));
+        }
+    }
+
+    public bool HasYearOtherGames => YearOtherGamesCount > 0;
+    public string YearOtherGamesText => YearOtherGamesCount == 1 ? "1 outro jogo" : $"{YearOtherGamesCount} outros jogos";
 
     public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository)
     {
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
 
-        PreviousDayCommand = new RelayCommand(() => SelectedDate = SelectedDate.AddDays(-1));
-        NextDayCommand = new RelayCommand(() => SelectedDate = SelectedDate.AddDays(1));
-        TodayCommand = new RelayCommand(() => SelectedDate = DateTime.Today);
+        _selectedViewModeOption = ViewModeOptions[0];
 
-        _selectedDate = DateTime.Today;
-        LoadEntries();
+        PreviousCommand = new RelayCommand(() => Navigate(-1));
+        NextCommand = new RelayCommand(() => Navigate(1));
+        TodayCommand = new RelayCommand(() =>
+        {
+            _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
+            ReloadPeriod();
+        });
+
+        _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
+        ReloadPeriod();
     }
 
-    private void LoadEntries()
+    private static DateTime FirstDayOfMonth(DateTime date) => new(date.Year, date.Month, 1);
+
+    private static DateTime AnchorFor(DateTime date, CalendarViewMode mode) => mode switch
+    {
+        CalendarViewMode.Year => new DateTime(date.Year, 1, 1),
+        _ => FirstDayOfMonth(date),
+    };
+
+    private void Navigate(int direction)
+    {
+        _periodAnchor = ViewMode switch
+        {
+            CalendarViewMode.Year => _periodAnchor.AddYears(direction),
+            _ => _periodAnchor.AddMonths(direction),
+        };
+        ReloadPeriod();
+    }
+
+    private void ReloadPeriod()
+    {
+        RaisePropertyChanged(nameof(PeriodLabel));
+
+        if (ViewMode == CalendarViewMode.Year)
+            LoadYear();
+        else
+            LoadDayGrid(StartOfWeek(_periodAnchor), EndOfWeek(_periodAnchor.AddMonths(1).AddDays(-1)));
+
+        // A troca de período/modo não muda quais dias ou meses estão
+        // selecionados, mas o painel de estatísticas precisa refletir o
+        // conjunto de seleção correspondente ao modo agora ativo.
+        RecomputeSelectionStats();
+    }
+
+    /// <summary>Popula Days pra visão Mês (grade completa, semanas de fora do mês esmaecidas).</summary>
+    private void LoadDayGrid(DateTime gridStart, DateTime gridEnd)
     {
         var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
-        var playtimes = _sessionRepository.GetPlaytimeByDay(SelectedDate);
+        var currentMonth = FirstDayOfMonth(_periodAnchor).Month;
 
-        Entries.Clear();
-        foreach (var playtime in playtimes)
+        Days.Clear();
+        for (var date = gridStart; date <= gridEnd; date = date.AddDays(1))
         {
-            var gameName = games.TryGetValue(playtime.GameId, out var game) ? game.Name : "(jogo removido)";
-            Entries.Add(new DailyEntryViewModel(gameName, playtime.Duration));
+            var playtimes = _sessionRepository.GetPlaytimeByDay(date);
+
+            var allGames = playtimes
+                .Select(p => new DailyEntryViewModel(
+                    games.TryGetValue(p.GameId, out var game) ? game.Name : "(jogo removido)", p.Duration))
+                .ToList();
+
+            Days.Add(new CalendarDayViewModel(
+                date,
+                isInCurrentMonth: date.Month == currentMonth,
+                isToday: date.Date == DateTime.Today,
+                isFuture: date.Date > DateTime.Today,
+                isSelected: _selectedDates.Contains(date.Date),
+                allGames,
+                GamesShownPerDay));
+        }
+    }
+
+    /// <summary>Popula MonthTiles pra visão Ano e acumula o resumo do ano inteiro (sempre visível, independente de seleção).</summary>
+    private void LoadYear()
+    {
+        var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
+        var year = _periodAnchor.Year;
+        var currentMonthAnchor = FirstDayOfMonth(DateTime.Today);
+
+        var yearPerGameTotals = new Dictionary<Guid, TimeSpan>();
+        var yearTotal = TimeSpan.Zero;
+
+        MonthTiles.Clear();
+        for (var month = 1; month <= 12; month++)
+        {
+            var monthStart = new DateTime(year, month, 1);
+            var (monthTotal, perGameTotals) = ComputeMonthTotals(monthStart);
+
+            yearTotal += monthTotal;
+            foreach (var (gameId, duration) in perGameTotals)
+                yearPerGameTotals[gameId] = yearPerGameTotals.GetValueOrDefault(gameId) + duration;
+
+            var topGame = perGameTotals.OrderByDescending(kv => kv.Value).FirstOrDefault();
+            var topGameName = topGame.Key != Guid.Empty ? GameName(games, topGame.Key) : null;
+
+            MonthTiles.Add(new MonthTileViewModel(
+                monthStart,
+                monthTotal,
+                topGameName,
+                isCurrentMonth: monthStart == currentMonthAnchor,
+                isFuture: monthStart > currentMonthAnchor,
+                isSelected: _selectedMonths.Contains(monthStart)));
         }
 
-        RaisePropertyChanged(nameof(TotalPlaytimeFormatted));
+        YearTotalPlaytimeFormatted = FormatDuration(yearTotal);
+
+        var orderedYearGames = yearPerGameTotals.OrderByDescending(kv => kv.Value).ToList();
+        YearTopGames.Clear();
+        for (var i = 0; i < Math.Min(TopGamesShownInPeriod, orderedYearGames.Count); i++)
+        {
+            var (gameId, duration) = orderedYearGames[i];
+            YearTopGames.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
+        }
+        YearOtherGamesCount = Math.Max(0, orderedYearGames.Count - TopGamesShownInPeriod);
     }
 
-    private static string FormatDuration(TimeSpan duration)
+    /// <summary>Soma o tempo jogado (e por jogo) de um mês inteiro, ignorando dias futuros.</summary>
+    private (TimeSpan Total, Dictionary<Guid, TimeSpan> PerGame) ComputeMonthTotals(DateTime monthStart)
     {
-        if (duration.TotalHours >= 1)
-            return $"{(int)duration.TotalHours}h {duration.Minutes}min";
-        if (duration.TotalMinutes >= 1)
-            return $"{duration.Minutes}min";
-        return $"{duration.Seconds}s";
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+        var perGameTotals = new Dictionary<Guid, TimeSpan>();
+        var monthTotal = TimeSpan.Zero;
+
+        for (var date = monthStart; date <= monthEnd; date = date.AddDays(1))
+        {
+            if (date > DateTime.Today)
+                break;
+
+            foreach (var playtime in _sessionRepository.GetPlaytimeByDay(date))
+            {
+                monthTotal += playtime.Duration;
+                perGameTotals[playtime.GameId] = perGameTotals.GetValueOrDefault(playtime.GameId) + playtime.Duration;
+            }
+        }
+
+        return (monthTotal, perGameTotals);
     }
+
+    /// <summary>
+    /// Clique simples troca a seleção pro dia clicado; Ctrl+clique
+    /// adiciona/remove esse dia da seleção; Shift+clique seleciona o
+    /// intervalo entre o último dia âncora e o clicado.
+    /// </summary>
+    public void SelectDay(DateTime date, bool isCtrlHeld, bool isShiftHeld)
+    {
+        date = date.Date;
+
+        if (isShiftHeld && _dateSelectionAnchor is { } anchor)
+        {
+            _selectedDates.Clear();
+            foreach (var d in DateRange(anchor, date))
+                _selectedDates.Add(d);
+        }
+        else if (isCtrlHeld)
+        {
+            if (!_selectedDates.Add(date))
+                _selectedDates.Remove(date);
+            _dateSelectionAnchor = date;
+        }
+        else
+        {
+            _selectedDates.Clear();
+            _selectedDates.Add(date);
+            _dateSelectionAnchor = date;
+        }
+
+        foreach (var day in Days)
+            day.IsSelected = _selectedDates.Contains(day.Date);
+
+        RecomputeSelectionStats();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Mesma lógica de seleção de <see cref="SelectDay"/>, mas por mês — usada na visão Ano.</summary>
+    public void SelectMonth(DateTime monthStart, bool isCtrlHeld, bool isShiftHeld)
+    {
+        monthStart = FirstDayOfMonth(monthStart);
+
+        if (isShiftHeld && _monthSelectionAnchor is { } anchor)
+        {
+            _selectedMonths.Clear();
+            foreach (var m in MonthRange(anchor, monthStart))
+                _selectedMonths.Add(m);
+        }
+        else if (isCtrlHeld)
+        {
+            if (!_selectedMonths.Add(monthStart))
+                _selectedMonths.Remove(monthStart);
+            _monthSelectionAnchor = monthStart;
+        }
+        else
+        {
+            _selectedMonths.Clear();
+            _selectedMonths.Add(monthStart);
+            _monthSelectionAnchor = monthStart;
+        }
+
+        foreach (var tile in MonthTiles)
+            tile.IsSelected = _selectedMonths.Contains(tile.MonthStart);
+
+        RecomputeSelectionStats();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static IEnumerable<DateTime> DateRange(DateTime start, DateTime end)
+    {
+        if (start > end) (start, end) = (end, start);
+        for (var d = start; d <= end; d = d.AddDays(1))
+            yield return d;
+    }
+
+    private static IEnumerable<DateTime> MonthRange(DateTime start, DateTime end)
+    {
+        if (start > end) (start, end) = (end, start);
+        for (var m = start; m <= end; m = m.AddMonths(1))
+            yield return m;
+    }
+
+    private void RecomputeSelectionStats()
+    {
+        if (ViewMode == CalendarViewMode.Year)
+            RecomputeMonthSelectionStats();
+        else
+            RecomputeDaySelectionStats();
+    }
+
+    private void RecomputeDaySelectionStats()
+    {
+        HasSelection = _selectedDates.Count > 0;
+        if (!HasSelection)
+        {
+            DayBars.Clear();
+            TopGamesInPeriod.Clear();
+            OtherGamesCount = 0;
+            return;
+        }
+
+        var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
+        var perGameTotals = new Dictionary<Guid, TimeSpan>();
+        var dayTotals = new List<(DateTime Date, TimeSpan Total)>();
+        var daysWithPlay = 0;
+
+        foreach (var date in _selectedDates.OrderBy(d => d))
+        {
+            var playtimes = _sessionRepository.GetPlaytimeByDay(date);
+            var dayTotalTicks = playtimes.Sum(p => p.Duration.Ticks);
+            var dayTotal = TimeSpan.FromTicks(dayTotalTicks);
+            dayTotals.Add((date, dayTotal));
+            if (dayTotal > TimeSpan.Zero)
+                daysWithPlay++;
+
+            foreach (var playtime in playtimes)
+                perGameTotals[playtime.GameId] = perGameTotals.GetValueOrDefault(playtime.GameId) + playtime.Duration;
+        }
+
+        var totalPlaytime = TimeSpan.FromTicks(dayTotals.Sum(d => d.Total.Ticks));
+        var averagePerDay = TimeSpan.FromTicks(totalPlaytime.Ticks / _selectedDates.Count);
+
+        TotalPlaytimeFormatted = FormatDuration(totalPlaytime);
+        AveragePerDayFormatted = FormatDuration(averagePerDay);
+        DaysPlayedSummary = $"{daysWithPlay} de {_selectedDates.Count}";
+
+        var orderedGames = perGameTotals.OrderByDescending(kv => kv.Value).ToList();
+        TopGameSummary = orderedGames.Count > 0
+            ? $"{GameName(games, orderedGames[0].Key)} — {FormatDuration(orderedGames[0].Value)}"
+            : "—";
+
+        var maxDayTicks = dayTotals.Count > 0 ? dayTotals.Max(d => d.Total.Ticks) : 0;
+        DayBars.Clear();
+        foreach (var (date, total) in dayTotals)
+            DayBars.Add(new DayBarViewModel(date, date.Day.ToString(), total, maxDayTicks));
+
+        TopGamesInPeriod.Clear();
+        for (var i = 0; i < Math.Min(TopGamesShownInPeriod, orderedGames.Count); i++)
+        {
+            var (gameId, duration) = orderedGames[i];
+            TopGamesInPeriod.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
+        }
+        OtherGamesCount = Math.Max(0, orderedGames.Count - TopGamesShownInPeriod);
+    }
+
+    private void RecomputeMonthSelectionStats()
+    {
+        HasSelection = _selectedMonths.Count > 0;
+        if (!HasSelection)
+        {
+            DayBars.Clear();
+            TopGamesInPeriod.Clear();
+            OtherGamesCount = 0;
+            return;
+        }
+
+        var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
+        var perGameTotals = new Dictionary<Guid, TimeSpan>();
+        var monthTotals = new List<(DateTime MonthStart, TimeSpan Total)>();
+        var monthsWithPlay = 0;
+
+        foreach (var monthStart in _selectedMonths.OrderBy(m => m))
+        {
+            var (total, perGame) = ComputeMonthTotals(monthStart);
+            monthTotals.Add((monthStart, total));
+            if (total > TimeSpan.Zero)
+                monthsWithPlay++;
+
+            foreach (var (gameId, duration) in perGame)
+                perGameTotals[gameId] = perGameTotals.GetValueOrDefault(gameId) + duration;
+        }
+
+        var totalPlaytime = TimeSpan.FromTicks(monthTotals.Sum(m => m.Total.Ticks));
+        var averagePerMonth = TimeSpan.FromTicks(totalPlaytime.Ticks / _selectedMonths.Count);
+
+        TotalPlaytimeFormatted = FormatDuration(totalPlaytime);
+        AveragePerDayFormatted = FormatDuration(averagePerMonth);
+        DaysPlayedSummary = $"{monthsWithPlay} de {_selectedMonths.Count}";
+
+        var orderedGames = perGameTotals.OrderByDescending(kv => kv.Value).ToList();
+        TopGameSummary = orderedGames.Count > 0
+            ? $"{GameName(games, orderedGames[0].Key)} — {FormatDuration(orderedGames[0].Value)}"
+            : "—";
+
+        var maxMonthTicks = monthTotals.Count > 0 ? monthTotals.Max(m => m.Total.Ticks) : 0;
+        DayBars.Clear();
+        foreach (var (monthStart, total) in monthTotals)
+            DayBars.Add(new DayBarViewModel(monthStart, CapitalizedMonth(monthStart, "MMM"), total, maxMonthTicks));
+
+        TopGamesInPeriod.Clear();
+        for (var i = 0; i < Math.Min(TopGamesShownInPeriod, orderedGames.Count); i++)
+        {
+            var (gameId, duration) = orderedGames[i];
+            TopGamesInPeriod.Add(new GameDistributionViewModel(i + 1, MedalColors[i], GameName(games, gameId), duration));
+        }
+        OtherGamesCount = Math.Max(0, orderedGames.Count - TopGamesShownInPeriod);
+    }
+
+    private static string GameName(IReadOnlyDictionary<Guid, Game> games, Guid gameId) =>
+        games.TryGetValue(gameId, out var game) ? game.Name : "(jogo removido)";
+
+    internal static string FormatDuration(TimeSpan duration) => duration.TotalHours >= 1
+        ? $"{(int)duration.TotalHours}h {duration.Minutes:00}m"
+        : $"{duration.Minutes}m";
+
+    /// <summary>Nome do mês em pt-BR com a primeira letra maiúscula (ToString("MMMM"/"MMM") vem todo em minúsculas).</summary>
+    internal static string CapitalizedMonth(DateTime date, string format = "MMMM")
+    {
+        var text = date.ToString(format, PtBr);
+        return text.Length == 0 ? text : char.ToUpper(text[0], PtBr) + text[1..];
+    }
+
+    private static DateTime StartOfWeek(DateTime date)
+    {
+        var offset = ((int)date.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+        return date.AddDays(-offset).Date;
+    }
+
+    private static DateTime EndOfWeek(DateTime date)
+    {
+        var offset = ((int)DayOfWeek.Sunday - (int)date.DayOfWeek + 7) % 7;
+        return date.AddDays(offset).Date;
+    }
+}
+
+/// <summary>
+/// Um dia na grade do calendário — pode ser de fora do mês exibido
+/// (preenchimento de semana). Precisa ser observável porque IsSelected
+/// muda em resposta a clique sem precisar reconstruir a grade inteira.
+/// </summary>
+public class CalendarDayViewModel : ObservableObject
+{
+    public CalendarDayViewModel(
+        DateTime date, bool isInCurrentMonth, bool isToday, bool isFuture, bool isSelected,
+        IReadOnlyList<DailyEntryViewModel> allGames, int gamesShownPerDay)
+    {
+        Date = date;
+        IsInCurrentMonth = isInCurrentMonth;
+        IsToday = isToday;
+        IsFuture = isFuture;
+        _isSelected = isSelected;
+        TopGames = allGames.Take(gamesShownPerDay).ToList();
+        OverflowCount = Math.Max(0, allGames.Count - gamesShownPerDay);
+
+        // Tooltip com a lista completa (não só o top N mostrado no card) —
+        // null quando não há nada jogado, pra não aparecer um balão vazio.
+        TooltipText = allGames.Count > 0
+            ? string.Join(Environment.NewLine, allGames.Select(g => $"{g.GameName} — {g.DurationFormatted}"))
+            : null;
+    }
+
+    public DateTime Date { get; }
+    public int DayNumber => Date.Day;
+    public bool IsInCurrentMonth { get; }
+    public bool IsToday { get; }
+    public bool IsFuture { get; }
+
+    /// <summary>Dias fora do mês atual ou ainda no futuro ficam visualmente esmaecidos.</summary>
+    public bool IsDimmed => IsFuture || !IsInCurrentMonth;
+
+    private bool _isSelected;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetField(ref _isSelected, value);
+    }
+
+    public IReadOnlyList<DailyEntryViewModel> TopGames { get; }
+    public int OverflowCount { get; }
+    public bool HasOverflow => OverflowCount > 0;
+    public string OverflowText => OverflowCount == 1 ? "+1 jogo" : $"+{OverflowCount} jogos";
+
+    public string? TooltipText { get; }
 }
 
 public class DailyEntryViewModel
@@ -86,7 +616,83 @@ public class DailyEntryViewModel
 
     public string GameName { get; }
     public TimeSpan Duration { get; }
-    public string DurationFormatted => Duration.TotalHours >= 1
-        ? $"{(int)Duration.TotalHours}h {Duration.Minutes}min"
-        : $"{Duration.Minutes}min";
+    public string DurationFormatted => CalendarViewModel.FormatDuration(Duration);
+}
+
+/// <summary>Uma barra na lista "tempo jogado por dia/mês" do período selecionado.</summary>
+public class DayBarViewModel
+{
+    public DayBarViewModel(DateTime date, string label, TimeSpan duration, long maxDurationTicks)
+    {
+        Date = date;
+        Label = label;
+        Duration = duration;
+        BarRatio = maxDurationTicks > 0 ? (double)duration.Ticks / maxDurationTicks : 0;
+    }
+
+    public DateTime Date { get; }
+
+    /// <summary>Número do dia (visão Mês) ou abreviação do mês (visão Ano).</summary>
+    public string Label { get; }
+    public TimeSpan Duration { get; }
+
+    /// <summary>0 a 1 — proporção em relação à maior barra (dia ou mês) do período.</summary>
+    public double BarRatio { get; }
+
+    public string DurationFormatted => CalendarViewModel.FormatDuration(Duration);
+}
+
+/// <summary>Um item no ranking "jogos mais jogados" (do período selecionado ou do ano inteiro).</summary>
+public class GameDistributionViewModel
+{
+    public GameDistributionViewModel(int rank, string medalColor, string gameName, TimeSpan duration)
+    {
+        Rank = rank;
+        MedalColor = medalColor;
+        GameName = gameName;
+        Duration = duration;
+    }
+
+    public int Rank { get; }
+    public string MedalColor { get; }
+    public string GameName { get; }
+    public TimeSpan Duration { get; }
+    public string DurationFormatted => CalendarViewModel.FormatDuration(Duration);
+}
+
+/// <summary>
+/// Um bloco de mês na visão Ano — clicável pra selecionar (mesma técnica
+/// de clique/Ctrl/Shift dos dias na visão Mês), com o total jogado e o
+/// jogo mais jogado daquele mês.
+/// </summary>
+public class MonthTileViewModel : ObservableObject
+{
+    public MonthTileViewModel(
+        DateTime monthStart, TimeSpan totalPlaytime, string? topGameName,
+        bool isCurrentMonth, bool isFuture, bool isSelected)
+    {
+        MonthStart = monthStart;
+        MonthLabel = CalendarViewModel.CapitalizedMonth(monthStart);
+        TotalPlaytime = totalPlaytime;
+        TopGameName = topGameName;
+        IsCurrentMonth = isCurrentMonth;
+        IsFuture = isFuture;
+        _isSelected = isSelected;
+    }
+
+    public DateTime MonthStart { get; }
+    public string MonthLabel { get; }
+    public TimeSpan TotalPlaytime { get; }
+    public bool HasPlaytime => TotalPlaytime > TimeSpan.Zero;
+    public string TotalPlaytimeFormatted => CalendarViewModel.FormatDuration(TotalPlaytime);
+    public string? TopGameName { get; }
+    public bool IsCurrentMonth { get; }
+    public bool IsFuture { get; }
+
+    private bool _isSelected;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetField(ref _isSelected, value);
+    }
 }

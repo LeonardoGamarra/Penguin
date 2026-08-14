@@ -39,9 +39,13 @@ tira screenshots (manuais e automáticos) da sua jornada pelos jogos.
   capa de **todos** os jogos, Steam incluída (mais confiável — download
   verificado, não só uma URL que pode falhar em silêncio). Busca automática
   ao abrir o app, cacheada localmente (`%LOCALAPPDATA%\GameLauncher\Covers`).
-- ⏳ Calendário de rotina gamer: funcional (navegação por dia, jogos
-  ordenados por tempo), mas ainda com o visual simples de quando foi
-  feito — é a próxima parte do redesign.
+- ✅ **Calendário redesenhado**: visão Mês (grade de dias, jogos do dia,
+  seleção múltipla por clique/Ctrl/Shift) e visão Ano (blocos de mês,
+  mesma técnica de seleção, resumo do ano sempre visível — tempo total e
+  ranking dos jogos mais jogados). Painel de estatísticas do período
+  selecionado (tempo total, média, jogo mais jogado, gráfico de barras e
+  ranking com medalhas ouro/prata/bronze) se adapta entre dia e mês
+  conforme a visão ativa.
 
 ### Nota sobre captura de screenshot (cor)
 
@@ -124,16 +128,78 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. **Redesign do Calendário**, seguindo o mesmo tratamento visual que a
-   Biblioteca já recebeu (a próxima branch).
-2. Galeria de screenshots dentro do próprio app fora da página de
+1. **Tracking de campanha por jogo** (ideia detalhada, ainda não iniciada):
+   - Na página de detalhes do jogo, um botão **"Começo de Campanha"**.
+     Clicar registra a data de início da história (fica marcado no
+     calendário) e o tempo total de jogo acumulado até aquele momento
+     (pra poder subtrair depois).
+   - Enquanto a campanha está em andamento, o botão vira **"Campanha
+     Concluída"**. Clicar pede confirmação (ação não deve ser acidental)
+     e registra a data de fim.
+   - Com início e fim registrados, a página do jogo passa a mostrar:
+     data de início, data de fim, e o tempo jogado *durante* a campanha
+     (tempo total no momento do fim menos tempo total no momento do
+     início — não o tempo total do jogo, que pode incluir outras
+     sessões antes/depois).
+   - Depois de concluída, o botão vira **"Campanha Concluída! -
+     Resetar?"**, permitindo reiniciar a contagem (novo início do zero)
+     caso o jogador queira jogar de novo.
+   - As datas de início/fim aparecem no calendário, e as estatísticas de
+     período (mês e ano) ganham um novo dado: **quantidade de jogos
+     zerados no período e seus títulos**.
+   - Implicações técnicas a considerar quando for implementar: nova
+     entidade (algo como `CampaignRun` — jogo, data início, data fim
+     nullable, tempo acumulado no início), nova tabela SQLite +
+     repositório, e extensão do `CalendarViewModel`/stats pra agregar
+     "jogos zerados" por dia/mês/ano.
+2. **Função "Ocultar jogo"**: diferente de remover, ocultar precisa
+   sobreviver a um novo escaneamento das plataformas.
+   - Hoje, remover um jogo da biblioteca não impede que ele volte: como o
+     jogo continua instalado, o próximo scan do Steam/Epic/GOG/EA
+     encontra ele de novo e recadastra. Ocultar resolve o caso "não quero
+     ver nem contar tempo desse jogo, mas sem desinstalar".
+   - Jogo oculto para de ser rastreado pelo `ProcessWatcher` (não conta
+     tempo de jogo) e some da grade da Biblioteca por padrão.
+   - Precisa de um jeito de ver/desocultar depois — ex.: toggle "Mostrar
+     jogos ocultos" nas Configurações, ou filtro na barra de busca.
+   - Implicação técnica: novo campo `IsHidden` em `Game` (Core), migração
+     da tabela SQLite, e os scanners de plataforma precisam saber
+     "reencontrar" um jogo já cadastrado como oculto sem desfazer o
+     `IsHidden` (senão o scan reverteria a ocultação sozinho).
+3. **Melhorar armazenamento de capas e descrições (cache offline)**:
+   - As capas já são cacheadas em disco (`%LOCALAPPDATA%\GameLauncher\Covers`),
+     mas a *descrição* de cada jogo (texto vindo da Steam Store API) é
+     buscada da internet toda vez que o app abre — é isso que deixa a
+     abertura lenta e depende de conexão. Precisa passar a salvar o texto
+     localmente (nova coluna/tabela) na primeira busca e só rebuscar sob
+     demanda (ex.: botão "Atualizar descrição" nas Configurações ou na
+     página do jogo), não a cada abertura do app.
+   - Coisa parecida vale pras capas: hoje o `SteamGridDbCoverArtService`
+     rebusca capa faltante toda vez que abre e não há key configurada —
+     vale revisar se dá pra evitar rebuscas desnecessárias de jogos que já
+     tentaram e falharam (evitar bater na API toda hora à toa).
+   - **Atenção ao idioma**: a Steam Store API (`store.steampowered.com/api/appdetails`)
+     retorna a descrição no idioma da *store* consultada, controlado pelo
+     parâmetro `l` (ex.: `l=portuguese`, `l=english`) — sem ele, o
+     idioma retornado pode variar. Hoje o `SteamStoreDescriptionService`
+     não fixa esse parâmetro explicitamente, o que explica descrições em
+     idiomas diferentes entre jogos. Corrigir isso faz parte dessa tarefa
+     (e passa a ter mais a ver ainda com o item 4 abaixo, se o app também
+     ganhar idioma configurável).
+4. **Idioma português e inglês (i18n)**: hoje todo texto da UI está
+   hardcoded em português direto no XAML/ViewModels. Pra suportar os dois
+   idiomas, precisa extrair esses textos pra arquivos de recurso (`.resx`
+   ou dicionário próprio), um seletor de idioma nas Configurações, e
+   decidir também o idioma da descrição buscada da Steam (ver item 3)
+   conforme o idioma escolhido no app.
+5. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
-3. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+6. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-4. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+7. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT
