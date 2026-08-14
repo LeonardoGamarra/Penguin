@@ -192,14 +192,37 @@ dotnet test
    ou dicionário próprio), um seletor de idioma nas Configurações, e
    decidir também o idioma da descrição buscada da Steam (ver item 3)
    conforme o idioma escolhido no app.
-5. Galeria de screenshots dentro do próprio app fora da página de
+5. **Rodar em segundo plano + iniciar com o Windows**: hoje o tracking de
+   tempo só funciona com o app aberto na tela — diferente da Steam/Epic/
+   GOG/EA, que rodam um client em segundo plano o tempo todo. A ideia é:
+   - Opção nas Configurações pra iniciar o app junto com o Windows (ex.:
+     entrada em `HKCU\...\Run`, ou um atalho na pasta Startup — evitar
+     mexer em Serviço do Windows, que exige privilégio de admin e
+     complica demais pra esse caso de uso).
+   - Ao iniciar (seja pelo boot ou manualmente com uma flag), abrir
+     **minimizado pro System Tray** em vez de mostrar a janela principal
+     — só um ícone na área de notificação (ícones ocultos), sem GUI
+     aparecendo sozinha assustando o usuário no login.
+   - Esse ícone precisa de um menu (clique direito): abrir a janela
+     principal, e sair do app de verdade (encerrando o `ProcessWatcher`
+     também) — hoje fechar a janela provavelmente mata o processo
+     inteiro, isso muda.
+   - O tracking de tempo (`ProcessWatcher`) e o screenshot automático
+     precisam continuar funcionando normalmente com a janela escondida —
+     ou seja, esses serviços não podem depender da `MainWindow` estar
+     visível/aberta.
+   - Implicação técnica: usar `NotifyIcon` (via `System.Windows.Forms`,
+     compatível com WPF) pro ícone de bandeja, e mudar `App.xaml`
+     (`ShutdownMode`) pra não fechar o app quando a janela principal for
+     só escondida em vez de fechada.
+6. Galeria de screenshots dentro do próprio app fora da página de
    detalhes (ex.: uma aba dedicada só de memórias, sem precisar entrar
    jogo por jogo).
-6. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
+7. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-7. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
+8. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
    só um nice-to-have: o objetivo dos screenshots é registrar memórias
    fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
    cor (ver nota acima). Fica pendente porque exige integração WinRT
