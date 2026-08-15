@@ -75,16 +75,18 @@ public class GameScreenshotService
             // janelas sem moldura/barra de título -- comum no modo "tela
             // cheia em janela" (borderless fullscreen), que a heurística
             // interna do .NET não reconhece de forma confiável como
-            // "janela principal" do processo. Fallback: varre manualmente
-            // todas as janelas top-level visíveis do processo e usa a maior.
+            // "janela principal" do processo. Fallback: procura a maior
+            // janela top-level visível entre o processo rastreado E TODOS
+            // os processos filhos/descendentes dele -- alguns launchers
+            // (ex.: Minecraft Launcher) continuam rodando em segundo plano
+            // e abrem o jogo de verdade num processo filho separado, com a
+            // janela de verdade (é por isso que o tempo de jogo continua
+            // sendo contado, mas o processo rastreado em si não tem janela).
+            var candidateProcessIds = new HashSet<int>();
             foreach (var process in processes)
-            {
-                var handle = WindowFinder.FindLargestVisibleWindow(process.Id);
-                if (handle != IntPtr.Zero)
-                    return handle;
-            }
+                candidateProcessIds.UnionWith(ProcessTree.GetProcessAndDescendants(process.Id));
 
-            return IntPtr.Zero;
+            return WindowFinder.FindLargestVisibleWindow(candidateProcessIds);
         }
         finally
         {
