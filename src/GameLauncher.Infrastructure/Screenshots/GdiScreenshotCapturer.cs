@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.Infrastructure.Screenshots;
 
@@ -52,14 +54,28 @@ public class GdiScreenshotCapturer : IScreenshotCapturer
         if (width <= 0 || height <= 0)
             return false;
 
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        using (var graphics = Graphics.FromImage(bitmap))
+        try
         {
-            graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, new Size(width, height));
-        }
+            using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, new Size(width, height));
+            }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(outputFilePath)!);
-        bitmap.Save(outputFilePath, ImageFormat.Png);
-        return true;
+            Directory.CreateDirectory(Path.GetDirectoryName(outputFilePath)!);
+            bitmap.Save(outputFilePath, ImageFormat.Png);
+            return true;
+        }
+        catch (Exception ex) when (ex is Win32Exception or ExternalException or IOException)
+        {
+            // BitBlt pode falhar (não lançar false, lançar exceção mesmo)
+            // pra algumas janelas -- ex.: jogos que usam apresentação DXGI
+            // "flip model" mesmo em modo janela, que às vezes o compositor
+            // do Windows não deixa capturar via GDI comum. Vira "não
+            // consegui capturar" (mensagem de status já existente) em vez
+            // de derrubar o app inteiro com o diálogo de erro genérico.
+            FileLogger.LogException($"[GdiScreenshotCapturer] CaptureWindow falhou (handle {windowHandle}, {width}x{height})", ex);
+            return false;
+        }
     }
 }
