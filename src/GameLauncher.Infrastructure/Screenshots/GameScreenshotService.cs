@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.Infrastructure.Screenshots;
 
@@ -25,19 +26,25 @@ public class GameScreenshotService
     public string GetGameScreenshotsDirectory(Game game) =>
         Path.Combine(_screenshotsRootDirectory, SanitizeFolderName(game.Name));
 
-    /// <summary>Tenta tirar um screenshot do jogo. Retorna null se o jogo não tem uma janela visível encontrável.</summary>
+    /// <summary>Tenta tirar um screenshot do jogo. Retorna null se o jogo não tem uma janela visível encontrável, ou se a captura em si falhar.</summary>
     public Screenshot? TryCapture(Game game)
     {
         var windowHandle = FindGameWindowHandle(game);
         if (windowHandle == IntPtr.Zero)
+        {
+            FileLogger.Log($"[GameScreenshotService] Nenhuma janela encontrada para '{game.Name}' (processo '{game.ProcessName}') -- screenshot não tirada.");
             return null;
+        }
 
         var gameDir = GetGameScreenshotsDirectory(game);
         var fileName = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png";
         var filePath = Path.Combine(gameDir, fileName);
 
         if (!_capturer.CaptureWindow(windowHandle, filePath))
+        {
+            FileLogger.Log($"[GameScreenshotService] CaptureWindow falhou para '{game.Name}' (handle {windowHandle}) -- ver log de exceção acima, se houver.");
             return null;
+        }
 
         var screenshot = new Screenshot
         {
@@ -63,6 +70,20 @@ public class GameScreenshotService
                 if (process.MainWindowHandle != IntPtr.Zero)
                     return process.MainWindowHandle;
             }
+
+            // Process.MainWindowHandle vem vazio com alguma frequência em
+            // janelas sem moldura/barra de título -- comum no modo "tela
+            // cheia em janela" (borderless fullscreen), que a heurística
+            // interna do .NET não reconhece de forma confiável como
+            // "janela principal" do processo. Fallback: varre manualmente
+            // todas as janelas top-level visíveis do processo e usa a maior.
+            foreach (var process in processes)
+            {
+                var handle = WindowFinder.FindLargestVisibleWindow(process.Id);
+                if (handle != IntPtr.Zero)
+                    return handle;
+            }
+
             return IntPtr.Zero;
         }
         finally
