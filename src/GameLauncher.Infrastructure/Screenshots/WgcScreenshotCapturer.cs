@@ -318,7 +318,7 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
 
     private static IntPtr QueryInterface(IntPtr comObject, Guid iid)
     {
-        Marshal.ThrowExceptionForHR(Marshal.QueryInterface(comObject, ref iid, out var result));
+        Marshal.ThrowExceptionForHR(Marshal.QueryInterface(comObject, in iid, out var result));
         return result;
     }
 }
