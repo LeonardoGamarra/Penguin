@@ -73,7 +73,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_Screenshots"] = "Screenshots",
         ["Settings_AutoScreenshot"] = "Screenshot automático enquanto jogando",
         ["Settings_Every"] = "a cada",
-        ["Settings_MinWhilePlaying"] = "min, enquanto algum jogo estiver rodando",
+        ["Settings_MinWhilePlaying"] = ", enquanto algum jogo estiver rodando",
         ["Settings_ManualShortcut"] = "Atalho manual: F9 (funciona mesmo com o jogo em foco).",
         ["Settings_CoversTitle"] = "Capas de jogos (SteamGridDB)",
         ["Settings_CoversIntro1"] = "Jogos da Steam já têm capa automática. Pra Epic/GOG/EA/manuais, cole aqui uma API key gratuita da ",
@@ -221,7 +221,7 @@ public sealed class Loc : INotifyPropertyChanged
 
         // Mensagens de status (Biblioteca)
         ["Status_Ready"] = "Pronto.",
-        ["Status_AutoScreenshotEnabledFormat"] = "Screenshot automático ativado (a cada {0}min, enquanto algum jogo estiver rodando).",
+        ["Status_AutoScreenshotEnabledFormat"] = "Screenshot automático ativado (a cada {0}, enquanto algum jogo estiver rodando).",
         ["Status_AutoScreenshotDisabled"] = "Screenshot automático desativado.",
         ["Status_ApiKeySaved"] = "API key da SteamGridDB salva.",
         ["Status_AllCoveredGamesHaveCover"] = "Todos os jogos elegíveis já têm capa.",
@@ -271,7 +271,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_Screenshots"] = "Screenshots",
         ["Settings_AutoScreenshot"] = "Automatic screenshot while playing",
         ["Settings_Every"] = "every",
-        ["Settings_MinWhilePlaying"] = "min, while any game is running",
+        ["Settings_MinWhilePlaying"] = ", while any game is running",
         ["Settings_ManualShortcut"] = "Manual shortcut: F9 (works even with the game in focus).",
         ["Settings_CoversTitle"] = "Game covers (SteamGridDB)",
         ["Settings_CoversIntro1"] = "Steam games already get an automatic cover. For Epic/GOG/EA/manual games, paste a free API key from ",
@@ -419,7 +419,7 @@ public sealed class Loc : INotifyPropertyChanged
 
         // Status messages (Library)
         ["Status_Ready"] = "Ready.",
-        ["Status_AutoScreenshotEnabledFormat"] = "Automatic screenshot enabled (every {0}min, while any game is running).",
+        ["Status_AutoScreenshotEnabledFormat"] = "Automatic screenshot enabled (every {0}, while any game is running).",
         ["Status_AutoScreenshotDisabled"] = "Automatic screenshot disabled.",
         ["Status_ApiKeySaved"] = "SteamGridDB API key saved.",
         ["Status_AllCoveredGamesHaveCover"] = "All eligible games already have a cover.",

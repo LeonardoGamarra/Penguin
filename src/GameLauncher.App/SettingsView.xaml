@@ -64,7 +64,7 @@
                 <CheckBox Content="{Binding Path=[Settings_AutoScreenshot], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding AutoScreenshotEnabled}"/>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="{Binding Path=[Settings_Every], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
-                    <ComboBox ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding AutoScreenshotIntervalMinutes}" Width="60"/>
+                    <ComboBox ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding SelectedAutoScreenshotInterval}" Width="90"/>
                     <TextBlock Text="{Binding Path=[Settings_MinWhilePlaying], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="6,0,0,0" Opacity="0.8"/>
                 </StackPanel>
                 <TextBlock Text="{Binding Path=[Settings_ManualShortcut], Source={x:Static loc:Loc.Instance}}"

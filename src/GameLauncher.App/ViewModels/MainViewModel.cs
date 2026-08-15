@@ -93,8 +93,22 @@ public class MainViewModel : ObservableObject
 
     public bool IsShowingDetail => SelectedGameDetail is not null;
 
-    /// <summary>Opções de intervalo pro screenshot automático, em minutos.</summary>
-    public IReadOnlyList<int> AutoScreenshotIntervalOptions { get; } = new[] { 5, 10, 15, 30, 60 };
+    /// <summary>
+    /// Opções de intervalo pro screenshot automático. A última ("5s
+    /// (debug)") é só pra testar rápido sem esperar minutos -- fica
+    /// sempre visível (não é escondida por trás de nenhuma flag), mas o
+    /// rótulo já deixa claro que não é uma opção "de verdade" pro dia a
+    /// dia.
+    /// </summary>
+    public IReadOnlyList<AutoScreenshotIntervalOption> AutoScreenshotIntervalOptions { get; } = new[]
+    {
+        new AutoScreenshotIntervalOption("5 min", TimeSpan.FromMinutes(5)),
+        new AutoScreenshotIntervalOption("10 min", TimeSpan.FromMinutes(10)),
+        new AutoScreenshotIntervalOption("15 min", TimeSpan.FromMinutes(15)),
+        new AutoScreenshotIntervalOption("30 min", TimeSpan.FromMinutes(30)),
+        new AutoScreenshotIntervalOption("60 min", TimeSpan.FromMinutes(60)),
+        new AutoScreenshotIntervalOption("5s (debug)", TimeSpan.FromSeconds(5)),
+    };
 
     // Reconstruídas a cada troca de idioma (ver ReloadLocalizedOptions) --
     // o Label de cada item vem do Loc, então não pode ser fixado uma vez
@@ -221,7 +235,7 @@ public class MainViewModel : ObservableObject
             if (value)
             {
                 _autoScreenshotScheduler.Start();
-                StatusMessage = Loc.Instance.Format("Status_AutoScreenshotEnabledFormat", _autoScreenshotIntervalMinutes);
+                StatusMessage = Loc.Instance.Format("Status_AutoScreenshotEnabledFormat", _selectedAutoScreenshotInterval.Label);
             }
             else
             {
@@ -231,14 +245,14 @@ public class MainViewModel : ObservableObject
         }
     }
 
-    private int _autoScreenshotIntervalMinutes = 10;
-    public int AutoScreenshotIntervalMinutes
+    private AutoScreenshotIntervalOption _selectedAutoScreenshotInterval = null!;
+    public AutoScreenshotIntervalOption SelectedAutoScreenshotInterval
     {
-        get => _autoScreenshotIntervalMinutes;
+        get => _selectedAutoScreenshotInterval;
         set
         {
-            SetField(ref _autoScreenshotIntervalMinutes, value);
-            _autoScreenshotScheduler.SetInterval(TimeSpan.FromMinutes(value));
+            SetField(ref _selectedAutoScreenshotInterval, value);
+            _autoScreenshotScheduler.SetInterval(value.Interval);
         }
     }
 
@@ -328,6 +342,7 @@ public class MainViewModel : ObservableObject
         _selectedPlatformFilter = PlatformFilterOptions[0];
         _selectedSortOption = SortOptions[0];
         _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha, 228px
+        _selectedAutoScreenshotInterval = AutoScreenshotIntervalOptions[1]; // 10 min, o padrão de sempre
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
