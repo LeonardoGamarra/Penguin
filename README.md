@@ -114,17 +114,30 @@ da sua jornada pelos jogos.
   toda vez que a aba é aberta, então screenshots tiradas com o app
   rodando aparecem sem precisar reiniciar.
 
-### Nota sobre captura de screenshot (cor)
+### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
-A captura usa GDI (`Graphics.CopyFromScreen`), simples e testada com
-sucesso até em fullscreen exclusivo (varia por jogo/engine, sem garantia
-universal). Limitação conhecida: a imagem capturada pode sair um pouco
-menos saturada que a tela real (observado mesmo sem HDR ativo — suspeita
-de perfil de cor/ICC do monitor não sendo respeitado pelo BitBlt). Não
-compromete o objetivo (guardar a lembrança), mas como o propósito
-justamente é registrar essas memórias da forma mais fiel possível, migrar
-para Windows.Graphics.Capture é um passo planejado, não só uma opção —
-ver item nos próximos passos.
+A captura usa GDI (`Graphics.CopyFromScreen`/BitBlt). Funciona bem pra
+jogos em janela normal ou "tela cheia sem borda", mas **jogos em modo
+tela cheia exclusivo de verdade (ex.: Minecraft com F11) capturam sempre
+o mesmo frame congelado** (o do último momento em que a janela mudou de
+estado — abriu, ganhou foco, etc.), nunca o frame atual. Investigamos a
+fundo trocar isso por Windows.Graphics.Capture (a mesma API do Xbox Game
+Bar) numa branch separada (`experiment/windows-graphics-capture`,
+guardada no GitHub, não mergeada) — e confirmamos que **não é um
+problema da técnica de captura, é uma limitação real de como o Windows
+compõe apps em fullscreen exclusivo**: tanto captura por janela quanto
+por monitor (via Windows.Graphics.Capture) sofrem do mesmo sintoma
+nesse modo específico, porque o DWM para de compor ativamente aquela
+região da tela enquanto o app está em exclusivo. É o mesmo motivo do
+OBS e outras ferramentas de captura recomendarem "tela cheia sem borda"
+em vez de tela cheia de verdade. Resolver isso de vez exigiria técnica
+bem mais invasiva (hook dentro do processo do próprio jogo, tipo o
+"Game Capture" do OBS) — fora de escopo por enquanto.
+
+De quebra, a imagem capturada via GDI pode sair um pouco menos saturada
+que a tela real (observado mesmo sem HDR ativo — suspeita de perfil de
+cor/ICC do monitor não sendo respeitado pelo BitBlt). Não compromete o
+objetivo principal (guardar a lembrança).
 
 ### Nota sobre a EA e lançamento automático
 
@@ -199,9 +212,12 @@ dotnet test
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-2. **Migrar captura de screenshot para Windows.Graphics.Capture.** Não é
-   só um nice-to-have: o objetivo dos screenshots é registrar memórias
-   fiéis da jornada nos jogos, e a técnica atual (GDI) perde saturação de
-   cor (ver nota acima). Fica pendente porque exige integração WinRT
-   (mais complexa que o resto do projeto), mas está planejado, não só
-   cogitado.
+2. **Screenshot em jogos com tela cheia exclusiva de verdade (ex.:
+   Minecraft com F11).** Já investigamos a fundo (ver nota acima e
+   branch `experiment/windows-graphics-capture`, guardada no GitHub) e
+   confirmamos que trocar a técnica de captura sozinho não resolve — é
+   uma limitação de como o Windows compõe apps em fullscreen exclusivo.
+   Resolver de vez exigiria hook dentro do processo do próprio jogo
+   (tipo o "Game Capture" do OBS), bem mais invasivo que o resto do
+   projeto. Enquanto isso, funciona normalmente em janela normal ou
+   "tela cheia sem borda".
