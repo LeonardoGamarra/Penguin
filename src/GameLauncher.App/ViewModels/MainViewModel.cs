@@ -515,6 +515,7 @@ public class MainViewModel : ObservableObject
     public void CaptureManualScreenshot()
     {
         var runningGames = Games.Where(g => g.IsRunning).ToList();
+        FileLogger.Log($"[MainViewModel] CaptureManualScreenshot: {runningGames.Count} jogo(s) marcado(s) como em execução.");
         if (runningGames.Count == 0)
         {
             StatusMessage = Loc.Instance["Status_NoRunningGameForScreenshot"];

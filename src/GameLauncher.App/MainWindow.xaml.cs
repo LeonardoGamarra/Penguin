@@ -8,6 +8,7 @@ using GameLauncher.App.Localization;
 using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.CoverArt;
+using GameLauncher.Infrastructure.Diagnostics;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
 using GameLauncher.Infrastructure.Screenshots;
@@ -75,7 +76,16 @@ public partial class MainWindow : Window
         try
         {
             _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.None, Key.F9);
-            _screenshotHotkey.Pressed += () => _viewModel.Library.CaptureManualScreenshot();
+            _screenshotHotkey.Pressed += () =>
+            {
+                // Log logo na entrada -- diagnóstico de um caso relatado
+                // onde o F9 parecia não fazer nada com o jogo em foco
+                // ativo (só "funcionava" depois de Alt+Tab); isso confirma
+                // se o WM_HOTKEY chega até aqui ou se o problema é antes
+                // disso (o SO/jogo engolindo o atalho antes de nos avisar).
+                FileLogger.Log("[MainWindow] Atalho F9 pressionado.");
+                _viewModel.Library.CaptureManualScreenshot();
+            };
         }
         catch (InvalidOperationException ex)
         {
