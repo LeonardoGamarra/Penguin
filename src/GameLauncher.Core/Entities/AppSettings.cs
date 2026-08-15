@@ -12,4 +12,16 @@ public class AppSettings
     /// (nunca configurado ainda) é tratado como "pt-BR", o padrão do app.
     /// </summary>
     public string? Language { get; set; }
+
+    /// <summary>Se o screenshot automático (por intervalo) está ligado -- null (nunca configurado) é tratado como desligado, o padrão do app.</summary>
+    public bool? AutoScreenshotEnabled { get; set; }
+
+    /// <summary>
+    /// Intervalo do screenshot automático, em segundos -- guardado em
+    /// segundos (não minutos) pra caber tanto as opções normais ("5 min"
+    /// = 300) quanto a de teste rápido ("5s (debug)" = 5) sem precisar de
+    /// um campo por unidade. Null (nunca configurado) cai no padrão de
+    /// 10 minutos (ver MainViewModel).
+    /// </summary>
+    public int? AutoScreenshotIntervalSeconds { get; set; }
 }

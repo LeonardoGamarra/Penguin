@@ -73,6 +73,17 @@ public class MainViewModel : ObservableObject
     /// </summary>
     public event EventHandler? PlaytimeChanged;
 
+    /// <summary>
+    /// Pede uma notificação de verdade do Windows (não só a mensagem
+    /// discreta da barra de status) -- disparado quando a captura
+    /// automática de um jogo é desativada sozinha ou quando o aviso de
+    /// frame travado é levantado (ver OnAutoScreenshotStateChanged).
+    /// Quem realmente mostra a notificação é o code-behind da janela (ver
+    /// MainWindow.xaml.cs), que é dono do ícone da bandeja -- o ViewModel
+    /// não conhece NotifyIcon/WinForms.
+    /// </summary>
+    public event EventHandler<(string Title, string Message)>? NotificationRequested;
+
     private string _steamGridDbApiKey = string.Empty;
     public string SteamGridDbApiKey
     {
@@ -242,6 +253,8 @@ public class MainViewModel : ObservableObject
                 _autoScreenshotScheduler.Stop();
                 StatusMessage = Loc.Instance["Status_AutoScreenshotDisabled"];
             }
+
+            SaveAutoScreenshotSettings();
         }
     }
 
@@ -253,7 +266,17 @@ public class MainViewModel : ObservableObject
         {
             SetField(ref _selectedAutoScreenshotInterval, value);
             _autoScreenshotScheduler.SetInterval(value.Interval);
+            SaveAutoScreenshotSettings();
         }
+    }
+
+    /// <summary>Persiste ligado/desligado + intervalo escolhido -- chamado pelos dois setters acima, sempre que qualquer um dos dois muda (inclusive durante a construção, ver o construtor).</summary>
+    private void SaveAutoScreenshotSettings()
+    {
+        var settings = _settingsStore.Load();
+        settings.AutoScreenshotEnabled = AutoScreenshotEnabled;
+        settings.AutoScreenshotIntervalSeconds = (int)SelectedAutoScreenshotInterval.Interval.TotalSeconds;
+        _settingsStore.Save(settings);
     }
 
     /// <summary>
@@ -342,7 +365,16 @@ public class MainViewModel : ObservableObject
         _selectedPlatformFilter = PlatformFilterOptions[0];
         _selectedSortOption = SortOptions[0];
         _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha, 228px
-        _selectedAutoScreenshotInterval = AutoScreenshotIntervalOptions[1]; // 10 min, o padrão de sempre
+        // Sem valor salvo (nunca configurado) ou opção que não existe mais
+        // (ex.: settings.json de uma versão anterior) cai no padrão de
+        // sempre, 10 min -- direto no campo (não pelo setter público) pra
+        // não disparar SaveAutoScreenshotSettings() à toa na construção;
+        // o scheduler ainda precisa saber do intervalo escolhido, feito
+        // logo abaixo.
+        _selectedAutoScreenshotInterval = AutoScreenshotIntervalOptions.FirstOrDefault(
+            o => (int)o.Interval.TotalSeconds == loadedSettings.AutoScreenshotIntervalSeconds)
+            ?? AutoScreenshotIntervalOptions[1];
+        _autoScreenshotScheduler.SetInterval(_selectedAutoScreenshotInterval.Interval);
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
@@ -353,6 +385,12 @@ public class MainViewModel : ObservableObject
 
         _autoScreenshotScheduler.ScreenshotCaptured += OnAutoScreenshotCaptured;
         _autoScreenshotScheduler.AutoScreenshotStateChanged += OnAutoScreenshotStateChanged;
+
+        // Pelo setter público (não pelo campo direto): é ele quem de fato
+        // chama _autoScreenshotScheduler.Start() -- sem valor salvo (nunca
+        // configurado), continua desligado por padrão, igual sempre foi.
+        if (loadedSettings.AutoScreenshotEnabled == true)
+            AutoScreenshotEnabled = true;
 
         // Atualiza a biblioteca já na inicialização, não só quando o
         // usuário clica manualmente — RefreshLibrary() já cuida de
@@ -577,6 +615,15 @@ public class MainViewModel : ObservableObject
                 AutoScreenshotStateChangeKind.StaleWarningRaised => Loc.Instance.Format("Status_AutoScreenshotStaleWarningFormat", name),
                 _ => StatusMessage,
             };
+
+            // Notificação de verdade do Windows (não só a barra de status)
+            // pros dois casos acionáveis -- pensado especificamente pra
+            // sessão longa em tela cheia, onde a barra de status do app
+            // (escondido atrás do jogo) nunca seria vista a tempo. "Cleared"
+            // não notifica: não é acionável, o usuário não precisa fazer
+            // nada quando o problema se resolve sozinho.
+            if (e.Kind is AutoScreenshotStateChangeKind.AutoDisabledNoWindow or AutoScreenshotStateChangeKind.StaleWarningRaised)
+                NotificationRequested?.Invoke(this, (name, StatusMessage));
         });
     }
 

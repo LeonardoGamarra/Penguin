@@ -55,6 +55,8 @@ public partial class MainWindow : Window
         _ = new WindowInteropHelper(this).EnsureHandle();
 
         InitializeTrayIcon();
+
+        _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
     }
 
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
@@ -203,6 +205,20 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         Activate();
     }
+
+    /// <summary>
+    /// Notificação de verdade do Windows via o balão do ícone da bandeja
+    /// -- no Windows 10/11 moderno isso é promovido automaticamente pra
+    /// uma notificação real na Central de Ações, que aparece por cima até
+    /// de apps em tela cheia (pensado pro caso de uma sessão longa de
+    /// jogo, onde a janela do app nunca fica visível pra ver a barra de
+    /// status). Só uma ressalva: se o Assistente de Foco do Windows
+    /// estiver com a regra automática "quando eu estiver jogando" ativa,
+    /// ele pode silenciar isso também -- não tem como o app contornar
+    /// essa configuração do próprio Windows.
+    /// </summary>
+    private void ShowTrayNotification(string title, string message) =>
+        _trayIcon?.ShowBalloonTip(4000, title, message, System.Windows.Forms.ToolTipIcon.Warning);
 
     /// <summary>
     /// Único caminho de saída de verdade do app -- fecha tudo que roda em
