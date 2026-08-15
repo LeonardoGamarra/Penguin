@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
+using GameLauncher.Infrastructure.Diagnostics;
 
 namespace GameLauncher.Infrastructure.Screenshots;
 
@@ -13,7 +14,7 @@ public enum AutoScreenshotStateChangeKind
     /// <summary>As últimas capturas saíram idênticas — aviso, não desativa sozinho (ver StaleRepeatsToWarn).</summary>
     StaleWarningRaised,
 
-    /// <summary>Uma captura saiu diferente da anterior depois de um aviso — o aviso some sozinho.</summary>
+    /// <summary>3 capturas seguidas com conteúdo variando depois de um aviso — o aviso some sozinho.</summary>
     StaleWarningCleared,
 }
 
@@ -49,8 +50,14 @@ public class AutoScreenshotScheduler : IDisposable
     /// <summary>Falhas seguidas (sem achar janela) por jogo -- zerado a cada sucesso.</summary>
     private readonly Dictionary<Guid, int> _consecutiveFailures = new();
 
-    /// <summary>Hash da última captura automática e quantas vezes seguidas ela se repetiu, por jogo.</summary>
-    private readonly Dictionary<Guid, (string Hash, int RepeatCount)> _lastCaptureHashes = new();
+    /// <summary>
+    /// Hash da última captura automática de cada jogo, quantas vezes
+    /// seguidas ela se repetiu (SameStreak) e quantas capturas seguidas
+    /// saíram diferentes uma da outra (DiffStreak). As duas contagens são
+    /// mutuamente exclusivas -- toda captura incrementa uma e zera a
+    /// outra (ver OnCaptureSucceeded).
+    /// </summary>
+    private readonly Dictionary<Guid, (string Hash, int SameStreak, int DiffStreak)> _captureHistory = new();
 
     private System.Threading.Timer? _timer;
     private TimeSpan _interval;
@@ -141,10 +148,12 @@ public class AutoScreenshotScheduler : IDisposable
         _gameRepository.SetAutoScreenshotEnabled(game.Id, enabled: false, reason: "NoWindow");
         _consecutiveFailures.Remove(game.Id);
 
+        FileLogger.Log($"[AutoScreenshotScheduler] '{game.Name}': {ConsecutiveFailuresToDisable} falhas seguidas ao achar a janela -- captura automática desativada sozinha.");
         AutoScreenshotStateChanged?.Invoke(this, (game, AutoScreenshotStateChangeKind.AutoDisabledNoWindow));
     }
 
-    private void OnCaptureSucceeded(Game game, Screenshot screenshot)
+    /// <summary>Internal (não private) só pra permitir os testes simularem uma captura bem-sucedida direto, sem depender de uma janela de verdade (ver AutoScreenshotSchedulerTests).</summary>
+    internal void OnCaptureSucceeded(Game game, Screenshot screenshot)
     {
         _consecutiveFailures.Remove(game.Id);
 
@@ -162,32 +171,49 @@ public class AutoScreenshotScheduler : IDisposable
             return;
         }
 
-        var (previousHash, repeatCount) = _lastCaptureHashes.TryGetValue(game.Id, out var previous)
+        var hasPrevious = _captureHistory.TryGetValue(game.Id, out var previous);
+        var (previousHash, sameStreak, diffStreak) = hasPrevious
             ? previous
-            : (Hash: string.Empty, RepeatCount: 0);
+            : (Hash: string.Empty, SameStreak: 0, DiffStreak: 0);
 
-        if (hash == previousHash)
+        // A primeira captura de um jogo (sem histórico ainda) conta como
+        // início de uma possível sequência igual, não como "diferente" --
+        // senão o limiar de 3 pediria 4 capturas de verdade pra disparar
+        // (a primeira só "provaria" que existe, sem contar pra sequência).
+        if (!hasPrevious || hash == previousHash)
         {
-            repeatCount++;
-            _lastCaptureHashes[game.Id] = (hash, repeatCount);
-
-            if (repeatCount == StaleRepeatsToWarn && !game.AutoScreenshotStaleWarning)
-            {
-                game.AutoScreenshotStaleWarning = true;
-                _gameRepository.SetAutoScreenshotStaleWarning(game.Id, warning: true);
-                AutoScreenshotStateChanged?.Invoke(this, (game, AutoScreenshotStateChangeKind.StaleWarningRaised));
-            }
+            sameStreak++;
+            diffStreak = 0;
         }
         else
         {
-            _lastCaptureHashes[game.Id] = (hash, 1);
+            diffStreak++;
+            sameStreak = 0;
+        }
+        _captureHistory[game.Id] = (hash, sameStreak, diffStreak);
 
-            if (game.AutoScreenshotStaleWarning)
-            {
-                game.AutoScreenshotStaleWarning = false;
-                _gameRepository.SetAutoScreenshotStaleWarning(game.Id, warning: false);
-                AutoScreenshotStateChanged?.Invoke(this, (game, AutoScreenshotStateChangeKind.StaleWarningCleared));
-            }
+        // Levantar e limpar o aviso pedem o MESMO nível de evidência (3
+        // capturas seguidas) -- do jeito que era antes (limpava no
+        // primeiro sinal de diferença), um único frame diferente no meio
+        // de uma sequência travada (ex.: um frame em branco transitório
+        // durante troca de estado da janela) apagava o aviso sem o
+        // usuário nem chegar a ver, mesmo com o problema real continuando
+        // logo em seguida. Bug real, encontrado testando com o Minecraft:
+        // 8 capturas idênticas seguidas, aviso disparou e sumiu sozinho
+        // ~30s depois por causa de UM frame diferente no meio.
+        if (sameStreak == StaleRepeatsToWarn && !game.AutoScreenshotStaleWarning)
+        {
+            game.AutoScreenshotStaleWarning = true;
+            _gameRepository.SetAutoScreenshotStaleWarning(game.Id, warning: true);
+            FileLogger.Log($"[AutoScreenshotScheduler] '{game.Name}': {StaleRepeatsToWarn} capturas automáticas seguidas com o mesmo conteúdo -- aviso de frame travado levantado.");
+            AutoScreenshotStateChanged?.Invoke(this, (game, AutoScreenshotStateChangeKind.StaleWarningRaised));
+        }
+        else if (diffStreak == StaleRepeatsToWarn && game.AutoScreenshotStaleWarning)
+        {
+            game.AutoScreenshotStaleWarning = false;
+            _gameRepository.SetAutoScreenshotStaleWarning(game.Id, warning: false);
+            FileLogger.Log($"[AutoScreenshotScheduler] '{game.Name}': {StaleRepeatsToWarn} capturas automáticas seguidas com conteúdo variando -- aviso de frame travado limpo.");
+            AutoScreenshotStateChanged?.Invoke(this, (game, AutoScreenshotStateChangeKind.StaleWarningCleared));
         }
     }
 
@@ -206,7 +232,7 @@ public class AutoScreenshotScheduler : IDisposable
             _runningGames.Remove(session.GameId);
         }
         _consecutiveFailures.Remove(session.GameId);
-        _lastCaptureHashes.Remove(session.GameId);
+        _captureHistory.Remove(session.GameId);
     }
 
     public void Dispose()

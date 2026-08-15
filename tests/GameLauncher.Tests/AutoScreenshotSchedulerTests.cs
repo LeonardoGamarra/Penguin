@@ -105,4 +105,91 @@ public class AutoScreenshotSchedulerTests : IDisposable
         // então não há como um evento de "desativado sozinho" disparar.
         Assert.False(raised);
     }
+
+    /// <summary>Grava um arquivo com o conteúdo dado e devolve um Screenshot apontando pra ele -- usado só pra alimentar OnCaptureSucceeded direto nos testes abaixo, sem depender de uma janela de verdade.</summary>
+    private Screenshot WriteFakeScreenshot(Guid gameId, string content)
+    {
+        Directory.CreateDirectory(_screenshotsDir);
+        var filePath = Path.Combine(_screenshotsDir, $"{Guid.NewGuid()}.png");
+        File.WriteAllText(filePath, content);
+        return new Screenshot { GameId = gameId, TakenAt = DateTime.Now, FilePath = filePath };
+    }
+
+    [Fact]
+    public void OnCaptureSucceeded_ThreeIdenticalCapturesInARow_RaisesStaleWarning()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepository = new GameRepository(ConnectionString);
+        var game = new Game { Name = "Stuck Game", Platform = Platform.Manual, PlatformGameId = "s" };
+        gameRepository.Upsert(game);
+        var trackedGame = gameRepository.GetAll().Single();
+
+        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new ScreenshotRepository(ConnectionString), _screenshotsDir);
+        var scheduler = new AutoScreenshotScheduler(new FakeProcessWatcher(), screenshotService, gameRepository, TimeSpan.FromHours(1));
+
+        AutoScreenshotStateChangeKind? raisedKind = null;
+        scheduler.AutoScreenshotStateChanged += (_, e) => raisedKind = e.Kind;
+
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "mesmo frame"));
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "mesmo frame"));
+        Assert.Null(raisedKind);
+
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "mesmo frame"));
+        Assert.Equal(AutoScreenshotStateChangeKind.StaleWarningRaised, raisedKind);
+        Assert.True(gameRepository.GetById(trackedGame.Id)!.AutoScreenshotStaleWarning);
+    }
+
+    /// <summary>
+    /// Bug real encontrado testando com o Minecraft: 8 capturas idênticas
+    /// seguidas levantavam o aviso corretamente, mas UM frame diferente no
+    /// meio (ex.: um frame em branco transitório durante troca de estado
+    /// da janela) apagava o aviso na hora -- sem o usuário nem chegar a
+    /// perceber que ele existiu, mesmo com o problema de verdade
+    /// continuando logo em seguida. Limpar o aviso agora exige o mesmo
+    /// nível de evidência que levantar ele (3 capturas seguidas variando).
+    /// </summary>
+    [Fact]
+    public void OnCaptureSucceeded_SingleDifferentFrameAfterWarning_DoesNotClearItAlone()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepository = new GameRepository(ConnectionString);
+        var game = new Game { Name = "Stuck Game", Platform = Platform.Manual, PlatformGameId = "s" };
+        gameRepository.Upsert(game);
+        var trackedGame = gameRepository.GetAll().Single();
+
+        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new ScreenshotRepository(ConnectionString), _screenshotsDir);
+        var scheduler = new AutoScreenshotScheduler(new FakeProcessWatcher(), screenshotService, gameRepository, TimeSpan.FromHours(1));
+
+        var kinds = new List<AutoScreenshotStateChangeKind>();
+        scheduler.AutoScreenshotStateChanged += (_, e) => kinds.Add(e.Kind);
+
+        // 3 capturas idênticas seguidas -- levanta o aviso.
+        for (var i = 0; i < 3; i++)
+            scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "frame travado"));
+        Assert.Equal(new[] { AutoScreenshotStateChangeKind.StaleWarningRaised }, kinds);
+
+        // Um único frame diferente (o cenário real: um frame em branco
+        // transitório) NÃO pode limpar o aviso sozinho.
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "frame em branco transitorio"));
+        Assert.Equal(new[] { AutoScreenshotStateChangeKind.StaleWarningRaised }, kinds); // nenhum evento novo
+        Assert.True(gameRepository.GetById(trackedGame.Id)!.AutoScreenshotStaleWarning);
+
+        // Repetir esse mesmo frame diferente interrompe a sequência de
+        // "diferentes" (a contagem compara sempre com a captura anterior,
+        // não com um valor fixo) -- o aviso continua ativo.
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "frame em branco transitorio"));
+        Assert.True(gameRepository.GetById(trackedGame.Id)!.AutoScreenshotStaleWarning);
+
+        // Só depois de 3 capturas seguidas realmente variando (cada uma
+        // diferente da anterior) é que o aviso some sozinho.
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "conteudo A"));
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "conteudo B"));
+        Assert.True(gameRepository.GetById(trackedGame.Id)!.AutoScreenshotStaleWarning);
+
+        scheduler.OnCaptureSucceeded(trackedGame, WriteFakeScreenshot(trackedGame.Id, "conteudo C"));
+        Assert.Equal(
+            new[] { AutoScreenshotStateChangeKind.StaleWarningRaised, AutoScreenshotStateChangeKind.StaleWarningCleared },
+            kinds);
+        Assert.False(gameRepository.GetById(trackedGame.Id)!.AutoScreenshotStaleWarning);
+    }
 }
