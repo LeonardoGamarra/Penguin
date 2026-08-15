@@ -34,7 +34,17 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
     {
         try
         {
-            return CaptureWindowAsync(windowHandle, outputFilePath).GetAwaiter().GetResult();
+            // IMPORTANTE: quem chama isso (atalho global de screenshot) faz
+            // isso de forma síncrona na thread da UI (Dispatcher do WPF).
+            // Sem o Task.Run aqui, "await"s dentro de CaptureWindowAsync
+            // tentam retomar de volta nessa mesma thread da UI (captura o
+            // SynchronizationContext do WPF por padrão) -- que está
+            // bloqueada esperando exatamente esse resultado. Deadlock
+            // confirmado na prática (app e até o jogo travavam de vez).
+            // Task.Run tira a chamada inicial da thread da UI (sem
+            // SynchronizationContext nenhum capturado), então os awaits
+            // internos retomam livremente numa thread do pool.
+            return Task.Run(() => CaptureWindowAsync(windowHandle, outputFilePath)).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -71,7 +81,7 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
         session.StartCapture();
 
         var timeoutTask = Task.Delay(TimeSpan.FromSeconds(3));
-        var completedTask = await Task.WhenAny(frameTcs.Task, timeoutTask);
+        var completedTask = await Task.WhenAny(frameTcs.Task, timeoutTask).ConfigureAwait(false);
 
         if (completedTask == timeoutTask || frameTcs.Task.Result is not { } frame)
         {
@@ -81,6 +91,10 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
 
         using (frame)
         {
+            // IAsyncOperation<T> (tipo WinRT) não tem ConfigureAwait como
+            // Task<T> -- sem problema aqui, o Task.Run em CaptureWindow já
+            // garante que não existe SynchronizationContext capturado pra
+            // esses awaits tentarem (e travarem) retomar.
             using var softwareBitmap = await SoftwareBitmap.CreateCopyFromSurfaceAsync(frame.Surface);
 
             Directory.CreateDirectory(Path.GetDirectoryName(outputFilePath)!);
