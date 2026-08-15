@@ -26,4 +26,10 @@ public interface IGameRepository
 
     /// <summary>Marca quando a busca automática de capa tentou esse jogo pela última vez — ver Game.CoverArtCheckedAt.</summary>
     void SetCoverArtCheckedAt(Guid id, DateTime checkedAtUtc);
+
+    /// <summary>Liga/desliga a captura automática de um jogo e registra o motivo (null quando enabled=true) — ver Game.AutoScreenshotEnabled/AutoScreenshotDisabledReason.</summary>
+    void SetAutoScreenshotEnabled(Guid id, bool enabled, string? reason);
+
+    /// <summary>Marca/desmarca o aviso de "captura possivelmente travada no mesmo frame" — ver Game.AutoScreenshotStaleWarning.</summary>
+    void SetAutoScreenshotStaleWarning(Guid id, bool warning);
 }

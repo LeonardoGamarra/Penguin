@@ -35,7 +35,26 @@ public class GameViewModel : ObservableObject
     /// memória: a cada refresh da biblioteca os GameViewModel antigos são
     /// descartados, mas ficariam presos vivos pelo handler no Loc).
     /// </summary>
-    public void RefreshLocalizedText() => RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+    public void RefreshLocalizedText()
+    {
+        RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+        RaisePropertyChanged(nameof(AutoScreenshotToggleText));
+    }
+
+    /// <summary>
+    /// Chamado pelo AutoScreenshotScheduler (via MainViewModel) sempre que
+    /// AutoScreenshotEnabled/AutoScreenshotDisabledReason/AutoScreenshotStaleWarning
+    /// mudam por fora (falha detectada sozinha, aviso de frame travado) --
+    /// como Game não é INotifyPropertyChanged, a UI só reflete a mudança se
+    /// alguém notificar explicitamente.
+    /// </summary>
+    public void RefreshAutoScreenshotState()
+    {
+        RaisePropertyChanged(nameof(AutoScreenshotEnabled));
+        RaisePropertyChanged(nameof(AutoScreenshotDisabledReason));
+        RaisePropertyChanged(nameof(AutoScreenshotStaleWarning));
+        RaisePropertyChanged(nameof(AutoScreenshotToggleText));
+    }
 
     public string Name => Game.Name;
     public string Platform => Game.Platform.ToString();
@@ -44,6 +63,12 @@ public class GameViewModel : ObservableObject
 
     /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
     public string ToggleHiddenMenuText => Loc.Instance[IsHidden ? "Game_ShowInLibrary" : "Game_HideFromLibrary"];
+
+    public bool AutoScreenshotEnabled => Game.AutoScreenshotEnabled;
+    public string? AutoScreenshotDisabledReason => Game.AutoScreenshotDisabledReason;
+    public bool AutoScreenshotStaleWarning => Game.AutoScreenshotStaleWarning;
+
+    public string AutoScreenshotToggleText => Loc.Instance[AutoScreenshotEnabled ? "Detail_AutoScreenshotDisable" : "Detail_AutoScreenshotEnable"];
 
     /// <summary>
     /// Null quando não há capa disponível — a UI mostra um placeholder

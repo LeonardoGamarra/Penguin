@@ -8,6 +8,7 @@ using GameLauncher.App.Localization;
 using GameLauncher.App.ViewModels;
 using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.CoverArt;
+using GameLauncher.Infrastructure.Diagnostics;
 using GameLauncher.Infrastructure.Persistence;
 using GameLauncher.Infrastructure.ProcessTracking;
 using GameLauncher.Infrastructure.Screenshots;
@@ -54,6 +55,8 @@ public partial class MainWindow : Window
         _ = new WindowInteropHelper(this).EnsureHandle();
 
         InitializeTrayIcon();
+
+        _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
     }
 
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
@@ -75,7 +78,16 @@ public partial class MainWindow : Window
         try
         {
             _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.None, Key.F9);
-            _screenshotHotkey.Pressed += () => _viewModel.Library.CaptureManualScreenshot();
+            _screenshotHotkey.Pressed += () =>
+            {
+                // Log logo na entrada -- diagnóstico de um caso relatado
+                // onde o F9 parecia não fazer nada com o jogo em foco
+                // ativo (só "funcionava" depois de Alt+Tab); isso confirma
+                // se o WM_HOTKEY chega até aqui ou se o problema é antes
+                // disso (o SO/jogo engolindo o atalho antes de nos avisar).
+                FileLogger.Log("[MainWindow] Atalho F9 pressionado.");
+                _viewModel.Library.CaptureManualScreenshot();
+            };
         }
         catch (InvalidOperationException ex)
         {
@@ -195,6 +207,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Notificação de verdade do Windows via o balão do ícone da bandeja
+    /// -- no Windows 10/11 moderno isso é promovido automaticamente pra
+    /// uma notificação real na Central de Ações, que aparece por cima até
+    /// de apps em tela cheia (pensado pro caso de uma sessão longa de
+    /// jogo, onde a janela do app nunca fica visível pra ver a barra de
+    /// status). Só uma ressalva: se o Assistente de Foco do Windows
+    /// estiver com a regra automática "quando eu estiver jogando" ativa,
+    /// ele pode silenciar isso também -- não tem como o app contornar
+    /// essa configuração do próprio Windows.
+    /// </summary>
+    private void ShowTrayNotification(string title, string message) =>
+        _trayIcon?.ShowBalloonTip(4000, title, message, System.Windows.Forms.ToolTipIcon.Warning);
+
+    /// <summary>
     /// Único caminho de saída de verdade do app -- fecha tudo que roda em
     /// background (tracking de tempo, screenshot automático), tira o
     /// ícone da bandeja e só então derruba o processo. ShutdownMode
@@ -252,7 +278,7 @@ public partial class MainWindow : Window
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Screenshots");
         var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
-        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService);
+        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var settingsFilePath = System.IO.Path.Combine(

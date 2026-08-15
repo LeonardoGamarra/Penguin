@@ -158,4 +158,78 @@ public class GameRepositoryTests : IDisposable
 
         Assert.NotNull(repo.GetAll().Single().CoverArtCheckedAt);
     }
+
+    [Fact]
+    public void Upsert_NewGame_DefaultsToAutoScreenshotEnabled()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        var reloaded = repo.GetAll().Single();
+        Assert.True(reloaded.AutoScreenshotEnabled);
+        Assert.Null(reloaded.AutoScreenshotDisabledReason);
+        Assert.False(reloaded.AutoScreenshotStaleWarning);
+    }
+
+    [Fact]
+    public void SetAutoScreenshotEnabled_PersistsFlagAndReason_AndSurvivesRescan()
+    {
+        // Igual à ocultação (SetHidden): um rescan das plataformas não pode
+        // desfazer uma desativação de captura automática, seja ela manual
+        // ou detectada sozinha pelo AutoScreenshotScheduler.
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        repo.SetAutoScreenshotEnabled(game.Id, enabled: false, reason: "NoWindow");
+
+        var reloaded = repo.GetById(game.Id)!;
+        Assert.False(reloaded.AutoScreenshotEnabled);
+        Assert.Equal("NoWindow", reloaded.AutoScreenshotDisabledReason);
+
+        var rescannedGame = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(rescannedGame);
+
+        var afterRescan = repo.GetById(game.Id)!;
+        Assert.False(afterRescan.AutoScreenshotEnabled);
+        Assert.Equal("NoWindow", afterRescan.AutoScreenshotDisabledReason);
+    }
+
+    [Fact]
+    public void SetAutoScreenshotEnabled_ReEnabling_ClearsReason()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        repo.SetAutoScreenshotEnabled(game.Id, enabled: false, reason: "NoWindow");
+        repo.SetAutoScreenshotEnabled(game.Id, enabled: true, reason: null);
+
+        var reloaded = repo.GetById(game.Id)!;
+        Assert.True(reloaded.AutoScreenshotEnabled);
+        Assert.Null(reloaded.AutoScreenshotDisabledReason);
+    }
+
+    [Fact]
+    public void SetAutoScreenshotStaleWarning_TogglesBack()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        repo.SetAutoScreenshotStaleWarning(game.Id, warning: true);
+        Assert.True(repo.GetById(game.Id)!.AutoScreenshotStaleWarning);
+
+        repo.SetAutoScreenshotStaleWarning(game.Id, warning: false);
+        Assert.False(repo.GetById(game.Id)!.AutoScreenshotStaleWarning);
+    }
 }

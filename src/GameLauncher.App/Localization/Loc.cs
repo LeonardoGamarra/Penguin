@@ -73,7 +73,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_Screenshots"] = "Screenshots",
         ["Settings_AutoScreenshot"] = "Screenshot automático enquanto jogando",
         ["Settings_Every"] = "a cada",
-        ["Settings_MinWhilePlaying"] = "min, enquanto algum jogo estiver rodando",
+        ["Settings_MinWhilePlaying"] = ", enquanto algum jogo estiver rodando",
         ["Settings_ManualShortcut"] = "Atalho manual: F9 (funciona mesmo com o jogo em foco).",
         ["Settings_CoversTitle"] = "Capas de jogos (SteamGridDB)",
         ["Settings_CoversIntro1"] = "Jogos da Steam já têm capa automática. Pra Epic/GOG/EA/manuais, cole aqui uma API key gratuita da ",
@@ -137,6 +137,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Detail_CampaignStartedAtFormat"] = "Início da campanha: {0}",
         ["Detail_CampaignEndedAtFormat"] = "Fim da campanha: {0}",
         ["Detail_CampaignPlaytimeFormat"] = "Tempo até zerar: {0}",
+
+        ["Detail_AutoScreenshotEnabledStatus"] = "Screenshots automáticas: ativadas",
+        ["Detail_AutoScreenshotDisabledManual"] = "Screenshots automáticas: desativadas por você",
+        ["Detail_AutoScreenshotDisabledNoWindow"] = "Screenshots automáticas: desativadas automaticamente (não foi possível encontrar a janela do jogo em tentativas seguidas)",
+        ["Detail_AutoScreenshotEnable"] = "Reativar screenshots automáticas",
+        ["Detail_AutoScreenshotDisable"] = "Desativar screenshots automáticas",
+        ["Detail_AutoScreenshotStaleWarning"] = "As últimas capturas automáticas saíram idênticas — pode ser o modo tela cheia exclusiva travando a captura no mesmo frame (veja o README). A captura manual (F9) continua funcionando normalmente.",
+        ["Detail_AutoScreenshotStaleWarningDismiss"] = "Entendi, dispensar aviso",
 
         // Diálogos (arquivo/confirmação)
         ["Dialog_SelectExecutable"] = "Selecione o executável do jogo",
@@ -213,7 +221,7 @@ public sealed class Loc : INotifyPropertyChanged
 
         // Mensagens de status (Biblioteca)
         ["Status_Ready"] = "Pronto.",
-        ["Status_AutoScreenshotEnabledFormat"] = "Screenshot automático ativado (a cada {0}min, enquanto algum jogo estiver rodando).",
+        ["Status_AutoScreenshotEnabledFormat"] = "Screenshot automático ativado (a cada {0}, enquanto algum jogo estiver rodando).",
         ["Status_AutoScreenshotDisabled"] = "Screenshot automático desativado.",
         ["Status_ApiKeySaved"] = "API key da SteamGridDB salva.",
         ["Status_AllCoveredGamesHaveCover"] = "Todos os jogos elegíveis já têm capa.",
@@ -224,6 +232,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_ScreenshotFailedFormat"] = "Não consegui capturar a janela de '{0}'.",
         ["Status_AutoScreenshotSavedFormat"] = "Screenshot automático de '{0}' salvo.",
         ["Status_AutoScreenshotFallbackGameName"] = "jogo",
+        ["Status_AutoScreenshotAutoDisabledFormat"] = "Screenshots automáticas de '{0}' desativadas: não foi possível encontrar a janela do jogo.",
+        ["Status_AutoScreenshotStaleWarningFormat"] = "As últimas capturas automáticas de '{0}' saíram idênticas — a captura pode estar travada no mesmo frame.",
         ["Status_ScanningGames"] = "Procurando jogos instalados...",
         ["Status_GamesFoundFormat"] = "{0} jogo(s) encontrado(s).",
         ["Status_GameAddedFormat"] = "'{0}' adicionado à biblioteca.",
@@ -261,7 +271,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_Screenshots"] = "Screenshots",
         ["Settings_AutoScreenshot"] = "Automatic screenshot while playing",
         ["Settings_Every"] = "every",
-        ["Settings_MinWhilePlaying"] = "min, while any game is running",
+        ["Settings_MinWhilePlaying"] = ", while any game is running",
         ["Settings_ManualShortcut"] = "Manual shortcut: F9 (works even with the game in focus).",
         ["Settings_CoversTitle"] = "Game covers (SteamGridDB)",
         ["Settings_CoversIntro1"] = "Steam games already get an automatic cover. For Epic/GOG/EA/manual games, paste a free API key from ",
@@ -325,6 +335,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Detail_CampaignStartedAtFormat"] = "Campaign started: {0}",
         ["Detail_CampaignEndedAtFormat"] = "Campaign ended: {0}",
         ["Detail_CampaignPlaytimeFormat"] = "Time to finish: {0}",
+
+        ["Detail_AutoScreenshotEnabledStatus"] = "Automatic screenshots: enabled",
+        ["Detail_AutoScreenshotDisabledManual"] = "Automatic screenshots: disabled by you",
+        ["Detail_AutoScreenshotDisabledNoWindow"] = "Automatic screenshots: disabled automatically (couldn't find the game's window in several attempts in a row)",
+        ["Detail_AutoScreenshotEnable"] = "Re-enable automatic screenshots",
+        ["Detail_AutoScreenshotDisable"] = "Disable automatic screenshots",
+        ["Detail_AutoScreenshotStaleWarning"] = "The last automatic captures came out identical — this may be exclusive fullscreen mode locking the capture to the same frame (see the README). Manual capture (F9) still works normally.",
+        ["Detail_AutoScreenshotStaleWarningDismiss"] = "Got it, dismiss warning",
 
         // Dialogs (file/confirmation)
         ["Dialog_SelectExecutable"] = "Select the game's executable",
@@ -401,7 +419,7 @@ public sealed class Loc : INotifyPropertyChanged
 
         // Status messages (Library)
         ["Status_Ready"] = "Ready.",
-        ["Status_AutoScreenshotEnabledFormat"] = "Automatic screenshot enabled (every {0}min, while any game is running).",
+        ["Status_AutoScreenshotEnabledFormat"] = "Automatic screenshot enabled (every {0}, while any game is running).",
         ["Status_AutoScreenshotDisabled"] = "Automatic screenshot disabled.",
         ["Status_ApiKeySaved"] = "SteamGridDB API key saved.",
         ["Status_AllCoveredGamesHaveCover"] = "All eligible games already have a cover.",
@@ -412,6 +430,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_ScreenshotFailedFormat"] = "Couldn't capture the window for '{0}'.",
         ["Status_AutoScreenshotSavedFormat"] = "Automatic screenshot of '{0}' saved.",
         ["Status_AutoScreenshotFallbackGameName"] = "game",
+        ["Status_AutoScreenshotAutoDisabledFormat"] = "Automatic screenshots of '{0}' disabled: couldn't find the game's window.",
+        ["Status_AutoScreenshotStaleWarningFormat"] = "The last automatic captures of '{0}' came out identical — the capture may be stuck on the same frame.",
         ["Status_ScanningGames"] = "Looking for installed games...",
         ["Status_GamesFoundFormat"] = "{0} game(s) found.",
         ["Status_GameAddedFormat"] = "'{0}' added to the library.",

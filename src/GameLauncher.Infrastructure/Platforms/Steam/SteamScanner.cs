@@ -105,17 +105,35 @@ public class SteamScanner : IPlatformScanner
     }
 
     /// <summary>
+    /// Executáveis auxiliares comuns que às vezes ficam maiores (em bytes)
+    /// que o jogo de verdade -- ex.: o crash handler do Unity já foi visto
+    /// maior que o .exe de um demo pequeno, fazendo a heurística de "maior
+    /// arquivo" escolher errado (o jogo aí não tem janela pra rastrear/
+    /// tirar screenshot, mesmo rodando de verdade).
+    /// </summary>
+    private static readonly string[] NonGameExecutableNameFragments =
+    [
+        "unins",                // instalador/desinstalador
+        "unitycrashhandler",    // crash handler do Unity (UnityCrashHandler32/64.exe)
+        "crashreportclient",    // crash handler do Unreal Engine
+        "crashpad_handler",     // crash handler do Chromium Embedded Framework (comum em launchers in-game)
+        "vcredist", "vc_redist", "dxsetup", "dotnetfx", // instaladores de runtime redistribuídos junto do jogo
+    ];
+
+    /// <summary>
     /// Heurística simples: o maior .exe na raiz da pasta de instalação
+    /// (que não seja um instalador/crash handler/redist conhecido)
     /// costuma ser o executável principal do jogo. Não é infalível, mas
     /// cobre a maioria dos casos sem precisar de uma base de dados externa.
     /// </summary>
-    private static string? FindLikelyExecutable(string installDir)
+    internal static string? FindLikelyExecutable(string installDir)
     {
         if (!Directory.Exists(installDir))
             return null;
 
         return Directory.EnumerateFiles(installDir, "*.exe", SearchOption.TopDirectoryOnly)
-            .Where(f => !Path.GetFileName(f).Contains("unins", StringComparison.OrdinalIgnoreCase))
+            .Where(f => !NonGameExecutableNameFragments.Any(fragment =>
+                Path.GetFileName(f).Contains(fragment, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(f => new FileInfo(f).Length)
             .FirstOrDefault();
     }

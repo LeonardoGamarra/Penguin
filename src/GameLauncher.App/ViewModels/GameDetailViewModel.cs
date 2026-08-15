@@ -66,6 +66,15 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     public RelayCommand RemoveCommand { get; }
     public RelayCommand BackCommand { get; }
     public RelayCommand RefreshDescriptionCommand { get; }
+    public RelayCommand ToggleAutoScreenshotCommand { get; }
+    public RelayCommand DismissAutoScreenshotStaleWarningCommand { get; }
+
+    /// <summary>Texto explicando por que a captura automática está desativada -- vazio quando está ativada (ver Game.AutoScreenshotDisabledReason).</summary>
+    public string AutoScreenshotStatusText => Game.AutoScreenshotEnabled
+        ? Loc.Instance["Detail_AutoScreenshotEnabledStatus"]
+        : Loc.Instance[Game.Game.AutoScreenshotDisabledReason == "Manual"
+            ? "Detail_AutoScreenshotDisabledManual"
+            : "Detail_AutoScreenshotDisabledNoWindow"];
 
     public IReadOnlyList<ScreenshotThumbnailViewModel> Screenshots { get; }
     public bool HasScreenshots => Screenshots.Count > 0;
@@ -189,6 +198,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         {
             if (e.PropertyName == nameof(GameViewModel.TotalPlaytimeFormatted))
                 PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
+            else if (e.PropertyName is nameof(GameViewModel.AutoScreenshotEnabled) or nameof(GameViewModel.AutoScreenshotDisabledReason) or nameof(GameViewModel.AutoScreenshotStaleWarning))
+                RaisePropertyChanged(nameof(AutoScreenshotStatusText));
         };
         Game.PropertyChanged += _gamePropertyChangedHandler;
 
@@ -214,6 +225,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         RemoveCommand = new RelayCommand(remove);
         BackCommand = new RelayCommand(back);
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());
+        ToggleAutoScreenshotCommand = new RelayCommand(ToggleAutoScreenshot);
+        DismissAutoScreenshotStaleWarningCommand = new RelayCommand(DismissAutoScreenshotStaleWarning);
 
         // Cacheada localmente desde a primeira busca (ver
         // Game.DescriptionFetchedAt): se já foi buscada há menos de 1 dia
@@ -357,5 +370,40 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         CampaignEndedAtFormatted = string.Empty;
         CampaignPlaytimeFormatted = string.Empty;
         CampaignChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Liga/desliga a captura automática deste jogo pela página de
+    /// detalhes -- diferente de uma desativação sozinha pelo scheduler
+    /// (motivo "NoWindow"), essa fica marcada como "Manual". Reativar
+    /// também limpa o aviso de frame travado (ver AutoScreenshotStaleWarning):
+    /// o usuário está decidindo de novo, não faz sentido o aviso antigo
+    /// continuar pendurado.
+    /// </summary>
+    private void ToggleAutoScreenshot()
+    {
+        var enable = !Game.Game.AutoScreenshotEnabled;
+        Game.Game.AutoScreenshotEnabled = enable;
+        Game.Game.AutoScreenshotDisabledReason = enable ? null : "Manual";
+        _gameRepository.SetAutoScreenshotEnabled(Game.Game.Id, enable, enable ? null : "Manual");
+
+        if (enable && Game.Game.AutoScreenshotStaleWarning)
+        {
+            Game.Game.AutoScreenshotStaleWarning = false;
+            _gameRepository.SetAutoScreenshotStaleWarning(Game.Game.Id, warning: false);
+        }
+
+        Game.RefreshAutoScreenshotState();
+    }
+
+    /// <summary>Descarta o aviso de "frame possivelmente travado" sem mexer em AutoScreenshotEnabled -- a captura automática continua tentando normalmente.</summary>
+    private void DismissAutoScreenshotStaleWarning()
+    {
+        if (!Game.Game.AutoScreenshotStaleWarning)
+            return;
+
+        Game.Game.AutoScreenshotStaleWarning = false;
+        _gameRepository.SetAutoScreenshotStaleWarning(Game.Game.Id, warning: false);
+        Game.RefreshAutoScreenshotState();
     }
 }

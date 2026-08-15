@@ -113,6 +113,17 @@ da sua jornada pelos jogos.
   fora" no visualizador de imagens padrão do Windows. Recarrega sozinha
   toda vez que a aba é aberta, então screenshots tiradas com o app
   rodando aparecem sem precisar reiniciar.
+- ✅ **Detecção automática de captura quebrada, por jogo**: o
+  `AutoScreenshotScheduler` acompanha o resultado de cada tentativa
+  automática. Se não conseguir achar a janela do jogo em 3 tentativas
+  seguidas (ex.: launcher manual cujo processo real roda num filho
+  separado), desativa a captura automática sozinho só pra aquele jogo
+  (a manual, F9, continua funcionando) e avisa na barra de status. Se as
+  últimas 3 capturas automáticas saírem com conteúdo idêntico (sinal de
+  frame travado — ver nota de fullscreen exclusivo abaixo), mostra um
+  aviso na página do jogo em vez de desativar sozinho (mais fácil dar
+  falso positivo numa tela naturalmente parada). Os dois estados ficam
+  visíveis e reversíveis na página de detalhes do jogo.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 

@@ -81,6 +81,9 @@ public static class DatabaseInitializer
         AddColumnIfMissing(connection, table: "games", column: "description_fetched_at", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "cover_art_checked_at", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "description_language", definition: "TEXT");
+        AddColumnIfMissing(connection, table: "games", column: "auto_screenshot_enabled", definition: "INTEGER NOT NULL DEFAULT 1");
+        AddColumnIfMissing(connection, table: "games", column: "auto_screenshot_disabled_reason", definition: "TEXT");
+        AddColumnIfMissing(connection, table: "games", column: "auto_screenshot_stale_warning", definition: "INTEGER NOT NULL DEFAULT 0");
     }
 
     /// <summary>
