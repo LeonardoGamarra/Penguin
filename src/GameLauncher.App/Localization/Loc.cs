@@ -138,6 +138,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Detail_CampaignEndedAtFormat"] = "Fim da campanha: {0}",
         ["Detail_CampaignPlaytimeFormat"] = "Tempo até zerar: {0}",
 
+        ["Detail_AutoScreenshotEnabledStatus"] = "Screenshots automáticas: ativadas",
+        ["Detail_AutoScreenshotDisabledManual"] = "Screenshots automáticas: desativadas por você",
+        ["Detail_AutoScreenshotDisabledNoWindow"] = "Screenshots automáticas: desativadas automaticamente (não foi possível encontrar a janela do jogo em tentativas seguidas)",
+        ["Detail_AutoScreenshotEnable"] = "Reativar screenshots automáticas",
+        ["Detail_AutoScreenshotDisable"] = "Desativar screenshots automáticas",
+        ["Detail_AutoScreenshotStaleWarning"] = "As últimas capturas automáticas saíram idênticas — pode ser o modo tela cheia exclusiva travando a captura no mesmo frame (veja o README). A captura manual (F9) continua funcionando normalmente.",
+        ["Detail_AutoScreenshotStaleWarningDismiss"] = "Entendi, dispensar aviso",
+
         // Diálogos (arquivo/confirmação)
         ["Dialog_SelectExecutable"] = "Selecione o executável do jogo",
         ["Dialog_ExecutableFilter"] = "Executáveis (*.exe)|*.exe",
@@ -224,6 +232,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_ScreenshotFailedFormat"] = "Não consegui capturar a janela de '{0}'.",
         ["Status_AutoScreenshotSavedFormat"] = "Screenshot automático de '{0}' salvo.",
         ["Status_AutoScreenshotFallbackGameName"] = "jogo",
+        ["Status_AutoScreenshotAutoDisabledFormat"] = "Screenshots automáticas de '{0}' desativadas: não foi possível encontrar a janela do jogo.",
+        ["Status_AutoScreenshotStaleWarningFormat"] = "As últimas capturas automáticas de '{0}' saíram idênticas — a captura pode estar travada no mesmo frame.",
         ["Status_ScanningGames"] = "Procurando jogos instalados...",
         ["Status_GamesFoundFormat"] = "{0} jogo(s) encontrado(s).",
         ["Status_GameAddedFormat"] = "'{0}' adicionado à biblioteca.",
@@ -326,6 +336,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Detail_CampaignEndedAtFormat"] = "Campaign ended: {0}",
         ["Detail_CampaignPlaytimeFormat"] = "Time to finish: {0}",
 
+        ["Detail_AutoScreenshotEnabledStatus"] = "Automatic screenshots: enabled",
+        ["Detail_AutoScreenshotDisabledManual"] = "Automatic screenshots: disabled by you",
+        ["Detail_AutoScreenshotDisabledNoWindow"] = "Automatic screenshots: disabled automatically (couldn't find the game's window in several attempts in a row)",
+        ["Detail_AutoScreenshotEnable"] = "Re-enable automatic screenshots",
+        ["Detail_AutoScreenshotDisable"] = "Disable automatic screenshots",
+        ["Detail_AutoScreenshotStaleWarning"] = "The last automatic captures came out identical — this may be exclusive fullscreen mode locking the capture to the same frame (see the README). Manual capture (F9) still works normally.",
+        ["Detail_AutoScreenshotStaleWarningDismiss"] = "Got it, dismiss warning",
+
         // Dialogs (file/confirmation)
         ["Dialog_SelectExecutable"] = "Select the game's executable",
         ["Dialog_ExecutableFilter"] = "Executables (*.exe)|*.exe",
@@ -412,6 +430,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_ScreenshotFailedFormat"] = "Couldn't capture the window for '{0}'.",
         ["Status_AutoScreenshotSavedFormat"] = "Automatic screenshot of '{0}' saved.",
         ["Status_AutoScreenshotFallbackGameName"] = "game",
+        ["Status_AutoScreenshotAutoDisabledFormat"] = "Automatic screenshots of '{0}' disabled: couldn't find the game's window.",
+        ["Status_AutoScreenshotStaleWarningFormat"] = "The last automatic captures of '{0}' came out identical — the capture may be stuck on the same frame.",
         ["Status_ScanningGames"] = "Looking for installed games...",
         ["Status_GamesFoundFormat"] = "{0} game(s) found.",
         ["Status_GameAddedFormat"] = "'{0}' added to the library.",

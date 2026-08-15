@@ -66,7 +66,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -82,7 +82,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -142,6 +142,33 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetAutoScreenshotEnabled(Guid id, bool enabled, string? reason)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET auto_screenshot_enabled = $enabled, auto_screenshot_disabled_reason = $reason WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);
+
+        command.ExecuteNonQuery();
+    }
+
+    public void SetAutoScreenshotStaleWarning(Guid id, bool warning)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET auto_screenshot_stale_warning = $warning WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$warning", warning ? 1 : 0);
+
+        command.ExecuteNonQuery();
+    }
+
     private static Game ReadGame(SqliteDataReader reader) => new()
     {
         Id = Guid.Parse(reader.GetString(0)),
@@ -157,5 +184,8 @@ public class GameRepository : IGameRepository
         DescriptionFetchedAt = reader.IsDBNull(10) ? null : SqliteDateTime.ParseUtc(reader.GetString(10)),
         CoverArtCheckedAt = reader.IsDBNull(11) ? null : SqliteDateTime.ParseUtc(reader.GetString(11)),
         DescriptionLanguage = reader.IsDBNull(12) ? null : reader.GetString(12),
+        AutoScreenshotEnabled = reader.GetInt64(13) != 0,
+        AutoScreenshotDisabledReason = reader.IsDBNull(14) ? null : reader.GetString(14),
+        AutoScreenshotStaleWarning = reader.GetInt64(15) != 0,
     };
 }

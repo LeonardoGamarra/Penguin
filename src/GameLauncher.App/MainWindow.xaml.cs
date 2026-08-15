@@ -252,7 +252,7 @@ public partial class MainWindow : Window
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Screenshots");
         var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
-        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService);
+        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var settingsFilePath = System.IO.Path.Combine(

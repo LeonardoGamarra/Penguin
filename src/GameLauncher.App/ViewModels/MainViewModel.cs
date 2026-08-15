@@ -337,6 +337,7 @@ public class MainViewModel : ObservableObject
             launcher.LaunchStatusChanged += OnLaunchStatusChanged;
 
         _autoScreenshotScheduler.ScreenshotCaptured += OnAutoScreenshotCaptured;
+        _autoScreenshotScheduler.AutoScreenshotStateChanged += OnAutoScreenshotStateChanged;
 
         // Atualiza a biblioteca já na inicialização, não só quando o
         // usuário clica manualmente — RefreshLibrary() já cuida de
@@ -536,6 +537,30 @@ public class MainViewModel : ObservableObject
         {
             var vm = Games.FirstOrDefault(g => g.Game.Id == screenshot.GameId);
             StatusMessage = Loc.Instance.Format("Status_AutoScreenshotSavedFormat", vm?.Name ?? Loc.Instance["Status_AutoScreenshotFallbackGameName"]);
+        });
+    }
+
+    /// <summary>
+    /// Reflete na UI uma desativação automática (falha em achar janela) ou
+    /// uma mudança no aviso de "frame travado" detectada pelo scheduler --
+    /// ver AutoScreenshotScheduler.AutoScreenshotStateChanged. A página de
+    /// detalhes, se estiver aberta para esse jogo, se atualiza sozinha (ela
+    /// escuta o PropertyChanged do próprio GameViewModel).
+    /// </summary>
+    private void OnAutoScreenshotStateChanged(object? sender, (Game Game, AutoScreenshotStateChangeKind Kind) e)
+    {
+        RunOnUiThread(() =>
+        {
+            var vm = Games.FirstOrDefault(g => g.Game.Id == e.Game.Id);
+            vm?.RefreshAutoScreenshotState();
+
+            var name = vm?.Name ?? Loc.Instance["Status_AutoScreenshotFallbackGameName"];
+            StatusMessage = e.Kind switch
+            {
+                AutoScreenshotStateChangeKind.AutoDisabledNoWindow => Loc.Instance.Format("Status_AutoScreenshotAutoDisabledFormat", name),
+                AutoScreenshotStateChangeKind.StaleWarningRaised => Loc.Instance.Format("Status_AutoScreenshotStaleWarningFormat", name),
+                _ => StatusMessage,
+            };
         });
     }
 

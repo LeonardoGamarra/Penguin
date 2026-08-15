@@ -68,4 +68,32 @@ public class Game
     /// capas faltando" ignora essa marca e tenta de novo mesmo assim.
     /// </summary>
     public DateTime? CoverArtCheckedAt { get; set; }
+
+    /// <summary>
+    /// Se falso, a captura automática (por intervalo) pula esse jogo — a
+    /// manual (F9) continua funcionando normalmente. Começa true pra todo
+    /// jogo; vira false sozinho quando o AutoScreenshotScheduler detecta
+    /// falhas seguidas ao tentar capturar (ver AutoScreenshotDisabledReason),
+    /// ou quando o usuário desativa manualmente na página do jogo.
+    /// </summary>
+    public bool AutoScreenshotEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Motivo de AutoScreenshotEnabled ter virado false — null quando está
+    /// ativado. "NoWindow" quando foi o próprio app que desativou sozinho
+    /// (não conseguiu achar a janela do jogo em tentativas seguidas);
+    /// "Manual" quando foi o usuário que desativou pela página do jogo.
+    /// Só serve pra exibir o motivo certo na UI.
+    /// </summary>
+    public string? AutoScreenshotDisabledReason { get; set; }
+
+    /// <summary>
+    /// True quando as últimas capturas automáticas desse jogo saíram
+    /// idênticas entre si — sinal de que a captura pode estar "presa" no
+    /// mesmo frame (limitação conhecida em fullscreen exclusivo, ver
+    /// README). Diferente de AutoScreenshotEnabled: é só um aviso, a
+    /// captura continua tentando — o usuário decide se quer desativar.
+    /// Some sozinho assim que uma captura sair diferente da anterior.
+    /// </summary>
+    public bool AutoScreenshotStaleWarning { get; set; }
 }

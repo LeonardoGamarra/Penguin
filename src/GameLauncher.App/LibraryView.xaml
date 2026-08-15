@@ -254,6 +254,24 @@
                                             <TextBlock Text="{Binding CampaignPlaytimeLabel}" FontSize="13" Foreground="#AAAAAA" Margin="0,4,0,0"
                                                        Visibility="{Binding IsCampaignCompleted, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
+
+                                        <!-- Screenshots automáticas: estado atual (ativado / desativado manual ou
+                                             sozinho / aviso de frame travado) + botões pra reagir. -->
+                                        <StackPanel Margin="0,18,0,0">
+                                            <TextBlock Text="{Binding AutoScreenshotStatusText}" FontSize="13" TextWrapping="Wrap" Foreground="#AAAAAA"/>
+                                            <Button Content="{Binding Game.AutoScreenshotToggleText}" Command="{Binding ToggleAutoScreenshotCommand}"
+                                                    Background="Transparent" Foreground="#3B82F6" FontSize="13" Padding="0"
+                                                    BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+
+                                            <StackPanel Margin="0,10,0,0" Visibility="{Binding Game.AutoScreenshotStaleWarning, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="{Binding Path=[Detail_AutoScreenshotStaleWarning], Source={x:Static loc:Loc.Instance}}"
+                                                           FontSize="12" TextWrapping="Wrap" Foreground="#E0A030"/>
+                                                <Button Content="{Binding Path=[Detail_AutoScreenshotStaleWarningDismiss], Source={x:Static loc:Loc.Instance}}"
+                                                        Command="{Binding DismissAutoScreenshotStaleWarningCommand}"
+                                                        Background="Transparent" Foreground="#3B82F6" FontSize="12" Padding="0"
+                                                        BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left">
