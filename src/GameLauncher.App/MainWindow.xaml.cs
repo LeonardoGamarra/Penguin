@@ -261,7 +261,10 @@ public partial class MainWindow : Window
         var screenshotsRootDirectory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Screenshots");
-        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
+        // EXPERIMENTAL (branch de teste, ver WgcScreenshotCapturer): trocado
+        // de GdiScreenshotCapturer pra validar a captura via Windows.Graphics.Capture
+        // antes de decidir migrar isso pra main de vez.
+        var screenshotService = new GameScreenshotService(new WgcScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService);
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 

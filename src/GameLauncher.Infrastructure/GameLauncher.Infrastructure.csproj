@@ -1,7 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Versão "com número" (não só "-windows") de propósito: é isso que
+         faz o SDK projetar automaticamente as APIs WinRT do Windows
+         (Windows.Graphics.Capture, Direct3D11, ...) sem precisar de NuGet
+         à parte: usado pelo WgcScreenshotCapturer (experimental, ver
+         comentário na classe). 19041 = Windows 10 2004, versão mínima que
+         tem a API de captura de janela específica (não só monitor inteiro). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>GameLauncher.Infrastructure</RootNamespace>
