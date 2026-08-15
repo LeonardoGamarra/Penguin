@@ -24,12 +24,47 @@ namespace GameLauncher.Infrastructure.Screenshots;
 ///
 /// Windows.Graphics.Capture (a mesma API usada pelo Xbox Game Bar/
 /// Ferramenta de Captura) lê o frame renderizado de verdade via uma
-/// sessão de captura com Direct3D11, contornando esse problema de raiz.
-/// Em troca, exige integração COM/WinRT (criação manual de dispositivo
-/// Direct3D11 e da sessão de captura) em vez de uma chamada GDI simples.
+/// sessão de captura com Direct3D11, contornando esse problema de raiz --
+/// só que MEIO contorna: capturar POR JANELA (GraphicsCaptureItem.CreateForWindow)
+/// AINDA passa pelo mesmo redirecionamento do DWM que causa a staleness
+/// do BitBlt, e na prática (confirmado com Minecraft de verdade) trazia o
+/// mesmo sintoma -- print sempre igual ao último momento de transição de
+/// estado da janela. Capturar POR MONITOR (CreateForMonitor) lê o buffer
+/// final composto de verdade, sempre em dia, então a captura agora é do
+/// monitor inteiro e recortada (via BitmapEncoder.BitmapTransform.Bounds)
+/// só na área de tela ocupada pela janela do jogo.
 /// </summary>
 public class WgcScreenshotCapturer : IScreenshotCapturer
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    private const uint MonitorDefaultToNearest = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public Rect Monitor;
+        public Rect WorkArea;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MonitorInfo info);
+
     public bool CaptureWindow(IntPtr windowHandle, string outputFilePath)
     {
         try
@@ -61,7 +96,39 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
             return false;
         }
 
-        var item = CreateCaptureItemForWindow(windowHandle);
+        if (!GetWindowRect(windowHandle, out var windowRect))
+        {
+            FileLogger.Log($"[WgcScreenshotCapturer] GetWindowRect falhou pro handle {windowHandle}.");
+            return false;
+        }
+
+        var monitorHandle = MonitorFromWindow(windowHandle, MonitorDefaultToNearest);
+        var monitorInfo = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitorHandle, ref monitorInfo))
+        {
+            FileLogger.Log($"[WgcScreenshotCapturer] GetMonitorInfo falhou pro handle {windowHandle}.");
+            return false;
+        }
+
+        // Coordenadas da janela relativas ao monitor (a imagem capturada
+        // representa só aquele monitor, começando em (0,0) -- não a área
+        // de trabalho virtual inteira).
+        var cropX = windowRect.Left - monitorInfo.Monitor.Left;
+        var cropY = windowRect.Top - monitorInfo.Monitor.Top;
+        var cropWidth = windowRect.Right - windowRect.Left;
+        var cropHeight = windowRect.Bottom - windowRect.Top;
+        var monitorWidth = monitorInfo.Monitor.Right - monitorInfo.Monitor.Left;
+        var monitorHeight = monitorInfo.Monitor.Bottom - monitorInfo.Monitor.Top;
+
+        // Clampa contra os limites do monitor -- uma janela parcialmente
+        // fora da tela (ou um cálculo de borda arredondado) não pode gerar
+        // um recorte que estoura o tamanho da imagem capturada.
+        cropX = Math.Clamp(cropX, 0, Math.Max(0, monitorWidth - 1));
+        cropY = Math.Clamp(cropY, 0, Math.Max(0, monitorHeight - 1));
+        cropWidth = Math.Clamp(cropWidth, 1, monitorWidth - cropX);
+        cropHeight = Math.Clamp(cropHeight, 1, monitorHeight - cropY);
+
+        var item = CreateCaptureItemForMonitor(monitorHandle);
 
         using var d3dDevice = CreateDirect3DDevice();
         using var framePool = Direct3D11CaptureFramePool.CreateFreeThreaded(
@@ -103,6 +170,15 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
 
             var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, randomAccessStream);
             encoder.SetSoftwareBitmap(softwareBitmap);
+            // Recorta a captura do monitor inteiro só pra área de tela que
+            // a janela do jogo ocupa -- ver cálculo de cropX/Y/Width/Height acima.
+            encoder.BitmapTransform.Bounds = new BitmapBounds
+            {
+                X = (uint)cropX,
+                Y = (uint)cropY,
+                Width = (uint)cropWidth,
+                Height = (uint)cropHeight,
+            };
             await encoder.FlushAsync();
         }
 
@@ -144,7 +220,7 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
     [DllImport("combase.dll", PreserveSig = false)]
     private static extern void WindowsDeleteString(IntPtr hstring);
 
-    private static GraphicsCaptureItem CreateCaptureItemForWindow(IntPtr hwnd)
+    private static GraphicsCaptureItem CreateCaptureItemForMonitor(IntPtr hMonitor)
     {
         const string classId = "Windows.Graphics.Capture.GraphicsCaptureItem";
         WindowsCreateString(classId, classId.Length, out var classIdHandle);
@@ -156,11 +232,11 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
             {
                 var interop = (IGraphicsCaptureItemInterop)Marshal.GetTypedObjectForIUnknown(factoryPointer, typeof(IGraphicsCaptureItemInterop));
                 // typeof(GraphicsCaptureItem).GUID (a "assinatura" WinRT
-                // gerada pelo CsWinRT) NÃO é o mesmo IID que CreateForWindow
+                // gerada pelo CsWinRT) NÃO é o mesmo IID que CreateForMonitor
                 // espera aqui -- precisa do IID de verdade da interface COM
                 // padrão IGraphicsCaptureItem (fixo, documentado pela API).
                 var itemGuid = new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760");
-                Marshal.ThrowExceptionForHR(interop.CreateForWindow(hwnd, ref itemGuid, out var itemPointer));
+                Marshal.ThrowExceptionForHR(interop.CreateForMonitor(hMonitor, ref itemGuid, out var itemPointer));
                 try
                 {
                     return MarshalInspectable<GraphicsCaptureItem>.FromAbi(itemPointer);
