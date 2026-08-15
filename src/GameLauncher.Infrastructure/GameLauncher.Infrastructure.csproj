@@ -5,9 +5,12 @@
          faz o SDK projetar automaticamente as APIs WinRT do Windows
          (Windows.Graphics.Capture, Direct3D11, ...) sem precisar de NuGet
          à parte: usado pelo WgcScreenshotCapturer (experimental, ver
-         comentário na classe). 19041 = Windows 10 2004, versão mínima que
-         tem a API de captura de janela específica (não só monitor inteiro). -->
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+         comentário na classe). 22621 = Windows 11 22H2, versão mínima que
+         expõe GraphicsCaptureSession.IsBorderRequired (desliga a borda
+         amarela de "isso está sendo capturado"). SupportedOSPlatformVersion
+         continua mais baixo, então em Windows mais antigos essa chamada
+         específica falha em silêncio (try/catch) mas o resto funciona. -->
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

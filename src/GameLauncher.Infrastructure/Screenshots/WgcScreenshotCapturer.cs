@@ -48,6 +48,16 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
 
+    // GetWindowRect inclui uma borda invisível de redimensionamento que o
+    // Windows adiciona à volta de janelas normais desde o Vista/Aero --
+    // maior que a área realmente visível na tela. DWMWA_EXTENDED_FRAME_BOUNDS
+    // devolve o retângulo "de verdade" (o que aparece na tela), que é o
+    // que precisamos pra recortar certinho.
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out Rect pvAttribute, int cbAttribute);
+
+    private const int DwmwaExtendedFrameBounds = 9;
+
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
 
@@ -96,9 +106,10 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
             return false;
         }
 
-        if (!GetWindowRect(windowHandle, out var windowRect))
+        if (DwmGetWindowAttribute(windowHandle, DwmwaExtendedFrameBounds, out var windowRect, Marshal.SizeOf<Rect>()) != 0
+            && !GetWindowRect(windowHandle, out windowRect))
         {
-            FileLogger.Log($"[WgcScreenshotCapturer] GetWindowRect falhou pro handle {windowHandle}.");
+            FileLogger.Log($"[WgcScreenshotCapturer] Não consegui ler os limites da janela (handle {windowHandle}).");
             return false;
         }
 
@@ -145,6 +156,22 @@ public class WgcScreenshotCapturer : IScreenshotCapturer
         };
 
         using var session = framePool.CreateCaptureSession(item);
+
+        // O Windows desenha uma borda amarela ao redor do que está sendo
+        // capturado via Windows.Graphics.Capture (indicador de privacidade,
+        // Windows 11 22H2+) -- horrível de aparecer no meio de uma
+        // gameplay pro screenshot automático. IsBorderRequired não existe
+        // em Windows mais antigos; falha em silêncio nesse caso (a borda
+        // aparece, mas a captura continua funcionando normalmente).
+        try
+        {
+            session.IsBorderRequired = false;
+        }
+        catch (Exception ex)
+        {
+            FileLogger.Log($"[WgcScreenshotCapturer] Não consegui desligar a borda de captura (Windows antigo?): {ex.GetType().Name}: {ex.Message}");
+        }
+
         session.StartCapture();
 
         var timeoutTask = Task.Delay(TimeSpan.FromSeconds(3));
