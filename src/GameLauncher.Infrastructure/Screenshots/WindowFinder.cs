@@ -39,15 +39,22 @@ internal static class WindowFinder
         public int Bottom;
     }
 
+    /// <summary>Atalho pra um processo só -- ver overload que recebe vários.</summary>
+    public static IntPtr FindLargestVisibleWindow(int processId) =>
+        FindLargestVisibleWindow(new HashSet<int> { processId });
+
     /// <summary>
     /// Varre TODAS as janelas top-level do Windows e devolve a maior
-    /// visível pertencente ao processo indicado (sem dono -- ignora
-    /// popups/tooltips/diálogos filhos, que dariam a área errada). Área
-    /// "maior" em vez de "primeira encontrada" porque a janela de jogo de
-    /// verdade quase sempre é a maior das janelas de um processo assim
-    /// que ele está rodando em tela cheia (janela/borderless).
+    /// visível pertencente a QUALQUER um dos processos indicados (sem
+    /// dono -- ignora popups/tooltips/diálogos filhos, que dariam a área
+    /// errada). Área "maior" em vez de "primeira encontrada" porque a
+    /// janela de jogo de verdade quase sempre é a maior das janelas
+    /// candidatas. Aceita vários processos porque alguns launchers (ex.:
+    /// o Minecraft Launcher oficial) continuam rodando em segundo plano
+    /// depois de abrir o jogo de verdade num processo FILHO separado --
+    /// ver GameScreenshotService/ProcessTree.
     /// </summary>
-    public static IntPtr FindLargestVisibleWindow(int processId)
+    public static IntPtr FindLargestVisibleWindow(IReadOnlyCollection<int> processIds)
     {
         var best = IntPtr.Zero;
         long bestArea = 0;
@@ -55,7 +62,7 @@ internal static class WindowFinder
         EnumWindows((hWnd, _) =>
         {
             GetWindowThreadProcessId(hWnd, out var windowProcessId);
-            if (windowProcessId != (uint)processId)
+            if (!processIds.Contains((int)windowProcessId))
                 return true;
 
             if (GetWindow(hWnd, GwOwner) != IntPtr.Zero)
