@@ -510,12 +510,17 @@ public class MainViewModel : ObservableObject
     /// nunca checados ou checados há mais de <see cref="CoverArtRecheckInterval"/>,
     /// senão bateria na SteamGridDB/CDN toda vez à toa.
     /// </param>
-    private void FetchMissingCoverArt(bool announceWhenNothingToDo = true, bool forceRetry = false)
+    /// <param name="scope">
+    /// Em quais jogos procurar -- todos os carregados (padrão, null) ou um
+    /// subconjunto específico (ex.: só o jogo recém-adicionado manualmente,
+    /// ver AddManualGame). O resto da lógica/filtros não muda.
+    /// </param>
+    private void FetchMissingCoverArt(bool announceWhenNothingToDo = true, bool forceRetry = false, IEnumerable<GameViewModel>? scope = null)
     {
         var hasApiKey = !string.IsNullOrWhiteSpace(SteamGridDbApiKey);
         var staleThreshold = DateTime.UtcNow - CoverArtRecheckInterval;
 
-        var candidates = Games.Where(g =>
+        var candidates = (scope ?? Games).Where(g =>
             string.IsNullOrWhiteSpace(g.Game.CoverImagePath)
             && (forceRetry || g.Game.CoverArtCheckedAt is null || g.Game.CoverArtCheckedAt < staleThreshold));
         var targets = (hasApiKey ? candidates : candidates.Where(g => g.Game.Platform == Platform.Steam)).ToList();
@@ -727,6 +732,15 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = Loc.Instance.Format("Status_GameAddedFormat", name);
+
+        // Busca a capa só desse jogo (não precisa esperar o próximo
+        // "Atualizar biblioteca"/reabrir o app) -- só funciona de verdade
+        // com uma API key da SteamGridDB configurada, já que jogos manuais
+        // não têm AppId da Steam pro CDN gratuito consultar (ver
+        // FetchMissingCoverArt); sem key, silenciosamente não acha nada.
+        var addedGameViewModel = Games.FirstOrDefault(g => g.Game.Id == game.Id);
+        if (addedGameViewModel is not null)
+            FetchMissingCoverArt(announceWhenNothingToDo: false, scope: new[] { addedGameViewModel });
     }
 
     /// <summary>

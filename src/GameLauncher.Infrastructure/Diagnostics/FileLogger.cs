@@ -15,6 +15,15 @@ public static class FileLogger
 
     private static readonly object Lock = new();
 
+    /// <summary>
+    /// True depois da primeira escrita desta execução -- é o que faz o
+    /// arquivo ser sobrescrito (não acrescentado) uma única vez, logo no
+    /// primeiro Log() do processo, em vez de crescer pra sempre a cada
+    /// abertura do app. Dali em diante, dentro da mesma execução, os logs
+    /// seguintes continuam sendo acrescentados normalmente.
+    /// </summary>
+    private static bool _hasTruncatedThisRun;
+
     public static void Log(string message)
     {
         try
@@ -22,6 +31,13 @@ public static class FileLogger
             lock (Lock)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(LogFilePath)!);
+
+                if (!_hasTruncatedThisRun)
+                {
+                    File.WriteAllText(LogFilePath, string.Empty);
+                    _hasTruncatedThisRun = true;
+                }
+
                 File.AppendAllText(LogFilePath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}");
             }
         }

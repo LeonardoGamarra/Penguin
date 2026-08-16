@@ -28,6 +28,9 @@ public class MemoriesViewModel : ObservableObject
     public RelayCommand PreviousCommand { get; }
     public RelayCommand NextCommand { get; }
 
+    /// <summary>Botão "Atualizar" -- recarrega do banco na hora, sem precisar trocar de aba e voltar (que já recarrega sozinho, ver ShellViewModel).</summary>
+    public RelayCommand RefreshCommand { get; }
+
     private string _searchText = string.Empty;
     public string SearchText
     {
@@ -72,6 +75,7 @@ public class MemoriesViewModel : ObservableObject
         CloseViewerCommand = new RelayCommand(() => SelectedScreenshot = null);
         PreviousCommand = new RelayCommand(() => Navigate(-1));
         NextCommand = new RelayCommand(() => Navigate(1));
+        RefreshCommand = new RelayCommand(Refresh);
 
         Load();
     }
@@ -159,6 +163,17 @@ public class MemoriesViewModel : ObservableObject
         if (index >= 0 && newIndex >= 0 && newIndex < flat.Count)
             SelectedScreenshot = flat[newIndex];
     }
+
+    /// <summary>
+    /// Persiste a legenda (ou remove, se null/vazio) e atualiza a miniatura
+    /// no lugar -- sem recarregar tudo do banco, pra não perder o estado do
+    /// visualizador (se estiver aberto nessa mesma foto) nem a busca atual.
+    /// </summary>
+    public void SetCaption(MemoryScreenshotViewModel screenshot, string? caption)
+    {
+        _screenshotRepository.SetCaption(screenshot.ScreenshotId, caption);
+        screenshot.Caption = caption;
+    }
 }
 
 /// <summary>Todas as screenshots de um mesmo jogo, exibidas juntas na galeria.</summary>
@@ -178,8 +193,9 @@ public class GameMemoryGroupViewModel
 }
 
 /// <summary>Uma screenshot na galeria de Memórias -- miniatura pra grade, imagem em resolução maior (carregada só quando aberta) pro visualizador.</summary>
-public class MemoryScreenshotViewModel
+public class MemoryScreenshotViewModel : ObservableObject
 {
+    public Guid ScreenshotId { get; }
     public string FilePath { get; }
     public string GameName { get; }
     public DateTime TakenAtUtc { get; }
@@ -190,13 +206,29 @@ public class MemoryScreenshotViewModel
     /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
     public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
 
+    private string? _caption;
+    /// <summary>Legenda opcional escrita pelo usuário -- ver MemoriesViewModel.SetCaption (quem de fato persiste no banco; aqui é só o valor exibido).</summary>
+    public string? Caption
+    {
+        get => _caption;
+        set
+        {
+            SetField(ref _caption, value);
+            RaisePropertyChanged(nameof(HasCaption));
+        }
+    }
+
+    public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
+
     public MemoryScreenshotViewModel(Screenshot screenshot, string gameName)
     {
+        ScreenshotId = screenshot.Id;
         FilePath = screenshot.FilePath;
         GameName = gameName;
         TakenAtUtc = screenshot.TakenAt;
         TakenAtFormatted = screenshot.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
         Thumbnail = LoadImage(FilePath, decodePixelWidth: 320);
+        _caption = screenshot.Caption;
     }
 
     private static ImageSource? LoadImage(string filePath, int decodePixelWidth)

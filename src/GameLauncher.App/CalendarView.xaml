@@ -154,8 +154,51 @@
                            Margin="6,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
+
+        <!-- Miniatura de uma screenshot em "Lembranças do dia(s)": mesma
+             UI da galeria de Memórias (borda branca no hover, legenda numa
+             faixa escura no rodapé, clique esquerdo abre o visualizador,
+             clique direito oferece abrir por fora/local de armazenamento/
+             legendar). -->
+        <DataTemplate x:Key="CalendarMemoryThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
+            <Border Width="220" Height="124" Margin="0,0,10,10" ClipToBounds="True"
+                    BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
+                    ToolTip="{Binding TakenAtFormatted}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Border.InputBindings>
+                    <MouseBinding MouseAction="LeftClick"
+                                  Command="{Binding DataContext.OpenMemoryViewerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  CommandParameter="{Binding}"/>
+                </Border.InputBindings>
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryOpenExternallyClick"/>
+                        <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryOpenContainingFolderClick"/>
+                        <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryAddCaptionClick"/>
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <Grid>
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                    <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="6,4"
+                            Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding Caption}" Foreground="White" FontSize="11"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
+    <Grid>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24">
             <Grid Margin="0,0,0,20">
@@ -169,6 +212,7 @@
                     <Button Content="{Binding Path=[Calendar_Previous], Source={x:Static loc:Loc.Instance}}" Command="{Binding PreviousCommand}" Padding="10,6" Margin="20,0,0,0"/>
                     <Button Content="{Binding Path=[Calendar_Next], Source={x:Static loc:Loc.Instance}}" Command="{Binding NextCommand}" Padding="10,6" Margin="6,0,0,0"/>
                     <Button Content="{Binding Path=[Calendar_Today], Source={x:Static loc:Loc.Instance}}" Command="{Binding TodayCommand}" Margin="12,0,0,0"/>
+                    <Button Content="{Binding Path=[Calendar_Refresh], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshCommand}" Margin="6,0,0,0"/>
                 </StackPanel>
 
                 <ComboBox Grid.Column="1" Width="100" VerticalAlignment="Center"
@@ -341,7 +385,91 @@
                         <ItemsControl ItemsSource="{Binding FinishedGamesInPeriod}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
                     </StackPanel>
                 </Grid>
+
+                <!-- Lembranças do(s) dia(s)/mês(es) selecionado(s): screenshots
+                     do período, mesma UI da galeria de Memórias. Agrupadas
+                     por jogo (ordem alfabética) ou numa lista só (mais
+                     antiga/recente primeiro, sem nome do jogo), conforme
+                     SelectedMemoriesSortOption. -->
+                <StackPanel Margin="0,28,0,0" Visibility="{Binding HasMemoriesInPeriod, Converter={StaticResource BoolToVisibility}}">
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding MemoriesTitle}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <TextBlock Text="{Binding Path=[Calendar_MemoriesSortLabel], Source={x:Static loc:Loc.Instance}}"
+                                       VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
+                            <ComboBox Width="200" ItemsSource="{Binding MemoriesSortOptions}" SelectedItem="{Binding SelectedMemoriesSortOption}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding MemoriesInPeriod}" Visibility="{Binding IsMemoriesGroupedView, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:GameMemoryGroupViewModel}">
+                                <StackPanel Margin="0,0,0,20">
+                                    <TextBlock Text="{Binding GameName}" FontSize="14" FontWeight="Bold" Foreground="#CCCCCC" Margin="0,0,0,10"/>
+                                    <ItemsControl ItemsSource="{Binding Screenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Sem nome do jogo de propósito (ver pedido original);
+                         agrupada por dia ("Dia X de Mês") em vez de por jogo. -->
+                    <ItemsControl ItemsSource="{Binding MemoriesByDayInPeriod}" Visibility="{Binding IsMemoriesByDayView, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:CalendarMemoryDayGroupViewModel}">
+                                <StackPanel Margin="0,0,0,20">
+                                    <TextBlock Text="{Binding DayLabel}" FontSize="14" FontWeight="Bold" Foreground="#CCCCCC" Margin="0,0,0,10"/>
+                                    <ItemsControl ItemsSource="{Binding Screenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
+
+    <!-- Visualizador em tela cheia das screenshots de "Lembranças do(s)
+         dia(s)/mês(es)": mesma UI da galeria de Memórias (MemoriesView). -->
+    <Grid Background="#DD000000" Visibility="{Binding IsMemoryViewerOpen, Converter={StaticResource BoolToVisibility}}">
+        <Image Source="{Binding SelectedMemory.FullImage}" Stretch="Uniform" Margin="60,60,60,90"/>
+
+        <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
+                Background="#2D2D30" Command="{Binding CloseMemoryViewerCommand}"/>
+
+        <Button Content="◀" FontSize="20" Width="48" Height="48" Padding="0"
+                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"
+                Background="#2D2D30" Command="{Binding PreviousMemoryCommand}" IsEnabled="{Binding CanGoToPreviousMemory}"/>
+        <Button Content="▶" FontSize="20" Width="48" Height="48" Padding="0"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
+                Background="#2D2D30" Command="{Binding NextMemoryCommand}" IsEnabled="{Binding CanGoToNextMemory}"/>
+
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="80,0,80,24">
+            <TextBlock Text="{Binding SelectedMemory.Caption}" Foreground="White" FontSize="16"
+                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
+                       Visibility="{Binding SelectedMemory.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding SelectedMemory.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
+                <TextBlock Text="{Binding SelectedMemory.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+    </Grid>
 </UserControl>

@@ -13,4 +13,7 @@ public class Screenshot
     public required DateTime TakenAt { get; set; }
 
     public required string FilePath { get; set; }
+
+    /// <summary>Legenda opcional escrita pelo usuário -- null quando nunca foi definida (a maioria das screenshots).</summary>
+    public string? Caption { get; set; }
 }
