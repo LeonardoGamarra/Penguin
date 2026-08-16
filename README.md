@@ -232,3 +232,8 @@ dotnet test
    (tipo o "Game Capture" do OBS), bem mais invasivo que o resto do
    projeto. Enquanto isso, funciona normalmente em janela normal ou
    "tela cheia sem borda".
+3. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
+   legenda (já implementada): favoritar pra marcar os melhores momentos
+   sem precisar escrever nada, e tags pra organizar/filtrar por tema
+   (ex.: "boss fight", "paisagem", "bug engraçado") tanto na galeria de
+   Memórias quanto em "Lembranças do dia(s)/mês(es)" no Calendário.
