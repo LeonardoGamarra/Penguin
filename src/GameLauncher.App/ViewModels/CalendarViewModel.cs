@@ -18,6 +18,40 @@ public record CalendarViewModeOption(string Label, CalendarViewMode Mode)
     public override string ToString() => Label;
 }
 
+/// <summary>Como ordenar/agrupar "Lembranças do dia(s)/mês(es)" -- ver CalendarViewModel.ApplyMemoriesSort.</summary>
+public enum CalendarMemoriesSortOption
+{
+    /// <summary>Agrupada por dia (sem nome do jogo), dias em ordem crescente.</summary>
+    OldestFirst,
+
+    /// <summary>Agrupada por dia (sem nome do jogo), dias em ordem decrescente.</summary>
+    NewestFirst,
+
+    /// <summary>Agrupada por jogo, grupos em ordem alfabética pelo nome do jogo -- o padrão.</summary>
+    GameNameAlphabetical,
+}
+
+/// <summary>Item de exibição pro seletor de ordenação de "Lembranças do dia(s)/mês(es)".</summary>
+public record CalendarMemoriesSortOptionItem(string Label, CalendarMemoriesSortOption Value)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>Screenshots de um mesmo dia (calendário local), usadas nos modos "mais antigas/recentes" de Lembranças -- sem nome do jogo, só a data como cabeçalho ("Dia X de Mês").</summary>
+public class CalendarMemoryDayGroupViewModel
+{
+    public CalendarMemoryDayGroupViewModel(DateTime day, string dayLabel, IReadOnlyList<MemoryScreenshotViewModel> screenshots)
+    {
+        Day = day;
+        DayLabel = dayLabel;
+        Screenshots = screenshots;
+    }
+
+    public DateTime Day { get; }
+    public string DayLabel { get; }
+    public IReadOnlyList<MemoryScreenshotViewModel> Screenshots { get; }
+}
+
 /// <summary>
 /// Calendário de rotina gamer, com duas visões (Mês e Ano) que compartilham
 /// o mesmo painel de estatísticas do período selecionado -- em Mês a
@@ -39,6 +73,7 @@ public class CalendarViewModel : ObservableObject
     private readonly IGameRepository _gameRepository;
     private readonly ISessionRepository _sessionRepository;
     private readonly ICampaignRepository _campaignRepository;
+    private readonly IScreenshotRepository _screenshotRepository;
 
     /// <summary>
     /// Dias selecionados na visão Mês — sobrevive à troca de mês exibido de
@@ -72,8 +107,76 @@ public class CalendarViewModel : ObservableObject
     /// <summary>Jogos zerados no ano inteiro exibido — sempre visível na visão Ano, independente de seleção.</summary>
     public ObservableCollection<FinishedGameViewModel> YearFinishedGames { get; } = new();
 
-    /// <summary>Disparado sempre que a seleção muda — a view usa isso pra rolar até as estatísticas.</summary>
-    public event EventHandler? SelectionChanged;
+    /// <summary>
+    /// Todas as screenshots do período selecionado (dia(s) na visão Mês,
+    /// mês(es) na visão Ano), sem ordenar/agrupar ainda -- ApplyMemoriesSort
+    /// é quem distribui isso entre MemoriesInPeriod (agrupada por jogo) e
+    /// MemoriesByDayInPeriod (agrupada por dia) conforme SelectedMemoriesSortOption.
+    /// </summary>
+    private List<MemoryScreenshotViewModel> _allMemoriesInPeriod = new();
+
+    /// <summary>Screenshots do período agrupadas por jogo (ordem alfabética pelo nome) -- populada só quando SelectedMemoriesSortOption é GameNameAlphabetical.</summary>
+    public ObservableCollection<GameMemoryGroupViewModel> MemoriesInPeriod { get; } = new();
+
+    /// <summary>Screenshots do período agrupadas por dia, sem nome do jogo -- populada só quando SelectedMemoriesSortOption é OldestFirst/NewestFirst.</summary>
+    public ObservableCollection<CalendarMemoryDayGroupViewModel> MemoriesByDayInPeriod { get; } = new();
+
+    public bool HasMemoriesInPeriod => _allMemoriesInPeriod.Count > 0;
+    public bool IsMemoriesGroupedView => SelectedMemoriesSortOption.Value == CalendarMemoriesSortOption.GameNameAlphabetical;
+    public bool IsMemoriesByDayView => !IsMemoriesGroupedView;
+
+    private IReadOnlyList<CalendarMemoriesSortOptionItem> _memoriesSortOptions = null!;
+    public IReadOnlyList<CalendarMemoriesSortOptionItem> MemoriesSortOptions
+    {
+        get => _memoriesSortOptions;
+        private set => SetField(ref _memoriesSortOptions, value);
+    }
+
+    private CalendarMemoriesSortOptionItem _selectedMemoriesSortOption = null!;
+    public CalendarMemoriesSortOptionItem SelectedMemoriesSortOption
+    {
+        get => _selectedMemoriesSortOption;
+        set
+        {
+            SetField(ref _selectedMemoriesSortOption, value);
+            RaisePropertyChanged(nameof(IsMemoriesGroupedView));
+            RaisePropertyChanged(nameof(IsMemoriesByDayView));
+            ApplyMemoriesSort();
+        }
+    }
+
+    /// <summary>"Lembranças do dia/mês" (singular) ou "...dias/meses" (plural), conforme o modo e a quantidade selecionada.</summary>
+    public string MemoriesTitle => ViewMode == CalendarViewMode.Year
+        ? Loc.Instance[_selectedMonths.Count > 1 ? "Calendar_MemoriesTitleMonths" : "Calendar_MemoriesTitleMonth"]
+        : Loc.Instance[_selectedDates.Count > 1 ? "Calendar_MemoriesTitleDays" : "Calendar_MemoriesTitleDay"];
+
+    /// <summary>Comandos do visualizador em tela cheia das screenshots do período -- mesma ideia da galeria de Memórias (ver MemoriesViewModel).</summary>
+    public RelayCommand<MemoryScreenshotViewModel> OpenMemoryViewerCommand { get; }
+    public RelayCommand CloseMemoryViewerCommand { get; }
+    public RelayCommand PreviousMemoryCommand { get; }
+    public RelayCommand NextMemoryCommand { get; }
+
+    private MemoryScreenshotViewModel? _selectedMemory;
+    public MemoryScreenshotViewModel? SelectedMemory
+    {
+        get => _selectedMemory;
+        private set
+        {
+            SetField(ref _selectedMemory, value);
+            RaisePropertyChanged(nameof(IsMemoryViewerOpen));
+            RaisePropertyChanged(nameof(CanGoToPreviousMemory));
+            RaisePropertyChanged(nameof(CanGoToNextMemory));
+        }
+    }
+
+    public bool IsMemoryViewerOpen => SelectedMemory is not null;
+    public bool CanGoToPreviousMemory => SelectedMemory is not null && FlatMemoryIndexOf(SelectedMemory) > 0;
+    public bool CanGoToNextMemory => SelectedMemory is not null && FlatMemoryIndexOf(SelectedMemory) < FlatMemories.Count - 1;
+
+    /// <summary>Lista "achatada" pra navegação Anterior/Próxima do visualizador -- de onde ela vem depende do modo de ordenação ativo (ver IsMemoriesGroupedView).</summary>
+    private IReadOnlyList<MemoryScreenshotViewModel> FlatMemories => IsMemoriesGroupedView
+        ? MemoriesInPeriod.SelectMany(g => g.Screenshots).ToList()
+        : MemoriesByDayInPeriod.SelectMany(g => g.Screenshots).ToList();
 
     /// <summary>Cabeçalho dos dias da semana, segunda a domingo (mesma ordem da grade) — usado na visão Mês. Reconstruído a cada troca de idioma (ver ReloadLocalizedOptions).</summary>
     private IReadOnlyList<string> _weekdayHeaders = null!;
@@ -102,6 +205,7 @@ public class CalendarViewModel : ObservableObject
             RaisePropertyChanged(nameof(AverageLabel));
             RaisePropertyChanged(nameof(CountLabel));
             RaisePropertyChanged(nameof(ChartTitle));
+            RaisePropertyChanged(nameof(MemoriesTitle));
             ReloadPeriod();
         }
     }
@@ -119,6 +223,9 @@ public class CalendarViewModel : ObservableObject
     public RelayCommand PreviousCommand { get; }
     public RelayCommand NextCommand { get; }
     public RelayCommand TodayCommand { get; }
+
+    /// <summary>Botão "Atualizar" -- recarrega o período exibido do zero (mesmo caminho de Refresh(), chamado de fora quando algo relevante muda).</summary>
+    public RelayCommand RefreshCommand { get; }
 
     public string PeriodLabel => ViewMode switch
     {
@@ -205,14 +312,16 @@ public class CalendarViewModel : ObservableObject
     public bool HasFinishedGames => FinishedGamesInPeriod.Count > 0;
     public bool HasYearFinishedGames => YearFinishedGames.Count > 0;
 
-    public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository, ICampaignRepository campaignRepository)
+    public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository, ICampaignRepository campaignRepository, IScreenshotRepository screenshotRepository)
     {
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
         _campaignRepository = campaignRepository;
+        _screenshotRepository = screenshotRepository;
 
         ReloadLocalizedOptions();
         _selectedViewModeOption = ViewModeOptions[0];
+        _selectedMemoriesSortOption = MemoriesSortOptions.First(o => o.Value == CalendarMemoriesSortOption.GameNameAlphabetical);
 
         PreviousCommand = new RelayCommand(() => Navigate(-1));
         NextCommand = new RelayCommand(() => Navigate(1));
@@ -221,6 +330,11 @@ public class CalendarViewModel : ObservableObject
             _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
             ReloadPeriod();
         });
+        RefreshCommand = new RelayCommand(Refresh);
+        OpenMemoryViewerCommand = new RelayCommand<MemoryScreenshotViewModel>(s => SelectedMemory = s);
+        CloseMemoryViewerCommand = new RelayCommand(() => SelectedMemory = null);
+        PreviousMemoryCommand = new RelayCommand(() => NavigateMemory(-1));
+        NextMemoryCommand = new RelayCommand(() => NavigateMemory(1));
 
         _periodAnchor = AnchorFor(DateTime.Today, ViewMode);
         ReloadPeriod();
@@ -233,9 +347,12 @@ public class CalendarViewModel : ObservableObject
         Loc.Instance.LanguageChanged += (_, _) =>
         {
             var currentMode = ViewMode;
+            var currentSortOption = SelectedMemoriesSortOption.Value;
             ReloadLocalizedOptions();
             _selectedViewModeOption = ViewModeOptions.First(o => o.Mode == currentMode);
+            _selectedMemoriesSortOption = MemoriesSortOptions.First(o => o.Value == currentSortOption);
             RaisePropertyChanged(nameof(SelectedViewModeOption));
+            RaisePropertyChanged(nameof(SelectedMemoriesSortOption));
             // IsDayGridView/IsYearView não mudam de VALOR aqui (o modo
             // continua o mesmo, só a Label do option trocou de idioma),
             // mas os bindings de Visibility no XAML (grade do Mês vs.
@@ -248,6 +365,7 @@ public class CalendarViewModel : ObservableObject
             RaisePropertyChanged(nameof(AverageLabel));
             RaisePropertyChanged(nameof(CountLabel));
             RaisePropertyChanged(nameof(ChartTitle));
+            RaisePropertyChanged(nameof(MemoriesTitle));
             ReloadPeriod();
         };
     }
@@ -264,6 +382,12 @@ public class CalendarViewModel : ObservableObject
         {
             new CalendarViewModeOption(Loc.Instance["Calendar_ViewMonth"], CalendarViewMode.Month),
             new CalendarViewModeOption(Loc.Instance["Calendar_ViewYear"], CalendarViewMode.Year),
+        };
+        MemoriesSortOptions = new[]
+        {
+            new CalendarMemoriesSortOptionItem(Loc.Instance["Calendar_MemoriesSortOldest"], CalendarMemoriesSortOption.OldestFirst),
+            new CalendarMemoriesSortOptionItem(Loc.Instance["Calendar_MemoriesSortNewest"], CalendarMemoriesSortOption.NewestFirst),
+            new CalendarMemoriesSortOptionItem(Loc.Instance["Calendar_MemoriesSortAlphabetical"], CalendarMemoriesSortOption.GameNameAlphabetical),
         };
     }
 
@@ -454,7 +578,6 @@ public class CalendarViewModel : ObservableObject
             day.IsSelected = _selectedDates.Contains(day.Date);
 
         RecomputeSelectionStats();
-        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Mesma lógica de seleção de <see cref="SelectDay"/>, mas por mês — usada na visão Ano.</summary>
@@ -485,7 +608,6 @@ public class CalendarViewModel : ObservableObject
             tile.IsSelected = _selectedMonths.Contains(tile.MonthStart);
 
         RecomputeSelectionStats();
-        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static IEnumerable<DateTime> DateRange(DateTime start, DateTime end)
@@ -520,6 +642,7 @@ public class CalendarViewModel : ObservableObject
             OtherGamesCount = 0;
             FinishedGamesInPeriod.Clear();
             RaisePropertyChanged(nameof(HasFinishedGames));
+            RecomputeMemories(Array.Empty<DateTime>());
             return;
         }
 
@@ -575,6 +698,8 @@ public class CalendarViewModel : ObservableObject
         foreach (var finishedGame in finishedGames.OrderBy(z => z.EndedAtLocal))
             FinishedGamesInPeriod.Add(finishedGame);
         RaisePropertyChanged(nameof(HasFinishedGames));
+
+        RecomputeMemories(_selectedDates);
     }
 
     private void RecomputeMonthSelectionStats()
@@ -587,6 +712,7 @@ public class CalendarViewModel : ObservableObject
             OtherGamesCount = 0;
             FinishedGamesInPeriod.Clear();
             RaisePropertyChanged(nameof(HasFinishedGames));
+            RecomputeMemories(Array.Empty<DateTime>());
             return;
         }
 
@@ -640,6 +766,129 @@ public class CalendarViewModel : ObservableObject
         foreach (var finishedGame in finishedGames.OrderBy(z => z.EndedAtLocal))
             FinishedGamesInPeriod.Add(finishedGame);
         RaisePropertyChanged(nameof(HasFinishedGames));
+
+        RecomputeMemories(_selectedMonths.SelectMany(DaysInMonth));
+    }
+
+    /// <summary>
+    /// Recarrega as screenshots tiradas nos dias dados -- chamado tanto
+    /// pela seleção de dias (visão Mês, um dia por seleção) quanto pela
+    /// seleção de meses (visão Ano, todos os dias de cada mês
+    /// selecionado). Screenshot.TakenAt é gravado em hora local (ver
+    /// GameScreenshotService), diferente de sessão/campanha (UTC) -- por
+    /// isso a comparação aqui é direta por data local, sem os bounds UTC
+    /// usados no resto da classe (DayBoundsUtc/MonthBoundsUtc). A
+    /// ordenação/agrupamento de exibição fica por conta de
+    /// ApplyMemoriesSort, chamada no final daqui.
+    /// </summary>
+    private void RecomputeMemories(IEnumerable<DateTime> days)
+    {
+        var daySet = new HashSet<DateTime>(days.Select(d => d.Date));
+
+        _allMemoriesInPeriod = daySet.Count == 0
+            ? new List<MemoryScreenshotViewModel>()
+            : BuildMemoriesForDays(daySet);
+
+        ApplyMemoriesSort();
+    }
+
+    private List<MemoryScreenshotViewModel> BuildMemoriesForDays(HashSet<DateTime> daySet)
+    {
+        var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
+        return _screenshotRepository.GetAll()
+            .Where(s => daySet.Contains(s.TakenAt.Date))
+            .Select(s => new MemoryScreenshotViewModel(s, GameName(games, s.GameId)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Distribui _allMemoriesInPeriod entre MemoriesInPeriod (agrupada por
+    /// jogo, ordem alfabética) ou MemoriesByDayInPeriod (agrupada por dia,
+    /// sem nome do jogo, mais antiga/recente primeiro) conforme
+    /// SelectedMemoriesSortOption -- chamada tanto quando a seleção de
+    /// dias/meses muda (RecomputeMemories) quanto quando só a ordenação
+    /// muda (sem reconsultar o banco).
+    /// </summary>
+    private void ApplyMemoriesSort()
+    {
+        // Fecha o visualizador em qualquer recálculo: os
+        // MemoryScreenshotViewModel de MemoriesInPeriod/MemoriesByDayInPeriod
+        // podem ter sido reconstruídos do zero (RecomputeMemories), então
+        // uma instância aberta ficaria "órfã" (Anterior/Próxima parariam
+        // de funcionar) se a seleção mudou embaixo dela. Trocar só a
+        // ordenação (mesmas instâncias) também fecha, por simplicidade.
+        SelectedMemory = null;
+
+        MemoriesInPeriod.Clear();
+        MemoriesByDayInPeriod.Clear();
+
+        if (IsMemoriesGroupedView)
+        {
+            var groups = _allMemoriesInPeriod
+                .GroupBy(s => s.GameName)
+                .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+                .Select(g => new GameMemoryGroupViewModel(g.Key, g.OrderByDescending(s => s.TakenAtUtc).ToList()));
+
+            foreach (var group in groups)
+                MemoriesInPeriod.Add(group);
+        }
+        else
+        {
+            var ascending = SelectedMemoriesSortOption.Value == CalendarMemoriesSortOption.OldestFirst;
+
+            var dayGroups = _allMemoriesInPeriod
+                .GroupBy(s => s.TakenAtUtc.Date)
+                .Select(g => new CalendarMemoryDayGroupViewModel(
+                    g.Key,
+                    FormatMemoriesDayLabel(g.Key),
+                    (ascending ? g.OrderBy(s => s.TakenAtUtc) : g.OrderByDescending(s => s.TakenAtUtc)).ToList()));
+            dayGroups = ascending ? dayGroups.OrderBy(g => g.Day) : dayGroups.OrderByDescending(g => g.Day);
+
+            foreach (var group in dayGroups)
+                MemoriesByDayInPeriod.Add(group);
+        }
+
+        RaisePropertyChanged(nameof(HasMemoriesInPeriod));
+        RaisePropertyChanged(nameof(MemoriesTitle));
+    }
+
+    /// <summary>Todos os dias (calendário local) dentro do mês que começa em monthStart -- usado pra juntar as screenshots de todos os meses selecionados na visão Ano.</summary>
+    private static IEnumerable<DateTime> DaysInMonth(DateTime monthStart)
+    {
+        var start = FirstDayOfMonth(monthStart);
+        var daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
+        for (var i = 0; i < daysInMonth; i++)
+            yield return start.AddDays(i);
+    }
+
+    private int FlatMemoryIndexOf(MemoryScreenshotViewModel screenshot)
+    {
+        var flat = FlatMemories;
+        for (var i = 0; i < flat.Count; i++)
+        {
+            if (ReferenceEquals(flat[i], screenshot))
+                return i;
+        }
+        return -1;
+    }
+
+    private void NavigateMemory(int direction)
+    {
+        if (SelectedMemory is null)
+            return;
+
+        var flat = FlatMemories;
+        var index = FlatMemoryIndexOf(SelectedMemory);
+        var newIndex = index + direction;
+        if (index >= 0 && newIndex >= 0 && newIndex < flat.Count)
+            SelectedMemory = flat[newIndex];
+    }
+
+    /// <summary>Persiste a legenda (ou remove, se null/vazio) e atualiza a miniatura no lugar -- mesma ideia de MemoriesViewModel.SetCaption.</summary>
+    public void SetMemoryCaption(MemoryScreenshotViewModel screenshot, string? caption)
+    {
+        _screenshotRepository.SetCaption(screenshot.ScreenshotId, caption);
+        screenshot.Caption = caption;
     }
 
     private static (DateTime Start, DateTime End) MonthBoundsUtc(DateTime monthStart)
@@ -654,6 +903,10 @@ public class CalendarViewModel : ObservableObject
     internal static string FormatDuration(TimeSpan duration) => duration.TotalHours >= 1
         ? $"{(int)duration.TotalHours}h {duration.Minutes:00}m"
         : $"{duration.Minutes}m";
+
+    /// <summary>Cabeçalho de um grupo por dia em "Lembranças" ("Dia 15 de Agosto" / "August 15") -- sem ano de propósito, é só um separador dentro do período já selecionado.</summary>
+    private static string FormatMemoriesDayLabel(DateTime day) =>
+        Loc.Instance.Format("Calendar_MemoriesDayLabelFormat", day.Day, CapitalizedMonth(day));
 
     /// <summary>Nome do mês, no idioma da UI, com a primeira letra maiúscula (ToString("MMMM"/"MMM") vem todo em minúsculas).</summary>
     internal static string CapitalizedMonth(DateTime date, string format = "MMMM")

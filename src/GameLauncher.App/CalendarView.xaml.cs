@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
 using GameLauncher.App.ViewModels;
 using GameLauncher.Infrastructure.Diagnostics;
 
@@ -12,16 +11,6 @@ public partial class CalendarView : UserControl
     public CalendarView()
     {
         InitializeComponent();
-        DataContextChanged += OnDataContextChanged;
-    }
-
-    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (e.OldValue is CalendarViewModel oldViewModel)
-            oldViewModel.SelectionChanged -= OnSelectionChanged;
-
-        if (e.NewValue is CalendarViewModel newViewModel)
-            newViewModel.SelectionChanged += OnSelectionChanged;
     }
 
     private void OnDayClick(object sender, MouseButtonEventArgs e)
@@ -71,24 +60,42 @@ public partial class CalendarView : UserControl
         }
     }
 
-    /// <summary>
-    /// Rola até o painel de estatísticas quando a seleção muda — precisa
-    /// de Dispatcher.BeginInvoke porque a Visibility do painel (que acabou
-    /// de virar Visible pelo binding) só é aplicada no layout depois deste
-    /// evento, e BringIntoView não funciona em algo ainda Collapsed.
-    /// </summary>
-    private void OnSelectionChanged(object? sender, EventArgs e)
+    /// <summary>Abre a screenshot no visualizador de imagens padrão do Windows -- mesma ideia do menu de contexto da galeria de Memórias (ver MemoriesView.OnOpenExternallyClick).</summary>
+    private void OnMemoryOpenExternallyClick(object sender, RoutedEventArgs e)
     {
-        Dispatcher.BeginInvoke(new Action(() =>
+        if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
+            return;
+
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
         {
-            try
-            {
-                StatsPanel.BringIntoView();
-            }
-            catch (Exception ex)
-            {
-                FileLogger.LogException("[CalendarView] BringIntoView", ex);
-            }
-        }), DispatcherPriority.Loaded);
+            FileName = screenshot.FilePath,
+            UseShellExecute = true,
+        });
+    }
+
+    /// <summary>Abre o Explorer já com o arquivo selecionado (não só a pasta) -- mesma ideia do menu de contexto da galeria de Memórias (ver MemoriesView.OnOpenContainingFolderClick).</summary>
+    private void OnMemoryOpenContainingFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
+            return;
+
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "explorer.exe",
+            Arguments = $"/select,\"{screenshot.FilePath}\"",
+        });
+    }
+
+    /// <summary>Abre o diálogo de legenda pré-preenchido com a legenda atual (se tiver) -- mesma ideia do menu de contexto da galeria de Memórias (ver MemoriesView.OnAddCaptionClick).</summary>
+    private void OnMemoryAddCaptionClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
+            return;
+        if (DataContext is not CalendarViewModel viewModel)
+            return;
+
+        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true)
+            viewModel.SetMemoryCaption(screenshot, dialog.Caption);
     }
 }

@@ -38,13 +38,32 @@
             <Border x:Name="Card"
                     Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                     Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
-                    Margin="8" CornerRadius="8" ClipToBounds="True"
+                    Margin="8" CornerRadius="8"
                     Background="#1A1A1A" RenderTransformOrigin="0.5,0.5"
                     Cursor="Hand"
                     ToolTip="{Binding Name}">
                 <Border.RenderTransform>
                     <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
                 </Border.RenderTransform>
+                <!-- OpacityMask em vez de ClipToBounds: ClipToBounds só
+                     recorta pro retângulo do elemento, ignorando
+                     CornerRadius; qualquer filho (capa, faixa de hover,
+                     selos) continuaria com cantos quadrados por cima do
+                     Border arredondado (bug real: sumia só nos cantos de
+                     baixo, exatamente onde a faixa de hover cobre). Uma
+                     VisualBrush com retângulo arredondado como máscara de
+                     opacidade recorta TUDO que está dentro do Border de
+                     uma vez só, do jeito certo; reaproveita a mesma
+                     largura/altura do Card pra sempre bater certinho. -->
+                <Border.OpacityMask>
+                    <VisualBrush>
+                        <VisualBrush.Visual>
+                            <Rectangle Fill="White" RadiusX="8" RadiusY="8"
+                                       Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                       Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"/>
+                        </VisualBrush.Visual>
+                    </VisualBrush>
+                </Border.OpacityMask>
                 <Border.InputBindings>
                     <MouseBinding MouseAction="LeftClick"
                                   Command="{Binding DataContext.ShowGameDetailCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -192,6 +211,12 @@
                          Visibility="{Binding IsShowingDetail, Converter={StaticResource BoolToVisibility}}">
             <ContentControl.ContentTemplate>
                 <DataTemplate DataType="{x:Type vm:GameDetailViewModel}">
+                    <!-- x:Name no root: as miniaturas de screenshot, lá
+                         embaixo, ficam num DataTemplate aninhado (DataContext
+                         vira o ScreenshotThumbnailViewModel); é assim que
+                         elas alcançam de volta os comandos do visualizador,
+                         que pertencem a este GameDetailViewModel. -->
+                    <Grid x:Name="GameDetailRoot">
                     <DockPanel>
                         <Button DockPanel.Dock="Top" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
                                 HorizontalAlignment="Left" Margin="0,0,0,16"/>
@@ -206,11 +231,16 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Width="320" Height="480" CornerRadius="10" ClipToBounds="True"
+                                    <Border Width="320" Height="480" CornerRadius="10"
                                             Background="#1A1A1A" VerticalAlignment="Top">
                                         <Grid>
-                                            <Image Source="{Binding Game.CoverImage}" Stretch="UniformToFill"
-                                                   Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}"/>
+                                            <!-- Capa como Background (ImageBrush), não Image filho; ver
+                                                 comentário equivalente no card da grade (LibraryView.xaml). -->
+                                            <Border CornerRadius="10" Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}">
+                                                <Border.Background>
+                                                    <ImageBrush ImageSource="{Binding Game.CoverImage}" Stretch="UniformToFill"/>
+                                                </Border.Background>
+                                            </Border>
                                             <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
                                                        FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="#AAAAAA"
                                                        Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
@@ -303,11 +333,47 @@
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
+                                            <!-- Mesma ideia da galeria de Memórias (MemoriesView):
+                                                 clique esquerdo abre no visualizador dentro do
+                                                 próprio app, clique direito oferece abrir por
+                                                 fora, abrir o local de armazenamento ou
+                                                 legendar. Borda branca no hover; legenda (se
+                                                 tiver) numa faixa escura no rodapé, cortada com
+                                                 "..." se não couber inteira. -->
                                             <DataTemplate DataType="{x:Type vm:ScreenshotThumbnailViewModel}">
-                                                <Border Width="280" Height="158" Margin="8" CornerRadius="6" ClipToBounds="True"
-                                                        Background="#1A1A1A" Cursor="Hand"
-                                                        MouseLeftButtonUp="OnScreenshotThumbnailClick">
-                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                <Border Width="280" Height="158" Margin="8" ClipToBounds="True"
+                                                        BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
+                                                        ToolTip="{Binding TakenAtFormatted}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="BorderBrush" Value="Transparent"/>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="White"/>
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Border.InputBindings>
+                                                        <MouseBinding MouseAction="LeftClick"
+                                                                      Command="{Binding DataContext.OpenScreenshotViewerCommand, ElementName=GameDetailRoot}"
+                                                                      CommandParameter="{Binding}"/>
+                                                    </Border.InputBindings>
+                                                    <Border.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenExternallyClick"/>
+                                                            <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenContainingFolderClick"/>
+                                                            <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotAddCaptionClick"/>
+                                                        </ContextMenu>
+                                                    </Border.ContextMenu>
+                                                    <Grid>
+                                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                        <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="6,4"
+                                                                Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}">
+                                                            <TextBlock Text="{Binding Caption}" Foreground="White" FontSize="11"
+                                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                        </Border>
+                                                    </Grid>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -316,6 +382,31 @@
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
+
+                    <!-- Visualizador em tela cheia das screenshots deste jogo;
+                         mesma UI da galeria de Memórias (ver MemoriesView). -->
+                    <Grid Background="#DD000000" Visibility="{Binding IsScreenshotViewerOpen, Converter={StaticResource BoolToVisibility}}">
+                        <Image Source="{Binding SelectedScreenshot.FullImage}" Stretch="Uniform" Margin="60,60,60,90"/>
+
+                        <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
+                                Background="#2D2D30" Command="{Binding CloseScreenshotViewerCommand}"/>
+
+                        <Button Content="◀" FontSize="20" Width="48" Height="48" Padding="0"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"
+                                Background="#2D2D30" Command="{Binding PreviousScreenshotCommand}" IsEnabled="{Binding CanGoToPreviousScreenshot}"/>
+                        <Button Content="▶" FontSize="20" Width="48" Height="48" Padding="0"
+                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
+                                Background="#2D2D30" Command="{Binding NextScreenshotCommand}" IsEnabled="{Binding CanGoToNextScreenshot}"/>
+
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="80,0,80,24">
+                            <TextBlock Text="{Binding SelectedScreenshot.Caption}" Foreground="White" FontSize="16"
+                                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
+                                       Visibility="{Binding SelectedScreenshot.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
+                            <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                    </Grid>
                 </DataTemplate>
             </ContentControl.ContentTemplate>
         </ContentControl>

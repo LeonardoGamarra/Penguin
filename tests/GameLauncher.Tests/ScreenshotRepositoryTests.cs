@@ -49,4 +49,58 @@ public class ScreenshotRepositoryTests : IDisposable
 
         Assert.Empty(screenshotRepo.GetAll());
     }
+
+    [Fact]
+    public void Add_NewScreenshot_HasNoCaptionByDefault()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepo = new GameRepository(ConnectionString);
+        var screenshotRepo = new ScreenshotRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1" };
+        gameRepo.Upsert(game);
+        var screenshot = new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow, FilePath = @"C:\shots\a1.png" };
+        screenshotRepo.Add(screenshot);
+
+        Assert.Null(screenshotRepo.GetAll().Single().Caption);
+    }
+
+    [Fact]
+    public void SetCaption_PersistsText_AndSurvivesReload()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepo = new GameRepository(ConnectionString);
+        var screenshotRepo = new ScreenshotRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1" };
+        gameRepo.Upsert(game);
+        var screenshot = new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow, FilePath = @"C:\shots\a1.png" };
+        screenshotRepo.Add(screenshot);
+
+        screenshotRepo.SetCaption(screenshot.Id, "Cume da montanha, enfim!");
+
+        Assert.Equal("Cume da montanha, enfim!", screenshotRepo.GetAll().Single().Caption);
+        Assert.Equal("Cume da montanha, enfim!", screenshotRepo.GetByGame(game.Id).Single().Caption);
+    }
+
+    [Fact]
+    public void SetCaption_WithWhitespace_ClearsCaptionInsteadOfStoringBlankText()
+    {
+        // Uma legenda em branco não é uma legenda de verdade -- deve virar
+        // NULL no banco (ver ScreenshotRepository.SetCaption), não uma
+        // string vazia/só-espaços guardada como se fosse texto real.
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepo = new GameRepository(ConnectionString);
+        var screenshotRepo = new ScreenshotRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1" };
+        gameRepo.Upsert(game);
+        var screenshot = new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow, FilePath = @"C:\shots\a1.png" };
+        screenshotRepo.Add(screenshot);
+
+        screenshotRepo.SetCaption(screenshot.Id, "Legenda de verdade");
+        screenshotRepo.SetCaption(screenshot.Id, "   ");
+
+        Assert.Null(screenshotRepo.GetAll().Single().Caption);
+    }
 }

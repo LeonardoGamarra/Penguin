@@ -298,7 +298,7 @@ public partial class MainWindow : Window
             coverArtService, steamCdnCoverArtService, settingsStore);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository);
-        var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository);
+        var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository);
 
         return new ShellViewModel(libraryViewModel, memoriesViewModel, calendarViewModel);
     }

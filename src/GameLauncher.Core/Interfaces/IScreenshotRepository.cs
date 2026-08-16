@@ -16,4 +16,7 @@ public interface IScreenshotRepository
 
     /// <summary>Remove um registro de screenshot específico (usado pra limpar entradas órfãs — arquivo apagado manualmente do disco).</summary>
     void Delete(Guid id);
+
+    /// <summary>Define (ou remove, se null/vazio) a legenda de uma screenshot — ver Screenshot.Caption.</summary>
+    void SetCaption(Guid id, string? caption);
 }

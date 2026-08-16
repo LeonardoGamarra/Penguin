@@ -43,6 +43,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
     private readonly ICampaignRepository _campaignRepository;
     private readonly IGameRepository _gameRepository;
+    private readonly IScreenshotRepository _screenshotRepository;
     private readonly ISteamDescriptionService _descriptionService;
 
     /// <summary>Guardados só pra poder cancelar as inscrições em Dispose() — sem isso, cada página de jogo aberta ficaria presa na memória (referenciada por Loc.Instance.LanguageChanged, ou pelo GameViewModel de longa duração no caso do PropertyChanged) pra sempre.</summary>
@@ -68,6 +69,29 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     public RelayCommand RefreshDescriptionCommand { get; }
     public RelayCommand ToggleAutoScreenshotCommand { get; }
     public RelayCommand DismissAutoScreenshotStaleWarningCommand { get; }
+
+    /// <summary>Comandos do visualizador em tela cheia das screenshots -- mesma ideia da galeria de Memórias (ver MemoriesViewModel), só que restrito às screenshots deste jogo.</summary>
+    public RelayCommand<ScreenshotThumbnailViewModel> OpenScreenshotViewerCommand { get; }
+    public RelayCommand CloseScreenshotViewerCommand { get; }
+    public RelayCommand PreviousScreenshotCommand { get; }
+    public RelayCommand NextScreenshotCommand { get; }
+
+    private ScreenshotThumbnailViewModel? _selectedScreenshot;
+    public ScreenshotThumbnailViewModel? SelectedScreenshot
+    {
+        get => _selectedScreenshot;
+        private set
+        {
+            SetField(ref _selectedScreenshot, value);
+            RaisePropertyChanged(nameof(IsScreenshotViewerOpen));
+            RaisePropertyChanged(nameof(CanGoToPreviousScreenshot));
+            RaisePropertyChanged(nameof(CanGoToNextScreenshot));
+        }
+    }
+
+    public bool IsScreenshotViewerOpen => SelectedScreenshot is not null;
+    public bool CanGoToPreviousScreenshot => SelectedScreenshot is not null && IndexOfScreenshot(SelectedScreenshot) > 0;
+    public bool CanGoToNextScreenshot => SelectedScreenshot is not null && IndexOfScreenshot(SelectedScreenshot) < Screenshots.Count - 1;
 
     /// <summary>Texto explicando por que a captura automática está desativada -- vazio quando está ativada (ver Game.AutoScreenshotDisabledReason).</summary>
     public string AutoScreenshotStatusText => Game.AutoScreenshotEnabled
@@ -191,6 +215,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         Game = game;
         _campaignRepository = campaignRepository;
         _gameRepository = gameRepository;
+        _screenshotRepository = screenshotRepository;
         _descriptionService = descriptionService;
 
         PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", game.TotalPlaytimeFormatted);
@@ -218,7 +243,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         }
 
         Screenshots = existingScreenshots
-            .Select(s => new ScreenshotThumbnailViewModel(s.FilePath))
+            .Select(s => new ScreenshotThumbnailViewModel(s))
             .ToList();
 
         LaunchCommand = new RelayCommand(launch);
@@ -227,6 +252,10 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());
         ToggleAutoScreenshotCommand = new RelayCommand(ToggleAutoScreenshot);
         DismissAutoScreenshotStaleWarningCommand = new RelayCommand(DismissAutoScreenshotStaleWarning);
+        OpenScreenshotViewerCommand = new RelayCommand<ScreenshotThumbnailViewModel>(s => SelectedScreenshot = s);
+        CloseScreenshotViewerCommand = new RelayCommand(() => SelectedScreenshot = null);
+        PreviousScreenshotCommand = new RelayCommand(() => NavigateScreenshot(-1));
+        NextScreenshotCommand = new RelayCommand(() => NavigateScreenshot(1));
 
         // Cacheada localmente desde a primeira busca (ver
         // Game.DescriptionFetchedAt): se já foi buscada há menos de 1 dia
@@ -405,5 +434,37 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         Game.Game.AutoScreenshotStaleWarning = false;
         _gameRepository.SetAutoScreenshotStaleWarning(Game.Game.Id, warning: false);
         Game.RefreshAutoScreenshotState();
+    }
+
+    private int IndexOfScreenshot(ScreenshotThumbnailViewModel screenshot)
+    {
+        for (var i = 0; i < Screenshots.Count; i++)
+        {
+            if (ReferenceEquals(Screenshots[i], screenshot))
+                return i;
+        }
+        return -1;
+    }
+
+    private void NavigateScreenshot(int direction)
+    {
+        if (SelectedScreenshot is null)
+            return;
+
+        var index = IndexOfScreenshot(SelectedScreenshot);
+        var newIndex = index + direction;
+        if (index >= 0 && newIndex >= 0 && newIndex < Screenshots.Count)
+            SelectedScreenshot = Screenshots[newIndex];
+    }
+
+    /// <summary>
+    /// Persiste a legenda (ou remove, se null/vazio) e atualiza a miniatura
+    /// no lugar -- sem recarregar a lista inteira, pra não perder o estado
+    /// do visualizador se estiver aberto nessa mesma foto.
+    /// </summary>
+    public void SetScreenshotCaption(ScreenshotThumbnailViewModel screenshot, string? caption)
+    {
+        _screenshotRepository.SetCaption(screenshot.ScreenshotId, caption);
+        screenshot.Caption = caption;
     }
 }

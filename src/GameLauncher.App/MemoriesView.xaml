@@ -26,11 +26,24 @@
 
         <!-- Miniatura de uma screenshot: clique esquerdo abre no
              visualizador dentro do próprio app, clique direito oferece
-             abrir por fora (visualizador de imagens padrão do Windows). -->
+             abrir por fora, abrir o local de armazenamento ou legendar.
+             Borda branca no hover (indica que é clicável); legenda (se
+             tiver) aparece numa faixa escura no rodapé, cortada com "..."
+             se não couber inteira. -->
         <DataTemplate x:Key="ScreenshotThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
-            <Border Width="220" Height="124" Margin="0,0,10,10" CornerRadius="6" ClipToBounds="True"
-                    Background="#1A1A1A" Cursor="Hand"
+            <Border Width="220" Height="124" Margin="0,0,10,10" ClipToBounds="True"
+                    BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
                     ToolTip="{Binding TakenAtFormatted}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Border.InputBindings>
                     <MouseBinding MouseAction="LeftClick"
                                   Command="{Binding DataContext.OpenViewerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -38,10 +51,19 @@
                 </Border.InputBindings>
                 <Border.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="{Binding Path=[Memories_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>
+                        <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>
+                        <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnOpenContainingFolderClick"/>
+                        <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnAddCaptionClick"/>
                     </ContextMenu>
                 </Border.ContextMenu>
-                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                <Grid>
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                    <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="6,4"
+                            Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding Caption}" Foreground="White" FontSize="11"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                </Grid>
             </Border>
         </DataTemplate>
 
@@ -65,6 +87,7 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,20">
                 <TextBlock Text="{Binding Path=[Memories_SearchLabel], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
                 <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
+                <Button Content="{Binding Path=[Memories_Refresh], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshCommand}" Margin="12,0,0,0"/>
             </StackPanel>
 
             <TextBlock DockPanel.Dock="Top" Text="{Binding Path=[Memories_NoScreenshotsYet], Source={x:Static loc:Loc.Instance}}"
@@ -96,9 +119,14 @@
                     HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
                     Background="#2D2D30" Command="{Binding NextCommand}" IsEnabled="{Binding CanGoToNext}"/>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24">
-                <TextBlock Text="{Binding SelectedScreenshot.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
-                <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="80,0,80,24">
+                <TextBlock Text="{Binding SelectedScreenshot.Caption}" Foreground="White" FontSize="16"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
+                           Visibility="{Binding SelectedScreenshot.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding SelectedScreenshot.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
+                    <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
+                </StackPanel>
             </StackPanel>
         </Grid>
     </Grid>
