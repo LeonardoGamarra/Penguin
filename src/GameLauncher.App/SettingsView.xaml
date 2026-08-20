@@ -36,7 +36,14 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
-            <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="24" FontWeight="Bold" Margin="0,0,0,24"/>
+            <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="24" FontWeight="Bold" Margin="0,0,0,4"/>
+
+            <!-- EXPERIMENTAL (branch experiment/printscreen-screenshot-capture):
+                 marcador visível só pra confirmar que essa é a build de teste
+                 do capturer via Print Screen; remover antes de mergear pra main. -->
+            <Border Background="#B8860B" CornerRadius="4" Padding="10,6" Margin="0,0,0,20" HorizontalAlignment="Left">
+                <TextBlock Text="🧪 Build de teste — captura de screenshot via Print Screen (experimento)" Foreground="White" FontWeight="Bold" FontSize="12"/>
+            </Border>
 
             <StackPanel Style="{StaticResource SectionBlock}">
                 <TextBlock Text="{Binding Path=[Settings_Language], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
