@@ -66,10 +66,29 @@ public class PrintScreenScreenshotCapturer : IScreenshotCapturer
         public IntPtr ExtraInfo;
     }
 
+    // Layout real do Win32 (MOUSEINPUT/dx,dy,mouseData,dwFlags,time,dwExtraInfo)
+    // -- nunca preenchida, só existe pra forçar a InputUnion abaixo a ter o
+    // mesmo tamanho que o Windows espera (MOUSEINPUT é o maior membro da
+    // union de verdade, 32 bytes em 64-bit; sem ela a union fica só do
+    // tamanho de KeybdInput -- 24 bytes -- e SendInput lê o segundo
+    // elemento do array no offset errado, retornando ERROR_INVALID_PARAMETER
+    // (87), que foi exatamente o erro visto ao testar isso na prática).
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public int Dx;
+        public int Dy;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
     [StructLayout(LayoutKind.Explicit)]
     private struct InputUnion
     {
         [FieldOffset(0)] public KeybdInput Keyboard;
+        [FieldOffset(0)] public MouseInput Mouse;
     }
 
     [StructLayout(LayoutKind.Sequential)]
