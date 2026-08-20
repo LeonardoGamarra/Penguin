@@ -26,6 +26,7 @@ public partial class MainWindow : Window
 {
     private readonly ShellViewModel _viewModel;
     private GlobalHotkey? _screenshotHotkey;
+    private GlobalHotkey? _testPrintScreenHotkey; // EXPERIMENTAL -- ver PrintScreenScreenshotCapturer
     private System.Windows.Forms.NotifyIcon? _trayIcon;
 
     /// <summary>
@@ -94,6 +95,25 @@ public partial class MainWindow : Window
             // Ex.: combinação já usada por outro programa -- não é fatal,
             // só o atalho manual de screenshot fica indisponível.
             _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", ex.Message);
+        }
+
+        // EXPERIMENTAL (branch experiment/printscreen-screenshot-capture):
+        // F8 dispara a captura via Print Screen simulado -- precisa de um
+        // atalho global igual o F9 porque com o jogo em fullscreen
+        // exclusivo não dá pra abrir a biblioteca e clicar no menu de
+        // contexto pra testar.
+        try
+        {
+            _testPrintScreenHotkey = new GlobalHotkey(this, id: 2, ModifierKeys.None, Key.F8);
+            _testPrintScreenHotkey.Pressed += () =>
+            {
+                FileLogger.Log("[MainWindow] Atalho F8 pressionado (experimento Print Screen).");
+                _viewModel.Library.TestPrintScreenCaptureRunningGames();
+            };
+        }
+        catch (InvalidOperationException ex)
+        {
+            _viewModel.Library.StatusMessage = $"[Experimento] Não consegui registrar o atalho F8: {ex.Message}";
         }
     }
 
@@ -236,6 +256,7 @@ public partial class MainWindow : Window
         _trayIcon?.Dispose();
         _trayIcon = null;
         _screenshotHotkey?.Dispose();
+        _testPrintScreenHotkey?.Dispose();
         _viewModel.Library.Shutdown();
 
         System.Windows.Application.Current.Shutdown();

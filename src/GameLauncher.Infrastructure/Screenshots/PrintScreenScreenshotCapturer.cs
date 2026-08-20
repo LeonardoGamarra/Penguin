@@ -44,7 +44,7 @@ public class PrintScreenScreenshotCapturer : IScreenshotCapturer
     private const int SM_XVIRTUALSCREEN = 76;
     private const int SM_YVIRTUALSCREEN = 77;
 
-    private static readonly TimeSpan ClipboardWaitTimeout = TimeSpan.FromMilliseconds(1000);
+    private static readonly TimeSpan ClipboardWaitTimeout = TimeSpan.FromMilliseconds(2500);
     private static readonly TimeSpan ClipboardPollInterval = TimeSpan.FromMilliseconds(20);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -93,6 +93,11 @@ public class PrintScreenScreenshotCapturer : IScreenshotCapturer
 
     [DllImport("user32.dll")]
     private static extern int GetClipboardSequenceNumber();
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKey(uint code, uint mapType);
+
+    private const uint MAPVK_VK_TO_VSC = 0;
 
     [DllImport("user32.dll")]
     private static extern bool OpenClipboard(IntPtr hWndOwner);
@@ -163,21 +168,40 @@ public class PrintScreenScreenshotCapturer : IScreenshotCapturer
 
     private static void PressPrintScreenKey()
     {
+        // Preenche o scan code além do virtual key: alguns hooks de baixo
+        // nível (é exatamente esse tipo de componente que reage ao Print
+        // Screen pra escrever no clipboard) só reconhecem o evento se o
+        // scan code também bater com o de uma tecla real -- deixar em 0
+        // funciona pra maioria dos casos, mas não custa preencher direito.
+        var scanCode = (ushort)MapVirtualKey(VK_SNAPSHOT, MAPVK_VK_TO_VSC);
+
         var inputs = new[]
         {
             new Input
             {
                 Type = INPUT_KEYBOARD,
-                Union = new InputUnion { Keyboard = new KeybdInput { VirtualKeyCode = VK_SNAPSHOT, Flags = 0 } },
+                Union = new InputUnion { Keyboard = new KeybdInput { VirtualKeyCode = VK_SNAPSHOT, ScanCode = scanCode, Flags = 0 } },
             },
             new Input
             {
                 Type = INPUT_KEYBOARD,
-                Union = new InputUnion { Keyboard = new KeybdInput { VirtualKeyCode = VK_SNAPSHOT, Flags = KEYEVENTF_KEYUP } },
+                Union = new InputUnion { Keyboard = new KeybdInput { VirtualKeyCode = VK_SNAPSHOT, ScanCode = scanCode, Flags = KEYEVENTF_KEYUP } },
             },
         };
 
-        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>());
+        var sent = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>());
+        if (sent != inputs.Length)
+        {
+            // SendInput manda 0 (ou menos que o esperado) quando o SO
+            // bloqueia a injeção -- ex.: UIPI (User Interface Privilege
+            // Isolation) impede um processo sem privilégio elevado de
+            // injetar entrada em/perto de uma janela rodando como
+            // administrador. Se o jogo testado roda elevado e o Penguin
+            // não, é bem provável que seja essa a causa de o clipboard
+            // nunca atualizar.
+            var error = Marshal.GetLastWin32Error();
+            FileLogger.Log($"[PrintScreenScreenshotCapturer] SendInput só processou {sent}/{inputs.Length} evento(s) -- GetLastError={error}. Se o jogo roda como administrador, tente rodar o Penguin como administrador também (UIPI bloqueia entrada simulada de processos com privilégio menor).");
+        }
     }
 
     /// <summary>

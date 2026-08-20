@@ -606,7 +606,7 @@ public class MainViewModel : ObservableObject
     /// manualmente causa (suspeita: não deveria, já que aqui não tem o
     /// hook do Xbox Game Bar envolvido -- mas só teste real confirma).
     /// </summary>
-    public void TestPrintScreenCapture(GameViewModel gameViewModel)
+    public void TestPrintScreenCapture(GameViewModel gameViewModel, bool openAfterCapture = true)
     {
         if (_experimentalPrintScreenCapturer is null)
         {
@@ -645,8 +645,32 @@ public class MainViewModel : ObservableObject
             return;
         }
 
-        StatusMessage = $"[Experimento] Capturado via Print Screen em {stopwatch.ElapsedMilliseconds}ms -- abrindo...";
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(filePath) { UseShellExecute = true });
+        StatusMessage = $"[Experimento] Capturado via Print Screen em {stopwatch.ElapsedMilliseconds}ms.";
+        if (openAfterCapture)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(filePath) { UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// EXPERIMENTAL -- mesma ideia de TestPrintScreenCapture, mas disparada
+    /// pelo atalho global F8 (ver MainWindow.OnSourceInitialized) em vez do
+    /// menu de contexto: com o jogo em fullscreen exclusivo não dá pra abrir
+    /// a biblioteca e clicar com o botão direito, então precisa de um
+    /// atalho que funcione com o jogo em foco, igual o F9 já faz pro
+    /// screenshot normal. Não abre o arquivo automaticamente (isso tiraria
+    /// o jogo do fullscreen no meio do teste) -- só loga o caminho.
+    /// </summary>
+    public void TestPrintScreenCaptureRunningGames()
+    {
+        var runningGames = Games.Where(g => g.IsRunning).ToList();
+        FileLogger.Log($"[MainViewModel] TestPrintScreenCaptureRunningGames: {runningGames.Count} jogo(s) em execução.");
+        if (runningGames.Count == 0)
+        {
+            StatusMessage = "[Experimento] Nenhum jogo em execução pra testar.";
+            return;
+        }
+
+        foreach (var gameViewModel in runningGames)
+            TestPrintScreenCapture(gameViewModel, openAfterCapture: false);
     }
 
     private void OnAutoScreenshotCaptured(object? sender, Screenshot screenshot)
