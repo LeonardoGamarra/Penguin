@@ -861,6 +861,20 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Corrige manualmente a subpasta de Vídeos\NVIDIA\ usada pela captura
+    /// via NVIDIA Overlay pra esse jogo -- necessário quando nenhum dos
+    /// candidatos automáticos (nome do jogo, nome do executável) bate com
+    /// o nome de verdade que a NVIDIA usa (ver NvidiaOverlayScreenshotCapturer).
+    /// Uma vez corrigido, capturas seguintes usam essa pasta diretamente.
+    /// </summary>
+    public void EditNvidiaScreenshotFolder(GameViewModel gameViewModel, string folderName)
+    {
+        _gameRepository.SetNvidiaScreenshotFolderName(gameViewModel.Game.Id, folderName);
+        gameViewModel.Game.NvidiaScreenshotFolderName = folderName;
+        StatusMessage = Loc.Instance.Format("Status_NvidiaScreenshotFolderUpdatedFormat", gameViewModel.Name);
+    }
+
+    /// <summary>
     /// Oculta/desoculta um jogo — some da grade por padrão (a menos que
     /// "Mostrar ocultos" esteja ligado) e para de contar tempo de jogo,
     /// mas continua instalado e cadastrado. Não pede confirmação: é uma

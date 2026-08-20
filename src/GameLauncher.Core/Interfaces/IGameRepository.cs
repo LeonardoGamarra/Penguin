@@ -40,4 +40,7 @@ public interface IGameRepository
 
     /// <summary>Marca/desmarca o aviso de "captura possivelmente travada no mesmo frame" — ver Game.AutoScreenshotStaleWarning.</summary>
     void SetAutoScreenshotStaleWarning(Guid id, bool warning);
+
+    /// <summary>Cacheia (ou corrige manualmente) a subpasta de Vídeos\NVIDIA\ usada pela captura via NVIDIA Overlay — ver Game.NvidiaScreenshotFolderName.</summary>
+    void SetNvidiaScreenshotFolderName(Guid id, string? folderName);
 }

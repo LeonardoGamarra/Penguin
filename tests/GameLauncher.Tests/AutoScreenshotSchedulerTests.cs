@@ -55,7 +55,7 @@ public class AutoScreenshotSchedulerTests : IDisposable
         var trackedGame = gameRepository.GetAll().Single();
 
         var screenshotRepository = new ScreenshotRepository(ConnectionString);
-        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new AlwaysFailsCapturer(), screenshotRepository, _screenshotsDir);
+        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, gameRepository, _screenshotsDir);
         var processWatcher = new FakeProcessWatcher();
         var scheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository, TimeSpan.FromHours(1));
 
@@ -90,7 +90,7 @@ public class AutoScreenshotSchedulerTests : IDisposable
         var trackedGame = gameRepository.GetById(game.Id)!;
 
         var screenshotRepository = new ScreenshotRepository(ConnectionString);
-        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new AlwaysFailsCapturer(), screenshotRepository, _screenshotsDir);
+        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, gameRepository, _screenshotsDir);
         var processWatcher = new FakeProcessWatcher();
         var scheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository, TimeSpan.FromHours(1));
 
@@ -124,7 +124,7 @@ public class AutoScreenshotSchedulerTests : IDisposable
         gameRepository.Upsert(game);
         var trackedGame = gameRepository.GetAll().Single();
 
-        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new AlwaysFailsCapturer(), new ScreenshotRepository(ConnectionString), _screenshotsDir);
+        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new NvidiaOverlayScreenshotCapturer(), new ScreenshotRepository(ConnectionString), gameRepository, _screenshotsDir);
         var scheduler = new AutoScreenshotScheduler(new FakeProcessWatcher(), screenshotService, gameRepository, TimeSpan.FromHours(1));
 
         AutoScreenshotStateChangeKind? raisedKind = null;
@@ -157,7 +157,7 @@ public class AutoScreenshotSchedulerTests : IDisposable
         gameRepository.Upsert(game);
         var trackedGame = gameRepository.GetAll().Single();
 
-        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new AlwaysFailsCapturer(), new ScreenshotRepository(ConnectionString), _screenshotsDir);
+        var screenshotService = new GameScreenshotService(new AlwaysFailsCapturer(), new NvidiaOverlayScreenshotCapturer(), new ScreenshotRepository(ConnectionString), gameRepository, _screenshotsDir);
         var scheduler = new AutoScreenshotScheduler(new FakeProcessWatcher(), screenshotService, gameRepository, TimeSpan.FromHours(1));
 
         var kinds = new List<AutoScreenshotStateChangeKind>();

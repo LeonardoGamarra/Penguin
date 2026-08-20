@@ -13,8 +13,9 @@ namespace GameLauncher.Infrastructure.Screenshots;
 public class GameScreenshotService
 {
     private readonly IScreenshotCapturer _standardCapturer;
-    private readonly IScreenshotCapturer _nvidiaCapturer;
+    private readonly NvidiaOverlayScreenshotCapturer _nvidiaCapturer;
     private readonly IScreenshotRepository _repository;
+    private readonly IGameRepository _gameRepository;
     private readonly string _screenshotsRootDirectory;
 
     /// <summary>
@@ -26,13 +27,12 @@ public class GameScreenshotService
     /// </summary>
     public ScreenshotCaptureMode CaptureMode { get; set; } = ScreenshotCaptureMode.Standard;
 
-    private IScreenshotCapturer CurrentCapturer => CaptureMode == ScreenshotCaptureMode.Nvidia ? _nvidiaCapturer : _standardCapturer;
-
-    public GameScreenshotService(IScreenshotCapturer standardCapturer, IScreenshotCapturer nvidiaCapturer, IScreenshotRepository repository, string screenshotsRootDirectory)
+    public GameScreenshotService(IScreenshotCapturer standardCapturer, NvidiaOverlayScreenshotCapturer nvidiaCapturer, IScreenshotRepository repository, IGameRepository gameRepository, string screenshotsRootDirectory)
     {
         _standardCapturer = standardCapturer;
         _nvidiaCapturer = nvidiaCapturer;
         _repository = repository;
+        _gameRepository = gameRepository;
         _screenshotsRootDirectory = screenshotsRootDirectory;
     }
 
@@ -53,7 +53,11 @@ public class GameScreenshotService
         var fileName = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png";
         var filePath = Path.Combine(gameDir, fileName);
 
-        if (!CurrentCapturer.CaptureWindow(windowHandle, filePath))
+        var captured = CaptureMode == ScreenshotCaptureMode.Nvidia
+            ? CaptureViaNvidia(game, windowHandle, filePath)
+            : _standardCapturer.CaptureWindow(windowHandle, filePath);
+
+        if (!captured)
         {
             FileLogger.Log($"[GameScreenshotService] CaptureWindow falhou para '{game.Name}' (handle {windowHandle}) -- ver log de exceção acima, se houver.");
             return null;
@@ -67,6 +71,22 @@ public class GameScreenshotService
         };
         _repository.Add(screenshot);
         return screenshot;
+    }
+
+    private bool CaptureViaNvidia(Game game, IntPtr windowHandle, string filePath)
+    {
+        var captured = _nvidiaCapturer.CaptureWindow(windowHandle, filePath, game.Name, game.NvidiaScreenshotFolderName, out var resolvedFolderName);
+
+        // Cacheia só quando a pasta encontrada é diferente da que já
+        // tínhamos (evita escrever no banco à toa em toda captura) --
+        // ver Game.NvidiaScreenshotFolderName.
+        if (captured && resolvedFolderName is not null && resolvedFolderName != game.NvidiaScreenshotFolderName)
+        {
+            game.NvidiaScreenshotFolderName = resolvedFolderName;
+            _gameRepository.SetNvidiaScreenshotFolderName(game.Id, resolvedFolderName);
+        }
+
+        return captured;
     }
 
     private static IntPtr FindGameWindowHandle(Game game)

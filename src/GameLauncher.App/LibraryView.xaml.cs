@@ -108,6 +108,35 @@ public partial class LibraryView : UserControl
         ViewModel.EditExecutablePath(gameViewModel, fileDialog.FileName);
     }
 
+    /// <summary>
+    /// Correção manual pra quando o detector automático da pasta da
+    /// NVIDIA (nome do jogo, depois nome do executável) não bate com a
+    /// pasta de verdade -- abre direto dentro de Vídeos\NVIDIA\ pra
+    /// facilitar, o usuário só precisa entrar na subpasta certa e
+    /// confirmar (ver NvidiaOverlayScreenshotCapturer).
+    /// </summary>
+    private void OnEditNvidiaScreenshotFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        var nvidiaRoot = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "NVIDIA");
+
+        var owner = Window.GetWindow(this);
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = Loc.Instance["Dialog_SelectNvidiaFolder"],
+            InitialDirectory = System.IO.Directory.Exists(nvidiaRoot) ? nvidiaRoot : null,
+        };
+
+        if (folderDialog.ShowDialog(owner) != true)
+            return;
+
+        var folderName = System.IO.Path.GetFileName(folderDialog.FolderName.TrimEnd('\\'));
+        ViewModel.EditNvidiaScreenshotFolder(gameViewModel, folderName);
+    }
+
     /// <summary>Ocultar/desocultar é reversível com um clique só — não precisa de confirmação, diferente de remover.</summary>
     private void OnToggleHiddenClick(object sender, RoutedEventArgs e)
     {

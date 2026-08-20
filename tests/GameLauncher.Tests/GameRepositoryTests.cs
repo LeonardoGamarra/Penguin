@@ -84,6 +84,21 @@ public class GameRepositoryTests : IDisposable
         Assert.False(repo.GetAll().Single().ExecutablePathOverridden);
     }
 
+    /// <summary>Cache/correção da pasta de screenshots da NVIDIA (ver NvidiaOverlayScreenshotCapturer) -- round-trip simples, sem lógica de "não sobrescrever" (diferente de ExecutablePathOverridden, essa aqui é sempre a última escrita ganha, seja do cache automático ou de uma correção manual).</summary>
+    [Fact]
+    public void SetNvidiaScreenshotFolderName_ThenReload_PersistsValue()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "Grand Theft Auto V", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+        Assert.Null(repo.GetById(game.Id)!.NvidiaScreenshotFolderName);
+
+        repo.SetNvidiaScreenshotFolderName(game.Id, "Grand Theft Auto V Enhanced");
+        Assert.Equal("Grand Theft Auto V Enhanced", repo.GetById(game.Id)!.NvidiaScreenshotFolderName);
+    }
+
     [Fact]
     public void SetHidden_ThenUnhide_TogglesBack()
     {

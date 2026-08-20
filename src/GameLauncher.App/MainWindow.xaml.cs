@@ -278,7 +278,7 @@ public partial class MainWindow : Window
         var screenshotsRootDirectory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Screenshots");
-        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
+        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, gameRepository, screenshotsRootDirectory);
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 

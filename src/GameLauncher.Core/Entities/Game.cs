@@ -107,4 +107,19 @@ public class Game
     /// Some sozinho assim que uma captura sair diferente da anterior.
     /// </summary>
     public bool AutoScreenshotStaleWarning { get; set; }
+
+    /// <summary>
+    /// Nome da subpasta dentro de Vídeos\NVIDIA\ onde o NVIDIA Overlay
+    /// salva os screenshots desse jogo -- cacheado depois da primeira
+    /// captura bem-sucedida (ver NvidiaOverlayScreenshotCapturer) pra não
+    /// precisar testar os candidatos de novo (nome do jogo, nome do
+    /// executável) a cada captura seguinte. Também pode ser corrigido
+    /// manualmente pelo usuário (ver MainViewModel.EditNvidiaScreenshotFolder)
+    /// quando nenhum candidato bate com o nome de verdade que a NVIDIA usa
+    /// (ex.: GTA V salva em "Grand Theft Auto V Enhanced", não no nome do
+    /// executável nem sempre igual ao nome cadastrado do jogo). Só
+    /// relevante quando ScreenshotCaptureMode.Nvidia está selecionado;
+    /// null enquanto nunca resolvido ainda.
+    /// </summary>
+    public string? NvidiaScreenshotFolderName { get; set; }
 }
