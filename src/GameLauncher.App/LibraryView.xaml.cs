@@ -89,6 +89,25 @@ public partial class LibraryView : UserControl
             ViewModel.RenameGame(gameViewModel, dialog.NewName);
     }
 
+    /// <summary>Corrige manualmente o executável de um jogo -- mesma ideia de OnAddManualGame (seletor de arquivo nativo), sem janela de nome (o nome do jogo não muda aqui).</summary>
+    private void OnEditExecutablePathClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var fileDialog = new OpenFileDialog
+        {
+            Title = Loc.Instance["Dialog_SelectExecutable"],
+            Filter = Loc.Instance["Dialog_ExecutableFilter"],
+        };
+
+        if (fileDialog.ShowDialog(owner) != true)
+            return;
+
+        ViewModel.EditExecutablePath(gameViewModel, fileDialog.FileName);
+    }
+
     /// <summary>Ocultar/desocultar é reversível com um clique só — não precisa de confirmação, diferente de remover.</summary>
     private void OnToggleHiddenClick(object sender, RoutedEventArgs e)
     {

@@ -20,6 +20,17 @@ public class Game
     /// <summary>Nome do processo (sem caminho, ex.: "csgo.exe") usado pelo ProcessWatcher para detectar sessões.</summary>
     public string? ProcessName { get; set; }
 
+    /// <summary>
+    /// True quando o usuário corrigiu manualmente o executável (ver
+    /// MainViewModel.EditExecutablePath) -- em vários jogos o scanner
+    /// automático acha um executável "auxiliar" em vez do jogo de verdade
+    /// (launcher que fica de pé, crash handler, etc.). Uma vez corrigido,
+    /// um novo escaneamento (Upsert) não pode mais sobrescrever
+    /// ExecutablePath/ProcessName com a heurística automática -- mesma
+    /// ideia de IsHidden, que também sobrevive a um rescan.
+    /// </summary>
+    public bool ExecutablePathOverridden { get; set; }
+
     public string? CoverImagePath { get; set; }
 
     public DateTime InstalledAt { get; set; } = DateTime.UtcNow;

@@ -802,6 +802,24 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Corrige manualmente o executável de um jogo -- em vários casos o
+    /// scanner automático acha um executável "auxiliar" em vez do jogo de
+    /// verdade (launcher que fica de pé, crash handler, etc., ver README).
+    /// Uma vez corrigido, um rescan da plataforma de origem não sobrescreve
+    /// mais isso (ver GameRepository.Upsert/SetExecutablePath) -- não
+    /// precisa refazer essa correção a cada "Atualizar biblioteca".
+    /// </summary>
+    public void EditExecutablePath(GameViewModel gameViewModel, string executablePath)
+    {
+        _gameRepository.SetExecutablePath(gameViewModel.Game.Id, executablePath);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(WatchableGames());
+
+        StatusMessage = Loc.Instance.Format("Status_ExecutablePathUpdatedFormat", gameViewModel.Name);
+    }
+
+    /// <summary>
     /// Oculta/desoculta um jogo — some da grade por padrão (a menos que
     /// "Mostrar ocultos" esteja ligado) e para de contar tempo de jogo,
     /// mas continua instalado e cadastrado. Não pede confirmação: é uma

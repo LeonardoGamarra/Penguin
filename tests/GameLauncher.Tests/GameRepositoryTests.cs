@@ -43,6 +43,47 @@ public class GameRepositoryTests : IDisposable
         Assert.True(reloaded.IsHidden);
     }
 
+    /// <summary>
+    /// Mesma ideia do teste de IsHidden acima, mas pro caminho do
+    /// executável: uma vez corrigido manualmente (ver SetExecutablePath),
+    /// um rescan não pode sobrescrever com o que o scanner automático
+    /// achar de novo -- senão a correção se perderia a cada "Atualizar
+    /// biblioteca"/reabrir o app.
+    /// </summary>
+    [Fact]
+    public void Upsert_AfterSetExecutablePath_DoesNotOverwriteManualPath()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "Project: Doors Demo", Platform = Platform.Steam, PlatformGameId = "1234", ExecutablePath = @"C:\Games\Doors\UnityCrashHandler64.exe", ProcessName = "UnityCrashHandler64.exe" };
+        repo.Upsert(game);
+        repo.SetExecutablePath(game.Id, @"C:\Games\Doors\DoorsDemo.exe");
+
+        // Simula um rescan: mesmo jogo (mesma Platform+PlatformGameId), mas
+        // um objeto Game novo, com o executável "errado" que a heurística
+        // automática encontraria de novo.
+        var rescannedGame = new Game { Name = "Project: Doors Demo", Platform = Platform.Steam, PlatformGameId = "1234", ExecutablePath = @"C:\Games\Doors\UnityCrashHandler64.exe", ProcessName = "UnityCrashHandler64.exe" };
+        repo.Upsert(rescannedGame);
+
+        var reloaded = repo.GetAll().Single();
+        Assert.Equal(@"C:\Games\Doors\DoorsDemo.exe", reloaded.ExecutablePath);
+        Assert.Equal("DoorsDemo.exe", reloaded.ProcessName);
+        Assert.True(reloaded.ExecutablePathOverridden);
+    }
+
+    [Fact]
+    public void Upsert_NewGame_DefaultsToExecutablePathNotOverridden()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        Assert.False(repo.GetAll().Single().ExecutablePathOverridden);
+    }
+
     [Fact]
     public void SetHidden_ThenUnhide_TogglesBack()
     {

@@ -81,6 +81,11 @@
                         <MenuItem Header="{Binding Path=[Menu_Play], Source={x:Static loc:Loc.Instance}}" Click="OnPlayGameClick"/>
                         <MenuItem Header="{Binding Path=[Menu_ShowDetails], Source={x:Static loc:Loc.Instance}}" Click="OnShowDetailClick"/>
                         <MenuItem Header="{Binding Path=[Menu_OpenScreenshotsFolder], Source={x:Static loc:Loc.Instance}}" Click="OnOpenScreenshotsFolderClick"/>
+                        <!-- Disponível pra qualquer jogo (não só manual): o
+                             scanner automático às vezes acha um executável
+                             "auxiliar" em vez do jogo de verdade (launcher
+                             que fica de pé, crash handler, etc.). -->
+                        <MenuItem Header="{Binding Path=[Menu_EditExecutablePath], Source={x:Static loc:Loc.Instance}}" Click="OnEditExecutablePathClick"/>
                         <MenuItem Header="{Binding Path=[Menu_Rename], Source={x:Static loc:Loc.Instance}}" Click="OnRenameGameClick"
                                   Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
                         <MenuItem Header="{Binding ToggleHiddenMenuText}" Click="OnToggleHiddenClick"/>
