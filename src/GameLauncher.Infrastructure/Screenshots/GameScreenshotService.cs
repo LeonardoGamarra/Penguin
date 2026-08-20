@@ -12,14 +12,27 @@ namespace GameLauncher.Infrastructure.Screenshots;
 /// </summary>
 public class GameScreenshotService
 {
-    private readonly IScreenshotCapturer _capturer;
+    private readonly IScreenshotCapturer _standardCapturer;
+    private readonly NvidiaOverlayScreenshotCapturer _nvidiaCapturer;
     private readonly IScreenshotRepository _repository;
+    private readonly IGameRepository _gameRepository;
     private readonly string _screenshotsRootDirectory;
 
-    public GameScreenshotService(IScreenshotCapturer capturer, IScreenshotRepository repository, string screenshotsRootDirectory)
+    /// <summary>
+    /// Qual capturer usar -- vale tanto pra TryCapture chamado pelo atalho
+    /// manual (F9) quanto pelo AutoScreenshotScheduler, já que os dois
+    /// passam pelo mesmo GameScreenshotService. Trocável em tempo real
+    /// (ver MainViewModel.SelectedScreenshotCaptureMode), sem precisar
+    /// reiniciar o app.
+    /// </summary>
+    public ScreenshotCaptureMode CaptureMode { get; set; } = ScreenshotCaptureMode.Standard;
+
+    public GameScreenshotService(IScreenshotCapturer standardCapturer, NvidiaOverlayScreenshotCapturer nvidiaCapturer, IScreenshotRepository repository, IGameRepository gameRepository, string screenshotsRootDirectory)
     {
-        _capturer = capturer;
+        _standardCapturer = standardCapturer;
+        _nvidiaCapturer = nvidiaCapturer;
         _repository = repository;
+        _gameRepository = gameRepository;
         _screenshotsRootDirectory = screenshotsRootDirectory;
     }
 
@@ -40,7 +53,11 @@ public class GameScreenshotService
         var fileName = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png";
         var filePath = Path.Combine(gameDir, fileName);
 
-        if (!_capturer.CaptureWindow(windowHandle, filePath))
+        var captured = CaptureMode == ScreenshotCaptureMode.Nvidia
+            ? CaptureViaNvidia(game, filePath)
+            : _standardCapturer.CaptureWindow(windowHandle, filePath);
+
+        if (!captured)
         {
             FileLogger.Log($"[GameScreenshotService] CaptureWindow falhou para '{game.Name}' (handle {windowHandle}) -- ver log de exceção acima, se houver.");
             return null;
@@ -54,6 +71,23 @@ public class GameScreenshotService
         };
         _repository.Add(screenshot);
         return screenshot;
+    }
+
+    private bool CaptureViaNvidia(Game game, string filePath)
+    {
+        var captured = _nvidiaCapturer.CaptureWindow(filePath, out var resolvedFolderName);
+
+        // A pasta onde o arquivo apareceu já é prova suficiente de que é
+        // a pasta certa (ver NvidiaOverlayScreenshotCapturer) -- cacheia
+        // sempre que mudar, sem exigir que bata com nenhum palpite prévio.
+        // Evita escrever no banco à toa quando já é a mesma de antes.
+        if (captured && resolvedFolderName is not null && resolvedFolderName != game.NvidiaScreenshotFolderName)
+        {
+            game.NvidiaScreenshotFolderName = resolvedFolderName;
+            _gameRepository.SetNvidiaScreenshotFolderName(game.Id, resolvedFolderName);
+        }
+
+        return captured;
     }
 
     private static IntPtr FindGameWindowHandle(Game game)

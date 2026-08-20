@@ -24,4 +24,7 @@ public class AppSettings
     /// 10 minutos (ver MainViewModel).
     /// </summary>
     public int? AutoScreenshotIntervalSeconds { get; set; }
+
+    /// <summary>Qual técnica de captura usar (F9 manual e automática por intervalo) -- null (nunca configurado) cai no padrão Standard. Ver GameScreenshotService.CaptureMode.</summary>
+    public ScreenshotCaptureMode? CaptureMode { get; set; }
 }

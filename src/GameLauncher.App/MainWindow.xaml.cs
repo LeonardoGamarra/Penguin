@@ -95,6 +95,7 @@ public partial class MainWindow : Window
             // só o atalho manual de screenshot fica indisponível.
             _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", ex.Message);
         }
+
     }
 
     /// <summary>
@@ -277,7 +278,7 @@ public partial class MainWindow : Window
         var screenshotsRootDirectory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Screenshots");
-        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
+        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, gameRepository, screenshotsRootDirectory);
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 

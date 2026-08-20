@@ -72,7 +72,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -88,7 +88,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -189,6 +189,19 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetNvidiaScreenshotFolderName(Guid id, string? folderName)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET nvidia_screenshot_folder_name = $folderName WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$folderName", (object?)folderName ?? DBNull.Value);
+
+        command.ExecuteNonQuery();
+    }
+
     private static Game ReadGame(SqliteDataReader reader) => new()
     {
         Id = Guid.Parse(reader.GetString(0)),
@@ -208,5 +221,6 @@ public class GameRepository : IGameRepository
         AutoScreenshotDisabledReason = reader.IsDBNull(14) ? null : reader.GetString(14),
         AutoScreenshotStaleWarning = reader.GetInt64(15) != 0,
         ExecutablePathOverridden = reader.GetInt64(16) != 0,
+        NvidiaScreenshotFolderName = reader.IsDBNull(17) ? null : reader.GetString(17),
     };
 }

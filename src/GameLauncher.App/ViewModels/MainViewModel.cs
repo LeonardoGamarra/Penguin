@@ -279,6 +279,29 @@ public class MainViewModel : ObservableObject
         _settingsStore.Save(settings);
     }
 
+    private IReadOnlyList<ScreenshotCaptureModeOption> _screenshotCaptureModeOptions = null!;
+    public IReadOnlyList<ScreenshotCaptureModeOption> ScreenshotCaptureModeOptions
+    {
+        get => _screenshotCaptureModeOptions;
+        private set => SetField(ref _screenshotCaptureModeOptions, value);
+    }
+
+    /// <summary>Vale tanto pro atalho manual (F9) quanto pra captura automática -- os dois passam pelo mesmo GameScreenshotService (ver GameScreenshotService.CaptureMode).</summary>
+    private ScreenshotCaptureModeOption _selectedScreenshotCaptureMode = null!;
+    public ScreenshotCaptureModeOption SelectedScreenshotCaptureMode
+    {
+        get => _selectedScreenshotCaptureMode;
+        set
+        {
+            SetField(ref _selectedScreenshotCaptureMode, value);
+            _screenshotService.CaptureMode = value.Mode;
+
+            var settings = _settingsStore.Load();
+            settings.CaptureMode = value.Mode;
+            _settingsStore.Save(settings);
+        }
+    }
+
     /// <summary>
     /// A fonte da verdade é o próprio registro do Windows (ver
     /// WindowsStartupManager), não um bool salvo em settings.json -- assim
@@ -375,6 +398,14 @@ public class MainViewModel : ObservableObject
             o => (int)o.Interval.TotalSeconds == loadedSettings.AutoScreenshotIntervalSeconds)
             ?? AutoScreenshotIntervalOptions[1];
         _autoScreenshotScheduler.SetInterval(_selectedAutoScreenshotInterval.Interval);
+
+        // Mesma ideia do intervalo acima: direto no campo + no serviço,
+        // sem passar pelo setter público (não precisa salvar de novo algo
+        // que acabou de ser lido do próprio arquivo de settings).
+        _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.FirstOrDefault(o => o.Mode == loadedSettings.CaptureMode)
+            ?? ScreenshotCaptureModeOptions[0];
+        _screenshotService.CaptureMode = _selectedScreenshotCaptureMode.Mode;
+
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
@@ -441,6 +472,15 @@ public class MainViewModel : ObservableObject
         if (previousTileWidth is { } tileWidth)
             _selectedGamesPerRow = GamesPerRowOptions.First(o => o.TileWidth == tileWidth);
 
+        var previousCaptureMode = _selectedScreenshotCaptureMode?.Mode;
+        ScreenshotCaptureModeOptions = new[]
+        {
+            new ScreenshotCaptureModeOption(Loc.Instance["CaptureMode_Standard"], ScreenshotCaptureMode.Standard),
+            new ScreenshotCaptureModeOption(Loc.Instance["CaptureMode_Nvidia"], ScreenshotCaptureMode.Nvidia),
+        };
+        if (previousCaptureMode is { } captureModeValue)
+            _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.First(o => o.Mode == captureModeValue);
+
         // Os campos acima foram trocados direto (não pelos setters
         // públicos, pra não disparar GamesView.Refresh()/ApplySort() à
         // toa) -- sem isso a ComboBox continuaria com o SelectedItem
@@ -448,6 +488,7 @@ public class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(SelectedSortOption));
         RaisePropertyChanged(nameof(SelectedPlatformFilter));
         RaisePropertyChanged(nameof(SelectedGamesPerRow));
+        RaisePropertyChanged(nameof(SelectedScreenshotCaptureMode));
     }
 
     private bool FilterGame(object item)
@@ -817,6 +858,20 @@ public class MainViewModel : ObservableObject
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = Loc.Instance.Format("Status_ExecutablePathUpdatedFormat", gameViewModel.Name);
+    }
+
+    /// <summary>
+    /// Corrige manualmente a subpasta de Vídeos\NVIDIA\ usada pela captura
+    /// via NVIDIA Overlay pra esse jogo -- necessário quando nenhum dos
+    /// candidatos automáticos (nome do jogo, nome do executável) bate com
+    /// o nome de verdade que a NVIDIA usa (ver NvidiaOverlayScreenshotCapturer).
+    /// Uma vez corrigido, capturas seguintes usam essa pasta diretamente.
+    /// </summary>
+    public void EditNvidiaScreenshotFolder(GameViewModel gameViewModel, string folderName)
+    {
+        _gameRepository.SetNvidiaScreenshotFolderName(gameViewModel.Game.Id, folderName);
+        gameViewModel.Game.NvidiaScreenshotFolderName = folderName;
+        StatusMessage = Loc.Instance.Format("Status_NvidiaScreenshotFolderUpdatedFormat", gameViewModel.Name);
     }
 
     /// <summary>

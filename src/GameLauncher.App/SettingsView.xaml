@@ -69,6 +69,13 @@
                 </StackPanel>
                 <TextBlock Text="{Binding Path=[Settings_ManualShortcut], Source={x:Static loc:Loc.Instance}}"
                            Opacity="0.6" FontSize="11" Margin="0,10,0,0"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <TextBlock Text="{Binding Path=[Settings_CaptureMode], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
+                    <ComboBox ItemsSource="{Binding ScreenshotCaptureModeOptions}" SelectedItem="{Binding SelectedScreenshotCaptureMode}" Width="180"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Path=[Settings_CaptureModeDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">
