@@ -33,6 +33,9 @@ public class MainViewModel : ObservableObject
     private readonly IScreenshotRepository _screenshotRepository;
     private readonly ICampaignRepository _campaignRepository;
     private readonly GameScreenshotService _screenshotService;
+
+    /// <summary>EXPERIMENTAL — ver TestPrintScreenCapture. Null fora da branch de experimento (composition root só passa isso em MainWindow.xaml.cs quando presente).</summary>
+    private readonly IScreenshotCapturer? _experimentalPrintScreenCapturer;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
     private readonly ISteamDescriptionService _descriptionService;
     private readonly ICoverArtService _coverArtService;
@@ -310,8 +313,10 @@ public class MainViewModel : ObservableObject
         ISteamDescriptionService descriptionService,
         ICoverArtService coverArtService,
         ICoverArtService steamCdnCoverArtService,
-        IAppSettingsStore settingsStore)
+        IAppSettingsStore settingsStore,
+        IScreenshotCapturer? experimentalPrintScreenCapturer = null)
     {
+        _experimentalPrintScreenCapturer = experimentalPrintScreenCapturer;
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
         _gameRepository = gameRepository;
@@ -588,6 +593,60 @@ public class MainViewModel : ObservableObject
                 ? Loc.Instance.Format("Status_ScreenshotSavedFormat", gameViewModel.Name)
                 : Loc.Instance.Format("Status_ScreenshotFailedFormat", gameViewModel.Name);
         }
+    }
+
+    /// <summary>
+    /// EXPERIMENTAL (branch experiment/printscreen-screenshot-capture) --
+    /// testa a captura via Print Screen simulado num jogo em execução, de
+    /// propósito SEM salvar no banco (não polui Memórias) -- só grava um
+    /// PNG numa pasta separada e abre no visualizador padrão do Windows
+    /// pra inspeção manual. Existe só pra validar, com o próprio usuário
+    /// jogando, se (a) o frame capturado é "ao vivo" mesmo em fullscreen
+    /// exclusivo e (b) se causa o mesmo engasgo que apertar Print Screen
+    /// manualmente causa (suspeita: não deveria, já que aqui não tem o
+    /// hook do Xbox Game Bar envolvido -- mas só teste real confirma).
+    /// </summary>
+    public void TestPrintScreenCapture(GameViewModel gameViewModel)
+    {
+        if (_experimentalPrintScreenCapturer is null)
+        {
+            StatusMessage = "[Experimento] Captura via Print Screen não está habilitada nesta build.";
+            return;
+        }
+
+        if (!gameViewModel.IsRunning)
+        {
+            StatusMessage = "[Experimento] O jogo precisa estar em execução pra testar a captura.";
+            return;
+        }
+
+        var windowHandle = GameScreenshotService.FindWindowHandle(gameViewModel.Game);
+        if (windowHandle == IntPtr.Zero)
+        {
+            StatusMessage = "[Experimento] Não encontrei a janela do jogo.";
+            return;
+        }
+
+        var testDirectory = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameLauncher", "ExperimentoPrintScreen");
+        var safeName = gameViewModel.Name;
+        foreach (var invalidChar in System.IO.Path.GetInvalidFileNameChars())
+            safeName = safeName.Replace(invalidChar, '_');
+        var filePath = System.IO.Path.Combine(testDirectory, $"{safeName}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png");
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var success = _experimentalPrintScreenCapturer.CaptureWindow(windowHandle, filePath);
+        stopwatch.Stop();
+
+        if (!success)
+        {
+            StatusMessage = $"[Experimento] Falhou capturar via Print Screen ({stopwatch.ElapsedMilliseconds}ms). Ver launcher.log.";
+            return;
+        }
+
+        StatusMessage = $"[Experimento] Capturado via Print Screen em {stopwatch.ElapsedMilliseconds}ms -- abrindo...";
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(filePath) { UseShellExecute = true });
     }
 
     private void OnAutoScreenshotCaptured(object? sender, Screenshot screenshot)

@@ -56,6 +56,14 @@ public class GameScreenshotService
         return screenshot;
     }
 
+    /// <summary>
+    /// Mesma busca de janela usada por TryCapture, exposta separadamente
+    /// pra caminhos experimentais que precisam só do handle sem tirar
+    /// screenshot nenhuma (ver PrintScreenScreenshotCapturer / branch
+    /// experiment/printscreen-screenshot-capture).
+    /// </summary>
+    public static IntPtr FindWindowHandle(Game game) => FindGameWindowHandle(game);
+
     private static IntPtr FindGameWindowHandle(Game game)
     {
         if (string.IsNullOrWhiteSpace(game.ProcessName))

@@ -279,6 +279,11 @@ public partial class MainWindow : Window
             "GameLauncher", "Screenshots");
         var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
+        // EXPERIMENTAL (branch experiment/printscreen-screenshot-capture):
+        // capturer alternativo só acessível via menu de contexto "[Experimento]
+        // Testar captura via Print Screen" -- não substitui o GdiScreenshotCapturer
+        // acima, que continua sendo o usado pela captura manual/automática de verdade.
+        IScreenshotCapturer experimentalPrintScreenCapturer = new PrintScreenScreenshotCapturer();
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var settingsFilePath = System.IO.Path.Combine(
@@ -295,7 +300,8 @@ public partial class MainWindow : Window
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, steamCdnCoverArtService, settingsStore);
+            coverArtService, steamCdnCoverArtService, settingsStore,
+            experimentalPrintScreenCapturer);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository);

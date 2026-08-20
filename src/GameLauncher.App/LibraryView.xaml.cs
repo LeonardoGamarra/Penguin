@@ -108,6 +108,15 @@ public partial class LibraryView : UserControl
         ViewModel.EditExecutablePath(gameViewModel, fileDialog.FileName);
     }
 
+    /// <summary>EXPERIMENTAL — ver PrintScreenScreenshotCapturer e MainViewModel.TestPrintScreenCapture.</summary>
+    private void OnTestPrintScreenCaptureClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        ViewModel.TestPrintScreenCapture(gameViewModel);
+    }
+
     /// <summary>Ocultar/desocultar é reversível com um clique só — não precisa de confirmação, diferente de remover.</summary>
     private void OnToggleHiddenClick(object sender, RoutedEventArgs e)
     {
