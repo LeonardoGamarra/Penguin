@@ -54,7 +54,7 @@ public class GameScreenshotService
         var filePath = Path.Combine(gameDir, fileName);
 
         var captured = CaptureMode == ScreenshotCaptureMode.Nvidia
-            ? CaptureViaNvidia(game, windowHandle, filePath)
+            ? CaptureViaNvidia(game, filePath)
             : _standardCapturer.CaptureWindow(windowHandle, filePath);
 
         if (!captured)
@@ -73,13 +73,14 @@ public class GameScreenshotService
         return screenshot;
     }
 
-    private bool CaptureViaNvidia(Game game, IntPtr windowHandle, string filePath)
+    private bool CaptureViaNvidia(Game game, string filePath)
     {
-        var captured = _nvidiaCapturer.CaptureWindow(windowHandle, filePath, game.Name, game.NvidiaScreenshotFolderName, out var resolvedFolderName);
+        var captured = _nvidiaCapturer.CaptureWindow(filePath, out var resolvedFolderName);
 
-        // Cacheia só quando a pasta encontrada é diferente da que já
-        // tínhamos (evita escrever no banco à toa em toda captura) --
-        // ver Game.NvidiaScreenshotFolderName.
+        // A pasta onde o arquivo apareceu já é prova suficiente de que é
+        // a pasta certa (ver NvidiaOverlayScreenshotCapturer) -- cacheia
+        // sempre que mudar, sem exigir que bata com nenhum palpite prévio.
+        // Evita escrever no banco à toa quando já é a mesma de antes.
         if (captured && resolvedFolderName is not null && resolvedFolderName != game.NvidiaScreenshotFolderName)
         {
             game.NvidiaScreenshotFolderName = resolvedFolderName;
