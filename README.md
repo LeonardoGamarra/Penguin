@@ -124,6 +124,20 @@ da sua jornada pelos jogos.
   aviso na página do jogo em vez de desativar sozinho (mais fácil dar
   falso positivo numa tela naturalmente parada). Os dois estados ficam
   visíveis e reversíveis na página de detalhes do jogo.
+- ✅ **Captura via NVIDIA Overlay (resolve fullscreen exclusivo)**: novo
+  modo de captura, escolhido em Configurações > Screenshots > "Modo de
+  captura" (Padrão/NVIDIA Overlay) — vale tanto pro atalho manual (F9)
+  quanto pra captura automática. Em vez de ler a tela por conta própria,
+  simula o atalho de screenshot do NVIDIA Overlay (`Alt+F1`) e reaproveita
+  o PNG que a própria NVIDIA salva, direto do driver da GPU — não sofre
+  do "frame travado" em fullscreen exclusivo (ver nota abaixo), já que
+  não depende do compositor do Windows. A pasta usada pela NVIDIA varia
+  por jogo (nem sempre é o nome do executável — ex.: GTA V salva em
+  "Grand Theft Auto V Enhanced") e é detectada automaticamente (por onde
+  o arquivo novo aparece) e cacheada por jogo; dá pra corrigir na mão
+  pelo menu de contexto ("Selecionar pasta de screenshots da NVIDIA...")
+  se a detecção errar. Exige GPU NVIDIA com o Overlay habilitado e o
+  atalho no padrão (`Alt+F1`).
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -141,9 +155,20 @@ por monitor (via Windows.Graphics.Capture) sofrem do mesmo sintoma
 nesse modo específico, porque o DWM para de compor ativamente aquela
 região da tela enquanto o app está em exclusivo. É o mesmo motivo do
 OBS e outras ferramentas de captura recomendarem "tela cheia sem borda"
-em vez de tela cheia de verdade. Resolver isso de vez exigiria técnica
-bem mais invasiva (hook dentro do processo do próprio jogo, tipo o
-"Game Capture" do OBS) — fora de escopo por enquanto.
+em vez de tela cheia de verdade. Resolver isso de vez via técnica
+própria exigiria algo bem mais invasivo (hook dentro do processo do
+próprio jogo, tipo o "Game Capture" do OBS) — descartado por trazer um
+risco de detecção por anticheat completamente diferente (injeção de
+DLL + hook de API gráfica) do resto do app, que só observa processos
+de fora, sem interferir neles.
+
+**Resolvido de outro jeito, sem precisar de hook nenhum**: em vez de
+tentar ler a tela por conta própria, o modo de captura "NVIDIA Overlay"
+(ver Status atual acima) reaproveita a captura que a própria NVIDIA já
+faz direto do driver da GPU — ela não depende do compositor do Windows,
+então não sofre dessa limitação. Só funciona com GPU NVIDIA e o Overlay
+habilitado; pra quem não tem NVIDIA, a limitação de fullscreen exclusivo
+continua valendo pro modo Padrão.
 
 De quebra, a imagem capturada via GDI pode sair um pouco menos saturada
 que a tela real (observado mesmo sem HDR ativo — suspeita de perfil de
@@ -223,16 +248,7 @@ dotnet test
    pra conferir/corrigir o tempo total exibido daquela plataforma — exige
    API key + SteamID64, e mesmo assim não substitui o tracking local
    (a API não expõe histórico por dia, só o total acumulado).
-2. **Screenshot em jogos com tela cheia exclusiva de verdade (ex.:
-   Minecraft com F11).** Já investigamos a fundo (ver nota acima e
-   branch `experiment/windows-graphics-capture`, guardada no GitHub) e
-   confirmamos que trocar a técnica de captura sozinho não resolve — é
-   uma limitação de como o Windows compõe apps em fullscreen exclusivo.
-   Resolver de vez exigiria hook dentro do processo do próprio jogo
-   (tipo o "Game Capture" do OBS), bem mais invasivo que o resto do
-   projeto. Enquanto isso, funciona normalmente em janela normal ou
-   "tela cheia sem borda".
-3. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
+2. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
    sem precisar escrever nada, e tags pra organizar/filtrar por tema
    (ex.: "boss fight", "paisagem", "bug engraçado") tanto na galeria de
