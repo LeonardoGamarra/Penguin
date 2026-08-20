@@ -36,14 +36,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
-            <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="24" FontWeight="Bold" Margin="0,0,0,4"/>
-
-            <!-- EXPERIMENTAL (branch experiment/printscreen-screenshot-capture):
-                 marcador visível só pra confirmar que essa é a build de teste
-                 do capturer via Print Screen; remover antes de mergear pra main. -->
-            <Border Background="#B8860B" CornerRadius="4" Padding="10,6" Margin="0,0,0,20" HorizontalAlignment="Left">
-                <TextBlock Text="🧪 Build de teste — captura de screenshot via Print Screen (experimento)" Foreground="White" FontWeight="Bold" FontSize="12"/>
-            </Border>
+            <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="24" FontWeight="Bold" Margin="0,0,0,24"/>
 
             <StackPanel Style="{StaticResource SectionBlock}">
                 <TextBlock Text="{Binding Path=[Settings_Language], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
@@ -76,6 +69,13 @@
                 </StackPanel>
                 <TextBlock Text="{Binding Path=[Settings_ManualShortcut], Source={x:Static loc:Loc.Instance}}"
                            Opacity="0.6" FontSize="11" Margin="0,10,0,0"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <TextBlock Text="{Binding Path=[Settings_CaptureMode], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
+                    <ComboBox ItemsSource="{Binding ScreenshotCaptureModeOptions}" SelectedItem="{Binding SelectedScreenshotCaptureMode}" Width="180"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Path=[Settings_CaptureModeDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">

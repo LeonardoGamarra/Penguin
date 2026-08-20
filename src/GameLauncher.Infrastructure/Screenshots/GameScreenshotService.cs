@@ -12,13 +12,26 @@ namespace GameLauncher.Infrastructure.Screenshots;
 /// </summary>
 public class GameScreenshotService
 {
-    private readonly IScreenshotCapturer _capturer;
+    private readonly IScreenshotCapturer _standardCapturer;
+    private readonly IScreenshotCapturer _nvidiaCapturer;
     private readonly IScreenshotRepository _repository;
     private readonly string _screenshotsRootDirectory;
 
-    public GameScreenshotService(IScreenshotCapturer capturer, IScreenshotRepository repository, string screenshotsRootDirectory)
+    /// <summary>
+    /// Qual capturer usar -- vale tanto pra TryCapture chamado pelo atalho
+    /// manual (F9) quanto pelo AutoScreenshotScheduler, já que os dois
+    /// passam pelo mesmo GameScreenshotService. Trocável em tempo real
+    /// (ver MainViewModel.SelectedScreenshotCaptureMode), sem precisar
+    /// reiniciar o app.
+    /// </summary>
+    public ScreenshotCaptureMode CaptureMode { get; set; } = ScreenshotCaptureMode.Standard;
+
+    private IScreenshotCapturer CurrentCapturer => CaptureMode == ScreenshotCaptureMode.Nvidia ? _nvidiaCapturer : _standardCapturer;
+
+    public GameScreenshotService(IScreenshotCapturer standardCapturer, IScreenshotCapturer nvidiaCapturer, IScreenshotRepository repository, string screenshotsRootDirectory)
     {
-        _capturer = capturer;
+        _standardCapturer = standardCapturer;
+        _nvidiaCapturer = nvidiaCapturer;
         _repository = repository;
         _screenshotsRootDirectory = screenshotsRootDirectory;
     }
@@ -40,7 +53,7 @@ public class GameScreenshotService
         var fileName = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png";
         var filePath = Path.Combine(gameDir, fileName);
 
-        if (!_capturer.CaptureWindow(windowHandle, filePath))
+        if (!CurrentCapturer.CaptureWindow(windowHandle, filePath))
         {
             FileLogger.Log($"[GameScreenshotService] CaptureWindow falhou para '{game.Name}' (handle {windowHandle}) -- ver log de exceção acima, se houver.");
             return null;
@@ -55,14 +68,6 @@ public class GameScreenshotService
         _repository.Add(screenshot);
         return screenshot;
     }
-
-    /// <summary>
-    /// Mesma busca de janela usada por TryCapture, exposta separadamente
-    /// pra caminhos experimentais que precisam só do handle sem tirar
-    /// screenshot nenhuma (ver PrintScreenScreenshotCapturer / branch
-    /// experiment/printscreen-screenshot-capture).
-    /// </summary>
-    public static IntPtr FindWindowHandle(Game game) => FindGameWindowHandle(game);
 
     private static IntPtr FindGameWindowHandle(Game game)
     {

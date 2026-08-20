@@ -1,39 +1,34 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using GameLauncher.Core.Interfaces;
 using GameLauncher.Infrastructure.Diagnostics;
 using GameLauncher.Infrastructure.Interop;
 
 namespace GameLauncher.Infrastructure.Screenshots;
 
 /// <summary>
-/// EXPERIMENTAL (branch experiment/printscreen-screenshot-capture) --
-/// alternativa promissora ao PrintScreenScreenshotCapturer (esse último
-/// não resolveu o problema de fullscreen exclusivo -- ver comentário
-/// nele). Em vez de ler a tela por qualquer meio nosso, simula o atalho
-/// de "screenshot instantâneo" do NVIDIA Overlay (padrão Alt+F1) e
-/// aguarda o PNG aparecer na pasta que a própria NVIDIA usa
-/// (Vídeos\NVIDIA\&lt;nome do executável em minúsculo&gt;\).
+/// Captura via NVIDIA Overlay: simula o atalho de "screenshot instantâneo"
+/// (padrão Alt+F1) e move o PNG que a própria NVIDIA salva em
+/// Vídeos\NVIDIA\&lt;nome do executável em minúsculo&gt;\ pro destino que o
+/// GameScreenshotService pediu -- sem deixar um segundo arquivo pra trás
+/// na pasta da NVIDIA (ver GameScreenshotService.CurrentCapturer).
 ///
-/// Por que isso deveria funcionar onde os outros falharam: a captura da
-/// NVIDIA acontece no nível do driver da GPU, lendo o framebuffer direto
-/// da placa -- não depende do compositor do Windows (DWM) igual
-/// BitBlt/clipboard/Windows.Graphics.Capture dependem, então não deveria
-/// sofrer da mesma limitação em fullscreen exclusivo.
+/// Por que funciona onde BitBlt/clipboard falham em fullscreen exclusivo:
+/// a captura acontece no nível do driver da GPU, lendo o framebuffer
+/// direto da placa -- não depende do compositor do Windows (DWM), que é
+/// exatamente o que os outros métodos precisam e não têm disponível
+/// nesse modo (ver PrintScreenScreenshotCapturer, removido depois de
+/// confirmar isso na prática).
 ///
-/// Por que isso é mais seguro que a alternativa "hook tipo OBS": aqui a
-/// gente não injeta nada no processo do jogo -- só aciona um recurso que
-/// já existe, assinado pela própria NVIDIA e já tratado como confiável
-/// pelos anticheats (é o overlay do driver da GPU, presente em quase
-/// todo PC gamer NVIDIA).
-///
-/// Limitações conhecidas do protótipo:
-///  - Só funciona se o usuário tiver GPU NVIDIA com o Overlay
-///    (GeForce Experience / app NVIDIA) instalado e habilitado.
-///  - Depende do atalho configurado ser o padrão (Alt+F1) -- se o
-///    usuário mudou, isso não vai disparar nada.
-///  - O nome da subpasta (nome do executável em minúsculo, COM a
-///    extensão .exe) foi confirmado empiricamente numa máquina só;
-///    pode variar em versões diferentes do app NVIDIA.
+/// Limitações conhecidas:
+///  - Só funciona com GPU NVIDIA e o Overlay (GeForce Experience / app
+///    NVIDIA) instalado, habilitado, com o atalho no padrão (Alt+F1).
+///  - O nome da subpasta (executável em minúsculo, COM a extensão .exe)
+///    foi confirmado empiricamente numa máquina só -- pode variar em
+///    versões diferentes do app NVIDIA.
 /// </summary>
-public class NvidiaOverlayScreenshotCapturer
+public class NvidiaOverlayScreenshotCapturer : IScreenshotCapturer
 {
     private const ushort VK_MENU = 0x12; // Alt
     private const ushort VK_F1 = 0x70;
@@ -41,39 +36,79 @@ public class NvidiaOverlayScreenshotCapturer
     private static readonly TimeSpan CaptureTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-    /// <summary>
-    /// Simula Alt+F1 e espera o PNG novo aparecer na pasta de screenshots
-    /// da NVIDIA pro processo dado. Retorna o caminho do arquivo (ainda
-    /// dentro da pasta da NVIDIA, não copiado) ou null se não achou nada
-    /// dentro do timeout.
-    /// </summary>
-    public string? Capture(string processName)
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    public bool CaptureWindow(IntPtr windowHandle, string outputFilePath)
     {
-        var folder = GetScreenshotsFolder(processName);
+        var processFileName = ResolveProcessFileName(windowHandle);
+        if (processFileName is null)
+        {
+            FileLogger.Log($"[NvidiaOverlayScreenshotCapturer] Não consegui resolver o processo dono da janela (handle {windowHandle}).");
+            return false;
+        }
+
+        var folder = GetScreenshotsFolder(processFileName);
         var filesBefore = Directory.Exists(folder) ? new HashSet<string>(Directory.GetFiles(folder)) : new HashSet<string>();
 
         if (!SyntheticKeyboard.PressCombo(VK_MENU, VK_F1))
         {
             FileLogger.Log("[NvidiaOverlayScreenshotCapturer] Falha ao simular Alt+F1.");
-            return null;
+            return false;
         }
 
         var newFile = WaitForNewFile(folder, filesBefore);
         if (newFile is null)
         {
             FileLogger.Log($"[NvidiaOverlayScreenshotCapturer] Nenhum arquivo novo apareceu em '{folder}' dentro de {CaptureTimeout.TotalSeconds}s -- overlay desativado, atalho diferente do padrão (Alt+F1), ou pasta com nome diferente do esperado.");
-            return null;
+            return false;
         }
 
         WaitUntilFileStable(newFile);
-        return newFile;
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(outputFilePath)!);
+            // Move, não copia -- o arquivo original da NVIDIA não precisa
+            // continuar existindo depois que já é "o" screenshot do
+            // Penguin, senão ficaria duplicado (uma cópia lá, outra aqui).
+            File.Move(newFile, outputFilePath, overwrite: true);
+            return true;
+        }
+        catch (IOException ex)
+        {
+            FileLogger.LogException($"[NvidiaOverlayScreenshotCapturer] Falha ao mover '{newFile}' para '{outputFilePath}'", ex);
+            return false;
+        }
     }
 
-    private static string GetScreenshotsFolder(string processName) =>
+    private static string? ResolveProcessFileName(IntPtr windowHandle)
+    {
+        GetWindowThreadProcessId(windowHandle, out var processId);
+        if (processId == 0)
+            return null;
+
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            // MainModule.ModuleName vem com a extensão (ex.:
+            // "Mafia3DefinitiveEdition.exe") -- Process.ProcessName não,
+            // e a pasta da NVIDIA usa o nome COM ".exe".
+            return process.MainModule?.ModuleName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            // Processo pode ter fechado entre achar a janela e chegar aqui,
+            // ou ser de outro usuário/elevado (acesso negado ao MainModule).
+            return null;
+        }
+    }
+
+    private static string GetScreenshotsFolder(string processFileName) =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
             "NVIDIA",
-            processName.ToLowerInvariant());
+            processFileName.ToLowerInvariant());
 
     private static string? WaitForNewFile(string folder, HashSet<string> filesBefore)
     {
@@ -98,9 +133,9 @@ public class NvidiaOverlayScreenshotCapturer
 
     /// <summary>
     /// A NVIDIA leva um instante pra terminar de gravar o PNG depois que o
-    /// arquivo já apareceu na pasta -- espera o tamanho parar de mudar
-    /// (e o arquivo não estar mais travado) antes de considerar pronto,
-    /// senão corre o risco de copiar um PNG pela metade.
+    /// arquivo já apareceu na pasta -- espera o tamanho parar de mudar (e
+    /// o arquivo não estar mais travado) antes de mover, senão corre o
+    /// risco de mover um PNG pela metade.
     /// </summary>
     private static void WaitUntilFileStable(string filePath)
     {

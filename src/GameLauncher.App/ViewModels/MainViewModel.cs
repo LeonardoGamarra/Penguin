@@ -33,12 +33,6 @@ public class MainViewModel : ObservableObject
     private readonly IScreenshotRepository _screenshotRepository;
     private readonly ICampaignRepository _campaignRepository;
     private readonly GameScreenshotService _screenshotService;
-
-    /// <summary>EXPERIMENTAL — ver TestPrintScreenCapture. Null fora da branch de experimento (composition root só passa isso em MainWindow.xaml.cs quando presente).</summary>
-    private readonly IScreenshotCapturer? _experimentalPrintScreenCapturer;
-
-    /// <summary>EXPERIMENTAL — ver TestNvidiaOverlayCapture.</summary>
-    private readonly NvidiaOverlayScreenshotCapturer? _experimentalNvidiaCapturer;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
     private readonly ISteamDescriptionService _descriptionService;
     private readonly ICoverArtService _coverArtService;
@@ -285,6 +279,29 @@ public class MainViewModel : ObservableObject
         _settingsStore.Save(settings);
     }
 
+    private IReadOnlyList<ScreenshotCaptureModeOption> _screenshotCaptureModeOptions = null!;
+    public IReadOnlyList<ScreenshotCaptureModeOption> ScreenshotCaptureModeOptions
+    {
+        get => _screenshotCaptureModeOptions;
+        private set => SetField(ref _screenshotCaptureModeOptions, value);
+    }
+
+    /// <summary>Vale tanto pro atalho manual (F9) quanto pra captura automática -- os dois passam pelo mesmo GameScreenshotService (ver GameScreenshotService.CaptureMode).</summary>
+    private ScreenshotCaptureModeOption _selectedScreenshotCaptureMode = null!;
+    public ScreenshotCaptureModeOption SelectedScreenshotCaptureMode
+    {
+        get => _selectedScreenshotCaptureMode;
+        set
+        {
+            SetField(ref _selectedScreenshotCaptureMode, value);
+            _screenshotService.CaptureMode = value.Mode;
+
+            var settings = _settingsStore.Load();
+            settings.CaptureMode = value.Mode;
+            _settingsStore.Save(settings);
+        }
+    }
+
     /// <summary>
     /// A fonte da verdade é o próprio registro do Windows (ver
     /// WindowsStartupManager), não um bool salvo em settings.json -- assim
@@ -316,12 +333,8 @@ public class MainViewModel : ObservableObject
         ISteamDescriptionService descriptionService,
         ICoverArtService coverArtService,
         ICoverArtService steamCdnCoverArtService,
-        IAppSettingsStore settingsStore,
-        IScreenshotCapturer? experimentalPrintScreenCapturer = null,
-        NvidiaOverlayScreenshotCapturer? experimentalNvidiaCapturer = null)
+        IAppSettingsStore settingsStore)
     {
-        _experimentalPrintScreenCapturer = experimentalPrintScreenCapturer;
-        _experimentalNvidiaCapturer = experimentalNvidiaCapturer;
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
         _gameRepository = gameRepository;
@@ -385,6 +398,14 @@ public class MainViewModel : ObservableObject
             o => (int)o.Interval.TotalSeconds == loadedSettings.AutoScreenshotIntervalSeconds)
             ?? AutoScreenshotIntervalOptions[1];
         _autoScreenshotScheduler.SetInterval(_selectedAutoScreenshotInterval.Interval);
+
+        // Mesma ideia do intervalo acima: direto no campo + no serviço,
+        // sem passar pelo setter público (não precisa salvar de novo algo
+        // que acabou de ser lido do próprio arquivo de settings).
+        _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.FirstOrDefault(o => o.Mode == loadedSettings.CaptureMode)
+            ?? ScreenshotCaptureModeOptions[0];
+        _screenshotService.CaptureMode = _selectedScreenshotCaptureMode.Mode;
+
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
@@ -451,6 +472,15 @@ public class MainViewModel : ObservableObject
         if (previousTileWidth is { } tileWidth)
             _selectedGamesPerRow = GamesPerRowOptions.First(o => o.TileWidth == tileWidth);
 
+        var previousCaptureMode = _selectedScreenshotCaptureMode?.Mode;
+        ScreenshotCaptureModeOptions = new[]
+        {
+            new ScreenshotCaptureModeOption(Loc.Instance["CaptureMode_Standard"], ScreenshotCaptureMode.Standard),
+            new ScreenshotCaptureModeOption(Loc.Instance["CaptureMode_Nvidia"], ScreenshotCaptureMode.Nvidia),
+        };
+        if (previousCaptureMode is { } captureModeValue)
+            _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.First(o => o.Mode == captureModeValue);
+
         // Os campos acima foram trocados direto (não pelos setters
         // públicos, pra não disparar GamesView.Refresh()/ApplySort() à
         // toa) -- sem isso a ComboBox continuaria com o SelectedItem
@@ -458,6 +488,7 @@ public class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(SelectedSortOption));
         RaisePropertyChanged(nameof(SelectedPlatformFilter));
         RaisePropertyChanged(nameof(SelectedGamesPerRow));
+        RaisePropertyChanged(nameof(SelectedScreenshotCaptureMode));
     }
 
     private bool FilterGame(object item)
@@ -598,152 +629,6 @@ public class MainViewModel : ObservableObject
                 ? Loc.Instance.Format("Status_ScreenshotSavedFormat", gameViewModel.Name)
                 : Loc.Instance.Format("Status_ScreenshotFailedFormat", gameViewModel.Name);
         }
-    }
-
-    /// <summary>
-    /// EXPERIMENTAL (branch experiment/printscreen-screenshot-capture) --
-    /// testa a captura via Print Screen simulado num jogo em execução, de
-    /// propósito SEM salvar no banco (não polui Memórias) -- só grava um
-    /// PNG numa pasta separada e abre no visualizador padrão do Windows
-    /// pra inspeção manual. Existe só pra validar, com o próprio usuário
-    /// jogando, se (a) o frame capturado é "ao vivo" mesmo em fullscreen
-    /// exclusivo e (b) se causa o mesmo engasgo que apertar Print Screen
-    /// manualmente causa (suspeita: não deveria, já que aqui não tem o
-    /// hook do Xbox Game Bar envolvido -- mas só teste real confirma).
-    /// </summary>
-    public void TestPrintScreenCapture(GameViewModel gameViewModel, bool openAfterCapture = true)
-    {
-        if (_experimentalPrintScreenCapturer is null)
-        {
-            StatusMessage = "[Experimento] Captura via Print Screen não está habilitada nesta build.";
-            return;
-        }
-
-        if (!gameViewModel.IsRunning)
-        {
-            StatusMessage = "[Experimento] O jogo precisa estar em execução pra testar a captura.";
-            return;
-        }
-
-        var windowHandle = GameScreenshotService.FindWindowHandle(gameViewModel.Game);
-        if (windowHandle == IntPtr.Zero)
-        {
-            StatusMessage = "[Experimento] Não encontrei a janela do jogo.";
-            return;
-        }
-
-        var testDirectory = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "GameLauncher", "ExperimentoPrintScreen");
-        var safeName = gameViewModel.Name;
-        foreach (var invalidChar in System.IO.Path.GetInvalidFileNameChars())
-            safeName = safeName.Replace(invalidChar, '_');
-        var filePath = System.IO.Path.Combine(testDirectory, $"{safeName}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png");
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var success = _experimentalPrintScreenCapturer.CaptureWindow(windowHandle, filePath);
-        stopwatch.Stop();
-
-        if (!success)
-        {
-            StatusMessage = $"[Experimento] Falhou capturar via Print Screen ({stopwatch.ElapsedMilliseconds}ms). Ver launcher.log.";
-            return;
-        }
-
-        StatusMessage = $"[Experimento] Capturado via Print Screen em {stopwatch.ElapsedMilliseconds}ms.";
-        if (openAfterCapture)
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(filePath) { UseShellExecute = true });
-    }
-
-    /// <summary>
-    /// EXPERIMENTAL -- mesma ideia de TestPrintScreenCapture, mas disparada
-    /// pelo atalho global F8 (ver MainWindow.OnSourceInitialized) em vez do
-    /// menu de contexto: com o jogo em fullscreen exclusivo não dá pra abrir
-    /// a biblioteca e clicar com o botão direito, então precisa de um
-    /// atalho que funcione com o jogo em foco, igual o F9 já faz pro
-    /// screenshot normal. Não abre o arquivo automaticamente (isso tiraria
-    /// o jogo do fullscreen no meio do teste) -- só loga o caminho.
-    /// </summary>
-    public void TestPrintScreenCaptureRunningGames()
-    {
-        var runningGames = Games.Where(g => g.IsRunning).ToList();
-        FileLogger.Log($"[MainViewModel] TestPrintScreenCaptureRunningGames: {runningGames.Count} jogo(s) em execução.");
-        if (runningGames.Count == 0)
-        {
-            StatusMessage = "[Experimento] Nenhum jogo em execução pra testar.";
-            return;
-        }
-
-        foreach (var gameViewModel in runningGames)
-            TestPrintScreenCapture(gameViewModel, openAfterCapture: false);
-    }
-
-    /// <summary>
-    /// EXPERIMENTAL -- alternativa ao teste do Print Screen: simula o
-    /// atalho de screenshot instantâneo do NVIDIA Overlay (Alt+F1 padrão)
-    /// e copia o PNG resultante (que a própria NVIDIA salva em
-    /// Vídeos\NVIDIA\&lt;processo&gt;\) pra uma pasta de teste separada, sem
-    /// tocar no banco/Memórias. Ver NvidiaOverlayScreenshotCapturer.
-    /// </summary>
-    public void TestNvidiaOverlayCapture(GameViewModel gameViewModel, bool openAfterCapture = true)
-    {
-        if (_experimentalNvidiaCapturer is null)
-        {
-            StatusMessage = "[Experimento NVIDIA] Captura via NVIDIA Overlay não está habilitada nesta build.";
-            return;
-        }
-
-        if (!gameViewModel.IsRunning)
-        {
-            StatusMessage = "[Experimento NVIDIA] O jogo precisa estar em execução pra testar a captura.";
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(gameViewModel.Game.ProcessName))
-        {
-            StatusMessage = "[Experimento NVIDIA] Esse jogo não tem um processo conhecido.";
-            return;
-        }
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var sourceFilePath = _experimentalNvidiaCapturer.Capture(gameViewModel.Game.ProcessName);
-        stopwatch.Stop();
-
-        if (sourceFilePath is null)
-        {
-            StatusMessage = $"[Experimento NVIDIA] Falhou capturar ({stopwatch.ElapsedMilliseconds}ms). Ver launcher.log.";
-            return;
-        }
-
-        var testDirectory = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "GameLauncher", "ExperimentoNvidia");
-        System.IO.Directory.CreateDirectory(testDirectory);
-        var safeName = gameViewModel.Name;
-        foreach (var invalidChar in System.IO.Path.GetInvalidFileNameChars())
-            safeName = safeName.Replace(invalidChar, '_');
-        var extension = System.IO.Path.GetExtension(sourceFilePath);
-        var destFilePath = System.IO.Path.Combine(testDirectory, $"{safeName}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}{extension}");
-        System.IO.File.Copy(sourceFilePath, destFilePath, overwrite: true);
-
-        StatusMessage = $"[Experimento NVIDIA] Capturado em {stopwatch.ElapsedMilliseconds}ms.";
-        if (openAfterCapture)
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(destFilePath) { UseShellExecute = true });
-    }
-
-    /// <summary>EXPERIMENTAL -- versão do teste da NVIDIA disparada pelo atalho global F7, pros mesmos motivos de TestPrintScreenCaptureRunningGames.</summary>
-    public void TestNvidiaOverlayCaptureRunningGames()
-    {
-        var runningGames = Games.Where(g => g.IsRunning).ToList();
-        FileLogger.Log($"[MainViewModel] TestNvidiaOverlayCaptureRunningGames: {runningGames.Count} jogo(s) em execução.");
-        if (runningGames.Count == 0)
-        {
-            StatusMessage = "[Experimento NVIDIA] Nenhum jogo em execução pra testar.";
-            return;
-        }
-
-        foreach (var gameViewModel in runningGames)
-            TestNvidiaOverlayCapture(gameViewModel, openAfterCapture: false);
     }
 
     private void OnAutoScreenshotCaptured(object? sender, Screenshot screenshot)

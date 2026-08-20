@@ -26,8 +26,6 @@ public partial class MainWindow : Window
 {
     private readonly ShellViewModel _viewModel;
     private GlobalHotkey? _screenshotHotkey;
-    private GlobalHotkey? _testPrintScreenHotkey; // EXPERIMENTAL -- ver PrintScreenScreenshotCapturer
-    private GlobalHotkey? _testNvidiaOverlayHotkey; // EXPERIMENTAL -- ver NvidiaOverlayScreenshotCapturer
     private System.Windows.Forms.NotifyIcon? _trayIcon;
 
     /// <summary>
@@ -98,39 +96,6 @@ public partial class MainWindow : Window
             _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", ex.Message);
         }
 
-        // EXPERIMENTAL (branch experiment/printscreen-screenshot-capture):
-        // F8 dispara a captura via Print Screen simulado -- precisa de um
-        // atalho global igual o F9 porque com o jogo em fullscreen
-        // exclusivo não dá pra abrir a biblioteca e clicar no menu de
-        // contexto pra testar.
-        try
-        {
-            _testPrintScreenHotkey = new GlobalHotkey(this, id: 2, ModifierKeys.None, Key.F8);
-            _testPrintScreenHotkey.Pressed += () =>
-            {
-                FileLogger.Log("[MainWindow] Atalho F8 pressionado (experimento Print Screen).");
-                _viewModel.Library.TestPrintScreenCaptureRunningGames();
-            };
-        }
-        catch (InvalidOperationException ex)
-        {
-            _viewModel.Library.StatusMessage = $"[Experimento] Não consegui registrar o atalho F8: {ex.Message}";
-        }
-
-        // EXPERIMENTAL: F7 dispara o teste via NVIDIA Overlay (Alt+F1 simulado).
-        try
-        {
-            _testNvidiaOverlayHotkey = new GlobalHotkey(this, id: 3, ModifierKeys.None, Key.F7);
-            _testNvidiaOverlayHotkey.Pressed += () =>
-            {
-                FileLogger.Log("[MainWindow] Atalho F7 pressionado (experimento NVIDIA Overlay).");
-                _viewModel.Library.TestNvidiaOverlayCaptureRunningGames();
-            };
-        }
-        catch (InvalidOperationException ex)
-        {
-            _viewModel.Library.StatusMessage = $"[Experimento] Não consegui registrar o atalho F7: {ex.Message}";
-        }
     }
 
     /// <summary>
@@ -272,8 +237,6 @@ public partial class MainWindow : Window
         _trayIcon?.Dispose();
         _trayIcon = null;
         _screenshotHotkey?.Dispose();
-        _testPrintScreenHotkey?.Dispose();
-        _testNvidiaOverlayHotkey?.Dispose();
         _viewModel.Library.Shutdown();
 
         System.Windows.Application.Current.Shutdown();
@@ -315,14 +278,8 @@ public partial class MainWindow : Window
         var screenshotsRootDirectory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "GameLauncher", "Screenshots");
-        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
+        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, screenshotsRootDirectory);
         var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
-        // EXPERIMENTAL (branch experiment/printscreen-screenshot-capture):
-        // capturer alternativo só acessível via menu de contexto "[Experimento]
-        // Testar captura via Print Screen" -- não substitui o GdiScreenshotCapturer
-        // acima, que continua sendo o usado pela captura manual/automática de verdade.
-        IScreenshotCapturer experimentalPrintScreenCapturer = new PrintScreenScreenshotCapturer();
-        var experimentalNvidiaCapturer = new NvidiaOverlayScreenshotCapturer();
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var settingsFilePath = System.IO.Path.Combine(
@@ -339,8 +296,7 @@ public partial class MainWindow : Window
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, steamCdnCoverArtService, settingsStore,
-            experimentalPrintScreenCapturer, experimentalNvidiaCapturer);
+            coverArtService, steamCdnCoverArtService, settingsStore);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository);
