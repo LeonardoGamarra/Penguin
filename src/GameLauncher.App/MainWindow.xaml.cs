@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly ShellViewModel _viewModel;
     private GlobalHotkey? _screenshotHotkey;
     private GlobalHotkey? _testPrintScreenHotkey; // EXPERIMENTAL -- ver PrintScreenScreenshotCapturer
+    private GlobalHotkey? _testNvidiaOverlayHotkey; // EXPERIMENTAL -- ver NvidiaOverlayScreenshotCapturer
     private System.Windows.Forms.NotifyIcon? _trayIcon;
 
     /// <summary>
@@ -114,6 +115,21 @@ public partial class MainWindow : Window
         catch (InvalidOperationException ex)
         {
             _viewModel.Library.StatusMessage = $"[Experimento] Não consegui registrar o atalho F8: {ex.Message}";
+        }
+
+        // EXPERIMENTAL: F7 dispara o teste via NVIDIA Overlay (Alt+F1 simulado).
+        try
+        {
+            _testNvidiaOverlayHotkey = new GlobalHotkey(this, id: 3, ModifierKeys.None, Key.F7);
+            _testNvidiaOverlayHotkey.Pressed += () =>
+            {
+                FileLogger.Log("[MainWindow] Atalho F7 pressionado (experimento NVIDIA Overlay).");
+                _viewModel.Library.TestNvidiaOverlayCaptureRunningGames();
+            };
+        }
+        catch (InvalidOperationException ex)
+        {
+            _viewModel.Library.StatusMessage = $"[Experimento] Não consegui registrar o atalho F7: {ex.Message}";
         }
     }
 
@@ -257,6 +273,7 @@ public partial class MainWindow : Window
         _trayIcon = null;
         _screenshotHotkey?.Dispose();
         _testPrintScreenHotkey?.Dispose();
+        _testNvidiaOverlayHotkey?.Dispose();
         _viewModel.Library.Shutdown();
 
         System.Windows.Application.Current.Shutdown();
@@ -305,6 +322,7 @@ public partial class MainWindow : Window
         // Testar captura via Print Screen" -- não substitui o GdiScreenshotCapturer
         // acima, que continua sendo o usado pela captura manual/automática de verdade.
         IScreenshotCapturer experimentalPrintScreenCapturer = new PrintScreenScreenshotCapturer();
+        var experimentalNvidiaCapturer = new NvidiaOverlayScreenshotCapturer();
         ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var settingsFilePath = System.IO.Path.Combine(
@@ -322,7 +340,7 @@ public partial class MainWindow : Window
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
             coverArtService, steamCdnCoverArtService, settingsStore,
-            experimentalPrintScreenCapturer);
+            experimentalPrintScreenCapturer, experimentalNvidiaCapturer);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository);

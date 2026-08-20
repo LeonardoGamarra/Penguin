@@ -36,6 +36,9 @@ public class MainViewModel : ObservableObject
 
     /// <summary>EXPERIMENTAL — ver TestPrintScreenCapture. Null fora da branch de experimento (composition root só passa isso em MainWindow.xaml.cs quando presente).</summary>
     private readonly IScreenshotCapturer? _experimentalPrintScreenCapturer;
+
+    /// <summary>EXPERIMENTAL — ver TestNvidiaOverlayCapture.</summary>
+    private readonly NvidiaOverlayScreenshotCapturer? _experimentalNvidiaCapturer;
     private readonly AutoScreenshotScheduler _autoScreenshotScheduler;
     private readonly ISteamDescriptionService _descriptionService;
     private readonly ICoverArtService _coverArtService;
@@ -314,9 +317,11 @@ public class MainViewModel : ObservableObject
         ICoverArtService coverArtService,
         ICoverArtService steamCdnCoverArtService,
         IAppSettingsStore settingsStore,
-        IScreenshotCapturer? experimentalPrintScreenCapturer = null)
+        IScreenshotCapturer? experimentalPrintScreenCapturer = null,
+        NvidiaOverlayScreenshotCapturer? experimentalNvidiaCapturer = null)
     {
         _experimentalPrintScreenCapturer = experimentalPrintScreenCapturer;
+        _experimentalNvidiaCapturer = experimentalNvidiaCapturer;
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
         _gameRepository = gameRepository;
@@ -671,6 +676,74 @@ public class MainViewModel : ObservableObject
 
         foreach (var gameViewModel in runningGames)
             TestPrintScreenCapture(gameViewModel, openAfterCapture: false);
+    }
+
+    /// <summary>
+    /// EXPERIMENTAL -- alternativa ao teste do Print Screen: simula o
+    /// atalho de screenshot instantâneo do NVIDIA Overlay (Alt+F1 padrão)
+    /// e copia o PNG resultante (que a própria NVIDIA salva em
+    /// Vídeos\NVIDIA\&lt;processo&gt;\) pra uma pasta de teste separada, sem
+    /// tocar no banco/Memórias. Ver NvidiaOverlayScreenshotCapturer.
+    /// </summary>
+    public void TestNvidiaOverlayCapture(GameViewModel gameViewModel, bool openAfterCapture = true)
+    {
+        if (_experimentalNvidiaCapturer is null)
+        {
+            StatusMessage = "[Experimento NVIDIA] Captura via NVIDIA Overlay não está habilitada nesta build.";
+            return;
+        }
+
+        if (!gameViewModel.IsRunning)
+        {
+            StatusMessage = "[Experimento NVIDIA] O jogo precisa estar em execução pra testar a captura.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(gameViewModel.Game.ProcessName))
+        {
+            StatusMessage = "[Experimento NVIDIA] Esse jogo não tem um processo conhecido.";
+            return;
+        }
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var sourceFilePath = _experimentalNvidiaCapturer.Capture(gameViewModel.Game.ProcessName);
+        stopwatch.Stop();
+
+        if (sourceFilePath is null)
+        {
+            StatusMessage = $"[Experimento NVIDIA] Falhou capturar ({stopwatch.ElapsedMilliseconds}ms). Ver launcher.log.";
+            return;
+        }
+
+        var testDirectory = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameLauncher", "ExperimentoNvidia");
+        System.IO.Directory.CreateDirectory(testDirectory);
+        var safeName = gameViewModel.Name;
+        foreach (var invalidChar in System.IO.Path.GetInvalidFileNameChars())
+            safeName = safeName.Replace(invalidChar, '_');
+        var extension = System.IO.Path.GetExtension(sourceFilePath);
+        var destFilePath = System.IO.Path.Combine(testDirectory, $"{safeName}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}{extension}");
+        System.IO.File.Copy(sourceFilePath, destFilePath, overwrite: true);
+
+        StatusMessage = $"[Experimento NVIDIA] Capturado em {stopwatch.ElapsedMilliseconds}ms.";
+        if (openAfterCapture)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(destFilePath) { UseShellExecute = true });
+    }
+
+    /// <summary>EXPERIMENTAL -- versão do teste da NVIDIA disparada pelo atalho global F7, pros mesmos motivos de TestPrintScreenCaptureRunningGames.</summary>
+    public void TestNvidiaOverlayCaptureRunningGames()
+    {
+        var runningGames = Games.Where(g => g.IsRunning).ToList();
+        FileLogger.Log($"[MainViewModel] TestNvidiaOverlayCaptureRunningGames: {runningGames.Count} jogo(s) em execução.");
+        if (runningGames.Count == 0)
+        {
+            StatusMessage = "[Experimento NVIDIA] Nenhum jogo em execução pra testar.";
+            return;
+        }
+
+        foreach (var gameViewModel in runningGames)
+            TestNvidiaOverlayCapture(gameViewModel, openAfterCapture: false);
     }
 
     private void OnAutoScreenshotCaptured(object? sender, Screenshot screenshot)

@@ -91,6 +91,7 @@
                              Print Screen simulado; não salva no banco, não aparece em
                              Memórias, só grava um PNG separado e abre pra inspeção. -->
                         <MenuItem Header="[Experimento] Testar captura via Print Screen" Click="OnTestPrintScreenCaptureClick"/>
+                        <MenuItem Header="[Experimento] Testar captura via NVIDIA Overlay" Click="OnTestNvidiaOverlayCaptureClick"/>
                         <MenuItem Header="{Binding Path=[Menu_Rename], Source={x:Static loc:Loc.Instance}}" Click="OnRenameGameClick"
                                   Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
                         <MenuItem Header="{Binding ToggleHiddenMenuText}" Click="OnToggleHiddenClick"/>

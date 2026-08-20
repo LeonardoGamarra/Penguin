@@ -117,6 +117,15 @@ public partial class LibraryView : UserControl
         ViewModel.TestPrintScreenCapture(gameViewModel);
     }
 
+    /// <summary>EXPERIMENTAL — ver NvidiaOverlayScreenshotCapturer e MainViewModel.TestNvidiaOverlayCapture.</summary>
+    private void OnTestNvidiaOverlayCaptureClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        ViewModel.TestNvidiaOverlayCapture(gameViewModel);
+    }
+
     /// <summary>Ocultar/desocultar é reversível com um clique só — não precisa de confirmação, diferente de remover.</summary>
     private void OnToggleHiddenClick(object sender, RoutedEventArgs e)
     {
