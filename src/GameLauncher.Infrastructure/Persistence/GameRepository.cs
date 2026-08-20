@@ -1,3 +1,4 @@
+using System.IO;
 using GameLauncher.Core.Entities;
 using GameLauncher.Core.Interfaces;
 using Microsoft.Data.Sqlite;
@@ -24,13 +25,18 @@ public class GameRepository : IGameRepository
             VALUES ($id, $name, $platform, $platformGameId, $executablePath, $processName, $coverImagePath, $installedAt, $isHidden)
             ON CONFLICT(platform, platform_game_id) DO UPDATE SET
                 name = excluded.name,
-                executable_path = excluded.executable_path,
-                process_name = excluded.process_name,
+                executable_path = CASE WHEN games.executable_path_overridden = 1 THEN games.executable_path ELSE excluded.executable_path END,
+                process_name = CASE WHEN games.executable_path_overridden = 1 THEN games.process_name ELSE excluded.process_name END,
                 cover_image_path = COALESCE(excluded.cover_image_path, games.cover_image_path);
             """;
         // is_hidden de propósito NÃO entra no DO UPDATE SET acima: um
         // rescan das plataformas reencontra o jogo instalado e chama
         // Upsert de novo, e isso não pode desfazer uma ocultação manual.
+        // Mesma ideia pro CASE em executable_path/process_name: uma vez
+        // corrigidos manualmente (ver SetExecutablePath), o scanner não
+        // pode mais sobrescrever com a heurística automática -- senão a
+        // correção se perderia no próximo "Atualizar biblioteca"/reabrir
+        // o app.
         // description/description_fetched_at/cover_art_checked_at também
         // ficam de fora: só SaveDescription/SetCoverArtCheckedAt escrevem
         // neles, o scanner nem sabe que existem.
@@ -66,7 +72,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -82,7 +88,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -169,6 +175,20 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetExecutablePath(Guid id, string executablePath)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET executable_path = $executablePath, process_name = $processName, executable_path_overridden = 1 WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$executablePath", executablePath);
+        command.Parameters.AddWithValue("$processName", Path.GetFileName(executablePath));
+
+        command.ExecuteNonQuery();
+    }
+
     private static Game ReadGame(SqliteDataReader reader) => new()
     {
         Id = Guid.Parse(reader.GetString(0)),
@@ -187,5 +207,6 @@ public class GameRepository : IGameRepository
         AutoScreenshotEnabled = reader.GetInt64(13) != 0,
         AutoScreenshotDisabledReason = reader.IsDBNull(14) ? null : reader.GetString(14),
         AutoScreenshotStaleWarning = reader.GetInt64(15) != 0,
+        ExecutablePathOverridden = reader.GetInt64(16) != 0,
     };
 }

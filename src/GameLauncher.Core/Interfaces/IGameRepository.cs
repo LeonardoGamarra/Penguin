@@ -27,6 +27,14 @@ public interface IGameRepository
     /// <summary>Marca quando a busca automática de capa tentou esse jogo pela última vez — ver Game.CoverArtCheckedAt.</summary>
     void SetCoverArtCheckedAt(Guid id, DateTime checkedAtUtc);
 
+    /// <summary>
+    /// Corrige manualmente o executável de um jogo (e o processo derivado
+    /// dele) e marca ExecutablePathOverridden -- dali em diante, um rescan
+    /// da plataforma de origem (Upsert) não sobrescreve mais esses dois
+    /// campos com o que a heurística automática encontrar.
+    /// </summary>
+    void SetExecutablePath(Guid id, string executablePath);
+
     /// <summary>Liga/desliga a captura automática de um jogo e registra o motivo (null quando enabled=true) — ver Game.AutoScreenshotEnabled/AutoScreenshotDisabledReason.</summary>
     void SetAutoScreenshotEnabled(Guid id, bool enabled, string? reason);
 
