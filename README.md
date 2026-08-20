@@ -5,13 +5,13 @@ várias plataformas (Steam, Epic, GOG, EA), mede tempo de gameplay, gera
 um calendário de rotina gamer e tira screenshots (manuais e automáticos)
 da sua jornada pelos jogos.
 
-> O nome "Penguin" é só a marca visível pro usuário (título da janela,
-> ícone, textos da UI, nome do produto no `.exe`). Por baixo o código
-> continua com o nome antigo (`GameLauncher.*` como namespace/projeto,
-> `%LOCALAPPDATA%\GameLauncher` como pasta de dados) — renomear isso
-> também seria uma mudança mecânica grande em quase todo arquivo do
-> repositório, sem ganho real pro usuário, e arriscaria a migração dos
-> dados já salvos. Ver "Próximos passos" se algum dia isso mudar.
+> O nome do código (namespace/projeto/solution) foi migrado de
+> `GameLauncher.*` para `Penguin.*`, incluindo a pasta de dados
+> (`%LOCALAPPDATA%\Penguin`, antes `%LOCALAPPDATA%\GameLauncher`). Dados
+> salvos numa instalação anterior (banco SQLite, `settings.json`, capas em
+> cache, screenshots) não são migrados automaticamente — precisam ser
+> movidos manualmente da pasta antiga para a nova se você já usava uma
+> versão de antes dessa migração.
 
 ## Status atual
 
@@ -25,7 +25,7 @@ da sua jornada pelos jogos.
 - ✅ Tracking automático de tempo de jogo (polling de processo em
   background, confirmando pelo caminho completo do executável — não só
   pelo nome — para não confundir jogos diferentes).
-- ✅ Persistência em SQLite local (`%LOCALAPPDATA%\GameLauncher\gamelauncher.db`).
+- ✅ Persistência em SQLite local (`%LOCALAPPDATA%\Penguin\penguin.db`).
 - ✅ Jogos avulsos: adicionar manualmente qualquer `.exe` (card "Adicionar
   Jogo" no final da grade), renomear (clique direito, jogos manuais) e
   remover jogos da biblioteca (não desinstala nada, só tira do nosso
@@ -33,7 +33,7 @@ da sua jornada pelos jogos.
 - ✅ Screenshots: manual via atalho global (`F9`, funciona mesmo
   com o jogo em foco) e automático em intervalo configurável (5/10/15/30/60
   min) enquanto algum jogo estiver rodando. Guardados em pasta por jogo
-  (`%LOCALAPPDATA%\GameLauncher\Screenshots\<nome do jogo>`). Ver nota de
+  (`%LOCALAPPDATA%\Penguin\Screenshots\<nome do jogo>`). Ver nota de
   limitação de cor abaixo.
 - ✅ **Interface redesenhada**: janela única com barra lateral
   (Biblioteca/Calendário/Configurações), tema escuro completo (dropdowns,
@@ -47,7 +47,7 @@ da sua jornada pelos jogos.
   key da SteamGridDB configurada (Configurações), ela passa a decidir a
   capa de **todos** os jogos, Steam incluída (mais confiável — download
   verificado, não só uma URL que pode falhar em silêncio). Busca automática
-  ao abrir o app, cacheada localmente (`%LOCALAPPDATA%\GameLauncher\Covers`).
+  ao abrir o app, cacheada localmente (`%LOCALAPPDATA%\Penguin\Covers`).
 - ✅ **Calendário redesenhado**: visão Mês (grade de dias, jogos do dia,
   seleção múltipla por clique/Ctrl/Shift) e visão Ano (blocos de mês,
   mesma técnica de seleção, resumo do ano sempre visível — tempo total e
@@ -86,7 +86,7 @@ da sua jornada pelos jogos.
   Configurações (Português/English), com troca instantânea — não precisa
   reiniciar o app. Todo texto fixo da UI (menus, botões, diálogos,
   mensagens de status, Calendário) vem de um dicionário próprio
-  (`GameLauncher.App.Localization.Loc`, ver comentário na classe pra por
+  (`Penguin.App.Localization.Loc`, ver comentário na classe pra por
   que não é `.resx`: trocar de idioma em tempo real com `.resx` exige
   mexer na culture da thread e não atualiza bindings já na tela sozinho).
   A descrição da Steam agora também respeita esse idioma: muda o idioma
@@ -200,13 +200,13 @@ contra uma instalação real (Need for Speed Rivals).
 ## Estrutura do projeto
 
 ```
-GameLauncher.sln
+Penguin.sln
 src/
-  GameLauncher.Core/            domínio: entidades e interfaces, sem dependências externas
-  GameLauncher.Infrastructure/  scanners/launchers de cada plataforma, process watcher, SQLite
-  GameLauncher.App/             UI em WPF (MVVM simples, sem framework externo)
+  Penguin.Core/            domínio: entidades e interfaces, sem dependências externas
+  Penguin.Infrastructure/  scanners/launchers de cada plataforma, process watcher, SQLite
+  Penguin.App/             UI em WPF (MVVM simples, sem framework externo)
 tests/
-  GameLauncher.Tests/           testes unitários (xUnit)
+  Penguin.Tests/           testes unitários (xUnit)
 ```
 
 A regra de dependência é sempre "de fora para dentro": `App` e
@@ -228,7 +228,7 @@ dotnet --version
 
 ```bash
 dotnet build
-dotnet run --project src/GameLauncher.App
+dotnet run --project src/Penguin.App
 ```
 
 A biblioteca escaneia sozinha ao abrir o app. Clique num jogo pra ver a

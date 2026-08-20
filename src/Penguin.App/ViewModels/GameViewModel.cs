@@ -1,0 +1,132 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Penguin.App.Infrastructure;
+using Penguin.App.Localization;
+using Penguin.Core.Entities;
+using CorePlatform = Penguin.Core.Entities.Platform;
+
+namespace Penguin.App.ViewModels;
+
+/// <summary>
+/// Envelope de exibição em volta de um Game — mantém a entidade de domínio
+/// limpa e concentra aqui só o que é responsabilidade da UI (formatação,
+/// estado "está rodando agora?", resolução de capa, etc.).
+/// </summary>
+public class GameViewModel : ObservableObject
+{
+    public Game Game { get; }
+
+    public GameViewModel(Game game, TimeSpan totalPlaytime)
+    {
+        Game = game;
+        _totalPlaytime = totalPlaytime;
+        CoverImage = ResolveCoverImage(game);
+    }
+
+    /// <summary>
+    /// ToggleHiddenMenuText não é um binding simples de texto fixo (é
+    /// "Ocultar"/"Mostrar" dependendo do estado), então uma troca de idioma
+    /// precisa notificar explicitamente pra reavaliar -- chamado pelo
+    /// MainViewModel (o único que sabe quando o idioma mudou) pra todos os
+    /// jogos carregados no momento, em vez de cada GameViewModel se
+    /// inscrever direto em Loc.Instance.LanguageChanged (isso vazaria
+    /// memória: a cada refresh da biblioteca os GameViewModel antigos são
+    /// descartados, mas ficariam presos vivos pelo handler no Loc).
+    /// </summary>
+    public void RefreshLocalizedText()
+    {
+        RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+        RaisePropertyChanged(nameof(AutoScreenshotToggleText));
+    }
+
+    /// <summary>
+    /// Chamado pelo AutoScreenshotScheduler (via MainViewModel) sempre que
+    /// AutoScreenshotEnabled/AutoScreenshotDisabledReason/AutoScreenshotStaleWarning
+    /// mudam por fora (falha detectada sozinha, aviso de frame travado) --
+    /// como Game não é INotifyPropertyChanged, a UI só reflete a mudança se
+    /// alguém notificar explicitamente.
+    /// </summary>
+    public void RefreshAutoScreenshotState()
+    {
+        RaisePropertyChanged(nameof(AutoScreenshotEnabled));
+        RaisePropertyChanged(nameof(AutoScreenshotDisabledReason));
+        RaisePropertyChanged(nameof(AutoScreenshotStaleWarning));
+        RaisePropertyChanged(nameof(AutoScreenshotToggleText));
+    }
+
+    public string Name => Game.Name;
+    public string Platform => Game.Platform.ToString();
+    public bool IsManual => Game.Platform == CorePlatform.Manual;
+    public bool IsHidden => Game.IsHidden;
+
+    /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
+    public string ToggleHiddenMenuText => Loc.Instance[IsHidden ? "Game_ShowInLibrary" : "Game_HideFromLibrary"];
+
+    public bool AutoScreenshotEnabled => Game.AutoScreenshotEnabled;
+    public string? AutoScreenshotDisabledReason => Game.AutoScreenshotDisabledReason;
+    public bool AutoScreenshotStaleWarning => Game.AutoScreenshotStaleWarning;
+
+    public string AutoScreenshotToggleText => Loc.Instance[AutoScreenshotEnabled ? "Detail_AutoScreenshotDisable" : "Detail_AutoScreenshotEnable"];
+
+    /// <summary>
+    /// Null quando não há capa disponível — a UI mostra um placeholder
+    /// com o nome do jogo nesse caso. A capa em si já vem baixada e
+    /// cacheada localmente (ver ICoverArtService/SteamCdnCoverArtService/
+    /// SteamGridDbCoverArtService) — o ViewModel só lê o arquivo, não
+    /// decide de onde ela vem.
+    /// </summary>
+    public ImageSource? CoverImage { get; }
+
+    private TimeSpan _totalPlaytime;
+    public TimeSpan TotalPlaytime
+    {
+        get => _totalPlaytime;
+        set
+        {
+            SetField(ref _totalPlaytime, value);
+            RaisePropertyChanged(nameof(TotalPlaytimeFormatted));
+        }
+    }
+
+    public string TotalPlaytimeFormatted => FormatDuration(TotalPlaytime);
+
+    private bool _isRunning;
+    public bool IsRunning
+    {
+        get => _isRunning;
+        set => SetField(ref _isRunning, value);
+    }
+
+    private static ImageSource? ResolveCoverImage(Game game)
+    {
+        if (string.IsNullOrWhiteSpace(game.CoverImagePath) || !File.Exists(game.CoverImagePath))
+            return null;
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = new Uri(game.CoverImagePath, UriKind.Absolute);
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            bitmap.EndInit();
+            if (bitmap.CanFreeze) bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            // Arquivo corrompido/formato inesperado -- vira "sem capa",
+            // nunca deve quebrar a UI.
+            return null;
+        }
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        if (duration.TotalHours >= 1)
+            return $"{(int)duration.TotalHours}h {duration.Minutes}min";
+        return $"{duration.Minutes}min";
+    }
+}

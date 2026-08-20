@@ -1,0 +1,115 @@
+using Penguin.Core.Entities;
+using Penguin.Core.Interfaces;
+using Microsoft.Data.Sqlite;
+
+namespace Penguin.Infrastructure.Persistence;
+
+public class ScreenshotRepository : IScreenshotRepository
+{
+    private readonly string _connectionString;
+
+    public ScreenshotRepository(string connectionString)
+    {
+        _connectionString = connectionString;
+    }
+
+    public void Add(Screenshot screenshot)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO screenshots (id, game_id, taken_at, file_path)
+            VALUES ($id, $gameId, $takenAt, $filePath);
+            """;
+        command.Parameters.AddWithValue("$id", screenshot.Id.ToString());
+        command.Parameters.AddWithValue("$gameId", screenshot.GameId.ToString());
+        command.Parameters.AddWithValue("$takenAt", screenshot.TakenAt.ToString("O"));
+        command.Parameters.AddWithValue("$filePath", screenshot.FilePath);
+
+        command.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<Screenshot> GetByGame(Guid gameId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, game_id, taken_at, file_path, caption FROM screenshots WHERE game_id = $gameId ORDER BY taken_at DESC;";
+        command.Parameters.AddWithValue("$gameId", gameId.ToString());
+
+        using var reader = command.ExecuteReader();
+        var screenshots = new List<Screenshot>();
+        while (reader.Read())
+            screenshots.Add(ReadScreenshot(reader));
+
+        return screenshots;
+    }
+
+    public IReadOnlyList<Screenshot> GetAll()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, game_id, taken_at, file_path, caption FROM screenshots ORDER BY taken_at DESC;";
+
+        using var reader = command.ExecuteReader();
+        var screenshots = new List<Screenshot>();
+        while (reader.Read())
+            screenshots.Add(ReadScreenshot(reader));
+
+        return screenshots;
+    }
+
+    public void SetCaption(Guid id, string? caption)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE screenshots SET caption = $caption WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        // Legenda em branco é tratada igual a "sem legenda" (NULL) -- não
+        // faz sentido guardar string vazia como se fosse uma legenda de
+        // verdade (ver ScreenshotCaptionWindow, que já normaliza isso).
+        command.Parameters.AddWithValue("$caption", string.IsNullOrWhiteSpace(caption) ? DBNull.Value : caption);
+
+        command.ExecuteNonQuery();
+    }
+
+    private static Screenshot ReadScreenshot(SqliteDataReader reader) => new()
+    {
+        Id = Guid.Parse(reader.GetString(0)),
+        GameId = Guid.Parse(reader.GetString(1)),
+        TakenAt = SqliteDateTime.ParseUtc(reader.GetString(2)),
+        FilePath = reader.GetString(3),
+        Caption = reader.IsDBNull(4) ? null : reader.GetString(4),
+    };
+
+    public void DeleteByGame(Guid gameId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM screenshots WHERE game_id = $gameId;";
+        command.Parameters.AddWithValue("$gameId", gameId.ToString());
+
+        command.ExecuteNonQuery();
+    }
+
+    public void Delete(Guid id)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM screenshots WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+
+        command.ExecuteNonQuery();
+    }
+}

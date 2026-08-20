@@ -1,0 +1,113 @@
+<Window x:Class="Penguin.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Penguin.App"
+        xmlns:loc="clr-namespace:Penguin.App.Localization"
+        Title="Penguin" Height="640" Width="1040"
+        Icon="pack://application:,,,/Assets/penguin_icon.png"
+        Background="#1E1E1E">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+
+        <Style x:Key="NavItemStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#888888"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="20,10"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="180"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Barra lateral -->
+        <StackPanel Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Background="#181818">
+            <StackPanel Orientation="Horizontal" Margin="16,20,16,28">
+                <Image Source="pack://application:,,,/Assets/penguin_icon.png" Width="28" Height="28"/>
+                <TextBlock Text="Penguin" FontSize="16" FontWeight="Bold" Foreground="White"
+                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <TextBlock Text="{Binding Path=[Nav_Library], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnLibraryTabClick">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLibraryTabActive}" Value="True">
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
+            <TextBlock Text="{Binding Path=[Nav_Memories], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnMemoriesTabClick">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMemoriesTabActive}" Value="True">
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
+            <TextBlock Text="{Binding Path=[Nav_Calendar], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnCalendarTabClick">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCalendarTabActive}" Value="True">
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
+            <TextBlock Text="{Binding Path=[Nav_Settings], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnSettingsTabClick">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSettingsTabActive}" Value="True">
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontSize" Value="18"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- Conteúdo: as duas views ficam sobrepostas no mesmo Grid, só uma
+             visível por vez; a Visibility usa RelativeSource pra ancorar
+             no DataContext da Window (ShellViewModel), já que cada view
+             abaixo tem seu próprio DataContext (Library/Calendar). -->
+        <Grid Grid.Column="1" Grid.Row="0">
+            <local:LibraryView DataContext="{Binding Library}"
+                                Visibility="{Binding DataContext.IsLibraryTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+            <local:MemoriesView DataContext="{Binding Memories}"
+                                 Visibility="{Binding DataContext.IsMemoriesTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+            <local:CalendarView DataContext="{Binding Calendar}"
+                                 Visibility="{Binding DataContext.IsCalendarTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+            <local:SettingsView DataContext="{Binding Library}"
+                                 Visibility="{Binding DataContext.IsSettingsTabActive, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+        </Grid>
+
+        <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Library.StatusMessage}"
+                   Margin="16,8" FontStyle="Italic" Opacity="0.6" Foreground="#DDDDDD"/>
+    </Grid>
+</Window>
