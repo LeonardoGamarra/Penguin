@@ -236,6 +236,20 @@ public class MainViewModel : ObservableObject
         set => SetField(ref _statusMessage, value);
     }
 
+    private StatusBarState _statusBarState = StatusBarState.Idle;
+
+    /// <summary>
+    /// Estado por trás da barrinha de status (ver MainWindow.xaml): azul
+    /// enquanto um jogo está sendo lançado (entre o clique e o processo
+    /// de fato aparecer pro ProcessWatcher), verde enquanto algum jogo
+    /// está rodando, neutro/escondida no resto do tempo.
+    /// </summary>
+    public StatusBarState StatusBarState
+    {
+        get => _statusBarState;
+        private set => SetField(ref _statusBarState, value);
+    }
+
     private bool _autoScreenshotEnabled;
     public bool AutoScreenshotEnabled
     {
@@ -453,11 +467,11 @@ public class MainViewModel : ObservableObject
         PlatformFilterOptions = new[]
         {
             new PlatformFilterItem(Loc.Instance["Platform_All"], null),
-            new PlatformFilterItem("Steam", Platform.Steam),
-            new PlatformFilterItem("Epic Games", Platform.EpicGames),
-            new PlatformFilterItem("GOG", Platform.Gog),
-            new PlatformFilterItem("EA", Platform.Ea),
-            new PlatformFilterItem(Loc.Instance["Platform_Manual"], Platform.Manual),
+            new PlatformFilterItem(PlatformDisplay.GetLabel(Platform.Steam), Platform.Steam),
+            new PlatformFilterItem(PlatformDisplay.GetLabel(Platform.EpicGames), Platform.EpicGames),
+            new PlatformFilterItem(PlatformDisplay.GetLabel(Platform.Gog), Platform.Gog),
+            new PlatformFilterItem(PlatformDisplay.GetLabel(Platform.Ea), Platform.Ea),
+            new PlatformFilterItem(PlatformDisplay.GetLabel(Platform.Manual), Platform.Manual),
         };
         _selectedPlatformFilter = PlatformFilterOptions.First(o => o.Value == previousPlatform);
 
@@ -929,12 +943,16 @@ public class MainViewModel : ObservableObject
         {
             launcher.Launch(gameViewModel.Game);
             StatusMessage = Loc.Instance.Format("Status_LaunchingGameFormat", gameViewModel.Name);
+            if (StatusBarState != StatusBarState.Running)
+                StatusBarState = StatusBarState.Launching;
         }
         catch (Exception ex)
         {
             // Falhas síncronas (ex.: executável não encontrado) não podem
             // derrubar a UI inteira — viram mensagem de status.
             StatusMessage = Loc.Instance.Format("Status_LaunchFailedFormat", gameViewModel.Name, ex.Message);
+            if (!Games.Any(g => g.IsRunning))
+                StatusBarState = StatusBarState.Idle;
         }
     }
 
@@ -953,6 +971,7 @@ public class MainViewModel : ObservableObject
             {
                 vm.IsRunning = true;
                 StatusMessage = Loc.Instance.Format("Status_GameRunningFormat", vm.Name);
+                StatusBarState = StatusBarState.Running;
             }
         });
     }
@@ -970,6 +989,8 @@ public class MainViewModel : ObservableObject
                 vm.TotalPlaytime = _sessionRepository.GetTotalPlaytime(session.GameId);
                 StatusMessage = Loc.Instance.Format("Status_SessionRecordedFormat", vm.Name, session.Duration.ToString(@"hh\:mm\:ss"));
             }
+
+            StatusBarState = Games.Any(g => g.IsRunning) ? StatusBarState.Running : StatusBarState.Idle;
 
             PlaytimeChanged?.Invoke(this, EventArgs.Empty);
         });

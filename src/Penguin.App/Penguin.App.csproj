@@ -15,7 +15,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyTitle>Penguin</AssemblyTitle>
     <Product>Penguin</Product>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -36,9 +36,10 @@
     <!-- penguin_icon.png já é o PNG de verdade usado no título da janela
          e agora também na bandeja (ver MainWindow.LoadTrayIcon).
          Assets\app.ico (usado só como ApplicationIcon acima, pro ícone do
-         próprio .exe) não precisa virar Resource: só tem um frame gigante
-         de 256x256, sem versão pequena, e escalar ele na unha pro
-         tamanho da bandeja é exatamente o que dava no quadrado preto. -->
+         próprio .exe) não precisa virar Resource: é gerado a partir desse
+         PNG com vários tamanhos embutidos (16 a 256), então escalar ele na
+         unha pro tamanho da bandeja dava exatamente o quadrado preto que
+         motivou usar o PNG ali em vez do ico. -->
     <Resource Include="Assets\penguin_icon.png" />
   </ItemGroup>
 

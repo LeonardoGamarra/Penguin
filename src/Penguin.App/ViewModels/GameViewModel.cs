@@ -57,7 +57,7 @@ public class GameViewModel : ObservableObject
     }
 
     public string Name => Game.Name;
-    public string Platform => Game.Platform.ToString();
+    public string Platform => PlatformDisplay.GetLabel(Game.Platform);
     public bool IsManual => Game.Platform == CorePlatform.Manual;
     public bool IsHidden => Game.IsHidden;
 
