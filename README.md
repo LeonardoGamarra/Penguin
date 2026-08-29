@@ -188,6 +188,18 @@ da sua jornada pelos jogos.
   combinações sem nenhum modificador (Ctrl/Alt/Shift/Win) que não sejam
   tecla de função, pra não sequestrar uma tecla comum no sistema inteiro
   enquanto o app estiver aberto.
+- ✅ **Marcar jogo como desinstalado**: alternativa a "Remover da
+  biblioteca" pra quando o jogo não está mais instalado, mas você quer
+  manter a história dele — clique direito no jogo (ou o botão na própria
+  página de detalhes) → "Marcar como desinstalado". Some da grade por
+  padrão (checkbox "Mostrar desinstalados", ao lado de "Mostrar
+  ocultos") e não pode mais ser lançado, mas tempo de jogo, screenshots e
+  campanhas continuam salvos e visíveis normalmente. Diferente de
+  ocultar, um rescan que reencontra o jogo instalado desmarca isso
+  sozinho. "Remover da biblioteca" agora só fica acessível pelo menu de
+  contexto da grade (mais crítico — apaga tudo permanentemente, com
+  confirmação explicando as consequências), não mais pela página de
+  detalhes.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
