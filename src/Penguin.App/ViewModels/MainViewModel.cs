@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Penguin.App.Infrastructure;
 using Penguin.App.Localization;
@@ -372,6 +373,79 @@ public class MainViewModel : ObservableObject
         _settingsStore.Save(settings);
     }
 
+    /// <summary>Tecla do atalho de screenshot manual -- MainWindow lê isto pra registrar o GlobalHotkey (ver ScreenshotShortcutChanged).</summary>
+    public Key ScreenshotShortcutKey { get; private set; }
+
+    /// <summary>Modificadores (Ctrl/Alt/Shift/Win) do atalho -- None é válido só quando ScreenshotShortcutKey é uma tecla de função (F1-F24), ver TrySetScreenshotShortcut.</summary>
+    public ModifierKeys ScreenshotShortcutModifiers { get; private set; }
+
+    private string _screenshotShortcutDisplay = string.Empty;
+    /// <summary>Texto pronto pra exibir na UI (ex.: "F9", "Ctrl+F10") -- ver FormatShortcut.</summary>
+    public string ScreenshotShortcutDisplay
+    {
+        get => _screenshotShortcutDisplay;
+        private set => SetField(ref _screenshotShortcutDisplay, value);
+    }
+
+    private bool _isCapturingScreenshotShortcut;
+    /// <summary>True enquanto o botão "Alterar atalho..." está esperando a próxima tecla ser pressionada -- ver SettingsView.OnChangeScreenshotShortcutClick.</summary>
+    public bool IsCapturingScreenshotShortcut
+    {
+        get => _isCapturingScreenshotShortcut;
+        private set => SetField(ref _isCapturingScreenshotShortcut, value);
+    }
+
+    /// <summary>Disparado depois que o atalho é trocado com sucesso -- MainWindow escuta pra reregistrar o GlobalHotkey com a nova combinação (ver MainWindow.RegisterScreenshotHotkey).</summary>
+    public event EventHandler? ScreenshotShortcutChanged;
+
+    public void BeginCaptureScreenshotShortcut() => IsCapturingScreenshotShortcut = true;
+
+    public void CancelCaptureScreenshotShortcut() => IsCapturingScreenshotShortcut = false;
+
+    /// <summary>
+    /// Tenta trocar o atalho pra combinação capturada. Recusa combinações
+    /// sem nenhum modificador (Ctrl/Alt/Shift/Win) que não sejam uma tecla
+    /// de função -- um atalho global "nu" tipo só a tecla "A" sequestraria
+    /// essa tecla no sistema inteiro sempre que o Penguin estiver aberto,
+    /// atrapalhando digitação normal em qualquer outro programa. Retorna
+    /// false nesse caso (mantém IsCapturingScreenshotShortcut ligado, pra
+    /// o usuário tentar outra combinação sem precisar clicar de novo).
+    /// </summary>
+    public bool TrySetScreenshotShortcut(ModifierKeys modifiers, Key key)
+    {
+        var isFunctionKey = key is >= Key.F1 and <= Key.F24;
+        if (modifiers == ModifierKeys.None && !isFunctionKey)
+        {
+            StatusMessage = Loc.Instance["Status_ScreenshotShortcutNeedsModifier"];
+            return false;
+        }
+
+        ScreenshotShortcutKey = key;
+        ScreenshotShortcutModifiers = modifiers;
+        ScreenshotShortcutDisplay = FormatShortcut(modifiers, key);
+        IsCapturingScreenshotShortcut = false;
+
+        var settings = _settingsStore.Load();
+        settings.ScreenshotShortcutKey = key.ToString();
+        settings.ScreenshotShortcutModifiers = (int)modifiers;
+        _settingsStore.Save(settings);
+
+        StatusMessage = Loc.Instance.Format("Status_ScreenshotShortcutChangedFormat", ScreenshotShortcutDisplay);
+        ScreenshotShortcutChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private static string FormatShortcut(ModifierKeys modifiers, Key key)
+    {
+        var parts = new List<string>();
+        if (modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
+        if (modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+        if (modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
+        if (modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
+        parts.Add(key.ToString());
+        return string.Join("+", parts);
+    }
+
     /// <summary>
     /// A fonte da verdade é o próprio registro do Windows (ver
     /// WindowsStartupManager), não um bool salvo em settings.json -- assim
@@ -476,6 +550,14 @@ public class MainViewModel : ObservableObject
         _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.FirstOrDefault(o => o.Mode == loadedSettings.CaptureMode)
             ?? ScreenshotCaptureModeOptions[0];
         _screenshotService.CaptureMode = _selectedScreenshotCaptureMode.Mode;
+
+        // Direto nos campos (não via TrySetScreenshotShortcut): não
+        // precisa salvar de novo nem disparar ScreenshotShortcutChanged
+        // aqui -- MainWindow ainda vai registrar o GlobalHotkey do zero
+        // logo depois que o construtor terminar, já lendo esses valores.
+        ScreenshotShortcutKey = Enum.TryParse<Key>(loadedSettings.ScreenshotShortcutKey, out var savedKey) ? savedKey : Key.F9;
+        ScreenshotShortcutModifiers = (ModifierKeys)(loadedSettings.ScreenshotShortcutModifiers ?? (int)ModifierKeys.None);
+        ScreenshotShortcutDisplay = FormatShortcut(ScreenshotShortcutModifiers, ScreenshotShortcutKey);
 
         ApplySort();
 
