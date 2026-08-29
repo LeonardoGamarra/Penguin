@@ -145,6 +145,12 @@ public partial class LibraryView : UserControl
             ViewModel.ToggleHiddenCommand.Execute(gameViewModel);
     }
 
+    private void OnToggleUninstalledClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is GameViewModel gameViewModel)
+            ViewModel.ToggleUninstalledCommand.Execute(gameViewModel);
+    }
+
     private void OnRemoveGameClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
@@ -156,7 +162,7 @@ public partial class LibraryView : UserControl
             Loc.Instance.Format("Dialog_RemoveGameMessageFormat", gameViewModel.Name),
             Loc.Instance["Dialog_RemoveGameTitle"],
             MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
+            MessageBoxImage.Warning);
 
         if (result == MessageBoxResult.Yes)
             ViewModel.RemoveGame(gameViewModel);

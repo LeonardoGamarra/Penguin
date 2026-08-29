@@ -45,6 +45,21 @@ public class Game
     public bool IsHidden { get; set; }
 
     /// <summary>
+    /// Marcado pelo usuário como "não está mais instalado" — não pode ser
+    /// lançado (LaunchGame recusa) e para de ser rastreado pelo
+    /// ProcessWatcher, mas o jogo continua cadastrado com todo o
+    /// histórico (screenshots, tempo de jogo, campanhas) intacto e
+    /// visível — diferente de remover, que apaga tudo. Some da biblioteca
+    /// por padrão, igual IsHidden (mesmo padrão de "Mostrar ocultos" /
+    /// "Mostrar desinstalados"). Ao contrário de IsHidden, um rescan que
+    /// reencontra o jogo instalado desmarca isso sozinho (ver
+    /// GameRepository.Upsert) — diferente de "oculto", que é preferência
+    /// pura do usuário, "instalado" é um fato que o scanner pode observar
+    /// diretamente.
+    /// </summary>
+    public bool IsUninstalled { get; set; }
+
+    /// <summary>
     /// Descrição da Steam Store, cacheada localmente na primeira busca —
     /// null quando nunca foi buscada OU quando foi buscada e não achou
     /// nada (ver DescriptionFetchedAt pra diferenciar os dois casos).

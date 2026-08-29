@@ -57,6 +57,7 @@ public class MainViewModel : ObservableObject
     public RelayCommand SaveSteamGridDbApiKeyCommand { get; }
     public RelayCommand FetchMissingCoverArtCommand { get; }
     public RelayCommand<GameViewModel> ToggleHiddenCommand { get; }
+    public RelayCommand<GameViewModel> ToggleUninstalledCommand { get; }
 
     /// <summary>
     /// Repassado do GameDetailViewModel aberto no momento — o Calendário
@@ -190,6 +191,17 @@ public class MainViewModel : ObservableObject
         set
         {
             SetField(ref _showHiddenGames, value);
+            GamesView.Refresh();
+        }
+    }
+
+    private bool _showUninstalledGames;
+    public bool ShowUninstalledGames
+    {
+        get => _showUninstalledGames;
+        set
+        {
+            SetField(ref _showUninstalledGames, value);
             GamesView.Refresh();
         }
     }
@@ -504,6 +516,7 @@ public class MainViewModel : ObservableObject
         SaveSteamGridDbApiKeyCommand = new RelayCommand(SaveSteamGridDbApiKey);
         FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt(forceRetry: true));
         ToggleHiddenCommand = new RelayCommand<GameViewModel>(ToggleHidden);
+        ToggleUninstalledCommand = new RelayCommand<GameViewModel>(ToggleUninstalled);
 
         var loadedSettings = _settingsStore.Load();
         _steamGridDbApiKey = loadedSettings.SteamGridDbApiKey ?? string.Empty;
@@ -652,6 +665,9 @@ public class MainViewModel : ObservableObject
         var game = (GameViewModel)item;
 
         if (game.IsHidden && !ShowHiddenGames)
+            return false;
+
+        if (game.IsUninstalled && !ShowUninstalledGames)
             return false;
 
         if (_selectedPlatformFilter?.Value is { } platform && game.Game.Platform != platform)
@@ -855,7 +871,7 @@ public class MainViewModel : ObservableObject
             _campaignRepository,
             _gameRepository,
             launch: () => LaunchGame(gameViewModel),
-            remove: () => RemoveGameFromDetail(gameViewModel),
+            toggleUninstalled: () => ToggleUninstalled(gameViewModel),
             back: CloseGameDetail);
 
         SelectedGameDetail.CampaignChanged += (_, _) => CampaignChanged?.Invoke(this, EventArgs.Empty);
@@ -865,12 +881,6 @@ public class MainViewModel : ObservableObject
     {
         SelectedGameDetail?.Dispose();
         SelectedGameDetail = null;
-    }
-
-    private void RemoveGameFromDetail(GameViewModel gameViewModel)
-    {
-        RemoveGame(gameViewModel);
-        CloseGameDetail();
     }
 
     private void OpenScreenshotsFolder(GameViewModel? gameViewModel)
@@ -1052,14 +1062,47 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Jogos ocultos não devem ter tempo de jogo rastreado — usado em todo
-    /// lugar que reconstrói a lista vigiada pelo ProcessWatcher. Exceção:
-    /// um jogo oculto que já está rodando continua sendo vigiado até a
-    /// sessão terminar sozinha, senão ocultar no meio de uma sessão ativa
-    /// faria o ProcessWatcher parar de checar ela e nunca disparar
-    /// GameStopped — a sessão em andamento ficaria perdida, sem persistir.
+    /// Jogos ocultos ou marcados como desinstalados não devem ter tempo de
+    /// jogo rastreado — usado em todo lugar que reconstrói a lista
+    /// vigiada pelo ProcessWatcher. Exceção: um jogo que já está rodando
+    /// continua sendo vigiado até a sessão terminar sozinha, senão
+    /// ocultar/marcar como desinstalado no meio de uma sessão ativa faria
+    /// o ProcessWatcher parar de checar ela e nunca disparar GameStopped —
+    /// a sessão em andamento ficaria perdida, sem persistir.
     /// </summary>
-    private List<Game> WatchableGames() => Games.Where(g => !g.IsHidden || g.IsRunning).Select(g => g.Game).ToList();
+    private List<Game> WatchableGames() => Games.Where(g => (!g.IsHidden && !g.IsUninstalled) || g.IsRunning).Select(g => g.Game).ToList();
+
+    /// <summary>
+    /// Marca/desmarca um jogo como "não está mais instalado" — some da
+    /// biblioteca por padrão (a menos que "Mostrar desinstalados" esteja
+    /// ligado) e não pode mais ser lançado, mas todo o histórico
+    /// (screenshots, tempo de jogo, campanhas) continua salvo e visível.
+    /// Não pede confirmação: é reversível com um clique, diferente de
+    /// remover. Um rescan que reencontra o jogo instalado desmarca isso
+    /// sozinho (ver GameRepository.Upsert).
+    /// </summary>
+    public void ToggleUninstalled(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        var markUninstalled = !gameViewModel.IsUninstalled;
+        _gameRepository.SetUninstalled(gameViewModel.Game.Id, markUninstalled);
+
+        // Atualiza o mesmo objeto (não LoadFromDatabase(), que trocaria
+        // por instâncias novas) -- esse toggle agora também é acionável
+        // pela página de detalhes (ver GameDetailViewModel), que guarda
+        // referência a ESTE GameViewModel; trocar de instância deixaria a
+        // página aberta mostrando o estado antigo até fechar e reabrir.
+        gameViewModel.Game.IsUninstalled = markUninstalled;
+        gameViewModel.RefreshUninstalledState();
+        GamesView.Refresh();
+
+        _processWatcher.SetWatchedLibrary(WatchableGames());
+
+        StatusMessage = markUninstalled
+            ? Loc.Instance.Format("Status_GameMarkedUninstalledFormat", gameViewModel.Name)
+            : Loc.Instance.Format("Status_GameMarkedInstalledFormat", gameViewModel.Name);
+    }
 
     private void LoadFromDatabase()
     {
@@ -1074,6 +1117,12 @@ public class MainViewModel : ObservableObject
     private void LaunchGame(GameViewModel? gameViewModel)
     {
         if (gameViewModel is null) return;
+
+        if (gameViewModel.IsUninstalled)
+        {
+            StatusMessage = Loc.Instance.Format("Status_CannotLaunchUninstalledFormat", gameViewModel.Name);
+            return;
+        }
 
         if (!_launchersByPlatform.TryGetValue(gameViewModel.Game.Platform, out var launcher))
         {

@@ -38,7 +38,22 @@ public class GameViewModel : ObservableObject
     public void RefreshLocalizedText()
     {
         RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+        RaisePropertyChanged(nameof(ToggleUninstalledMenuText));
         RaisePropertyChanged(nameof(AutoScreenshotToggleText));
+    }
+
+    /// <summary>
+    /// Notifica IsUninstalled/ToggleUninstalledMenuText depois que
+    /// MainViewModel.ToggleUninstalled muda Game.IsUninstalled por fora --
+    /// diferente de Ocultar (nunca exposto na página de detalhes), esse
+    /// toggle agora também tem um botão lá (ver GameDetailViewModel), que
+    /// escuta PropertyChanged deste GameViewModel pra continuar refletindo
+    /// o estado atual sem precisar fechar e reabrir a página.
+    /// </summary>
+    public void RefreshUninstalledState()
+    {
+        RaisePropertyChanged(nameof(IsUninstalled));
+        RaisePropertyChanged(nameof(ToggleUninstalledMenuText));
     }
 
     /// <summary>
@@ -63,6 +78,11 @@ public class GameViewModel : ObservableObject
 
     /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
     public string ToggleHiddenMenuText => Loc.Instance[IsHidden ? "Game_ShowInLibrary" : "Game_HideFromLibrary"];
+
+    public bool IsUninstalled => Game.IsUninstalled;
+
+    /// <summary>Texto do item de menu que alterna "desinstalado" — muda de sentido conforme o estado atual.</summary>
+    public string ToggleUninstalledMenuText => Loc.Instance[IsUninstalled ? "Game_MarkInstalled" : "Game_MarkUninstalled"];
 
     public bool AutoScreenshotEnabled => Game.AutoScreenshotEnabled;
     public string? AutoScreenshotDisabledReason => Game.AutoScreenshotDisabledReason;

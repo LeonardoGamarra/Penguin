@@ -91,6 +91,7 @@
                         <MenuItem Header="{Binding Path=[Menu_Rename], Source={x:Static loc:Loc.Instance}}" Click="OnRenameGameClick"
                                   Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
                         <MenuItem Header="{Binding ToggleHiddenMenuText}" Click="OnToggleHiddenClick"/>
+                        <MenuItem Header="{Binding ToggleUninstalledMenuText}" Click="OnToggleUninstalledClick"/>
                         <Separator/>
                         <MenuItem Header="{Binding Path=[Menu_RemoveFromLibrary], Source={x:Static loc:Loc.Instance}}" Click="OnRemoveGameClick"/>
                     </ContextMenu>
@@ -122,13 +123,21 @@
                         <TextBlock Text="{Binding Path=[Library_Running], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="White" FontWeight="Bold"/>
                     </Border>
 
-                    <!-- Só aparece quando "Mostrar ocultos" está ligado (senão o
-                         jogo nem chega a entrar na grade filtrada). -->
-                    <Border Background="#CC000000" CornerRadius="4" Padding="6,2" Margin="6"
-                            HorizontalAlignment="Left" VerticalAlignment="Top"
-                            Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding Path=[Library_Hidden], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="#CCCCCC" FontWeight="Bold"/>
-                    </Border>
+                    <!-- Só aparecem quando "Mostrar ocultos"/"Mostrar
+                         desinstalados" está ligado (senão o jogo nem chega
+                         a entrar na grade filtrada). Empilhados (não dois
+                         Border independentes) pro raro caso de um jogo
+                         estar oculto E desinstalado ao mesmo tempo. -->
+                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                        <Border Background="#CC000000" CornerRadius="4" Padding="6,2" Margin="0,0,0,4"
+                                Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding Path=[Library_Hidden], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="#CCCCCC" FontWeight="Bold"/>
+                        </Border>
+                        <Border Background="#CCCC7A00" CornerRadius="4" Padding="6,2"
+                                Visibility="{Binding IsUninstalled, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding Path=[Library_UninstalledBadge], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="White" FontWeight="Bold"/>
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
                 <Border.Triggers>
@@ -195,6 +204,8 @@
 
                 <CheckBox Content="{Binding Path=[Library_ShowHidden], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding ShowHiddenGames}"
                           Margin="20,0,0,0" VerticalAlignment="Center" Foreground="#DDDDDD"/>
+                <CheckBox Content="{Binding Path=[Library_ShowUninstalled], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding ShowUninstalledGames}"
+                          Margin="12,0,0,0" VerticalAlignment="Center" Foreground="#DDDDDD"/>
             </StackPanel>
 
             <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto">
@@ -262,15 +273,32 @@
                                         <TextBlock Text="{Binding PlaytimeLabel}"
                                                     FontSize="17" Margin="0,6,0,0" Foreground="#CCCCCC"/>
 
-                                        <StackPanel Orientation="Horizontal" Margin="0,26,0,0">
-                                            <Button Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Padding="26,10"/>
-                                            <Button Content="{Binding Path=[Detail_Remove], Source={x:Static loc:Loc.Instance}}" Command="{Binding RemoveCommand}" Background="#E74C3C" Foreground="White" FontSize="15" Margin="12,0,0,0" Padding="26,10"/>
+                                        <!-- Aviso vem ANTES do botão que ele descreve ("clique abaixo
+                                             pra jogar de novo" só faz sentido apontando pra baixo). -->
+                                        <TextBlock Text="{Binding Path=[Detail_UninstalledNotice], Source={x:Static loc:Loc.Instance}}"
+                                                   Foreground="#E0A030" FontSize="12" TextWrapping="Wrap" Margin="0,26,0,0" MaxWidth="280"
+                                                   Visibility="{Binding Game.IsUninstalled, Converter={StaticResource BoolToVisibility}}"/>
+
+                                        <!-- Remover de verdade (apaga tudo) só fica acessível pelo
+                                             menu de contexto da biblioteca agora, mais crítico e com
+                                             confirmação explicando o que acontece. Aqui na página só o
+                                             toggle reversível, que preserva o histórico, embaixo do
+                                             Jogar (não lado a lado, o texto não cabia). StackPanel
+                                             (não os botões direto) carrega a margem superior, pra manter
+                                             o espaçamento consistente mesmo com o Jogar/aviso escondidos.
+                                             Todos os botões da coluna (Jogar/toggle/campanha) com a
+                                             mesma largura, pra não ficar um mosaico desalinhado. -->
+                                        <StackPanel HorizontalAlignment="Left" Margin="0,26,0,0">
+                                            <Button Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center"
+                                                    Visibility="{Binding Game.IsUninstalled, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                            <Button Content="{Binding ToggleUninstalledButtonText}" Command="{Binding ToggleUninstalledCommand}" Background="#555555" Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center"
+                                                    Margin="0,10,0,0"/>
                                         </StackPanel>
 
                                         <!-- Campanha: um botão só, cujo texto/ação muda conforme o estado
                                              (Começo de Campanha -> Campanha Concluída -> ...! - Resetar?). -->
                                         <Button Content="{Binding CampaignButtonText}" Click="OnCampaignButtonClick"
-                                                Foreground="White" FontSize="15" Padding="26,10" Margin="0,12,0,0" HorizontalAlignment="Left">
+                                                Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center" Margin="0,12,0,0" HorizontalAlignment="Left">
                                             <Button.Style>
                                                 <Style TargetType="Button">
                                                     <Setter Property="Background" Value="#3B82F6"/>
@@ -332,8 +360,6 @@
                                 <StackPanel Margin="0,64,0,0" HorizontalAlignment="Center"
                                             Visibility="{Binding HasScreenshots, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="{Binding Path=[Detail_Screenshots], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Foreground="#AAAAAA"
-                                                HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding Path=[Screenshot_MultiSelectHint], Source={x:Static loc:Loc.Instance}}" FontSize="11" Opacity="0.5"
                                                 HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                     <ItemsControl ItemsSource="{Binding Screenshots}">
                                         <ItemsControl.ItemsPanel>
