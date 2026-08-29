@@ -182,6 +182,12 @@ da sua jornada pelos jogos.
   1920px de largura, perdendo detalhe de verdade em screenshots mais
   largas — comum em capturas 4K/NVIDIA) e mostra a resolução (`1920×1080`)
   junto com data/legenda no rodapé.
+- ✅ **Atalho de screenshot manual configurável**: em Configurações >
+  Screenshots, clique no botão que mostra o atalho atual e pressione a
+  nova combinação (`Esc` cancela) — antes era sempre fixo em `F9`. Recusa
+  combinações sem nenhum modificador (Ctrl/Alt/Shift/Win) que não sejam
+  tecla de função, pra não sequestrar uma tecla comum no sistema inteiro
+  enquanto o app estiver aberto.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -298,13 +304,9 @@ dotnet test
    (ex.: "boss fight", "paisagem", "bug engraçado") tanto na galeria de
    Memórias quanto em "Lembranças do dia(s)/mês(es)" no Calendário.
 
-Item abaixo veio de duas semanas de uso real (uma campanha de +30h em
-Mafia 3 Definitive Edition, 368 screenshots entre automáticas de 5 em 5
-min e manuais) — os demais dessa leva (escolher a pasta das screenshots,
-apagar pelo app, o engasgo ao abrir páginas com muitas screenshots e o
-vazamento de memória no visualizador) já foram resolvidos (ver Status
-atual acima):
-
-3. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
-   configurável**, caso o usuário prefira outra tecla ou `F9` conflite
-   com algo do jogo.
+Todos os itens que vieram de duas semanas de uso real (uma campanha de
++30h em Mafia 3 Definitive Edition, 368 screenshots entre automáticas de
+5 em 5 min e manuais — pasta das screenshots, apagar pelo app, engasgo
+ao abrir páginas com muitas screenshots, vazamento de memória no
+visualizador e atalho configurável) já foram resolvidos, ver Status
+atual acima.
