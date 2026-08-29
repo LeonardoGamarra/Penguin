@@ -94,20 +94,12 @@ public class MemoriesViewModel : ObservableObject
         var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
         var allScreenshots = _screenshotRepository.GetAll();
 
-        // Mesma limpeza de órfãos da página de detalhes (GameDetailViewModel):
-        // se o arquivo foi apagado manualmente do disco, o registro no
-        // banco fica pra trás -- filtra da lista e já aproveita pra
-        // remover o registro, pra não ficar checando ele pra sempre.
-        var validScreenshots = new List<Screenshot>();
-        foreach (var screenshot in allScreenshots)
-        {
-            if (File.Exists(screenshot.FilePath))
-                validScreenshots.Add(screenshot);
-            else
-                _screenshotRepository.Delete(screenshot.Id);
-        }
-
-        _allGroups = validScreenshots
+        // A checagem de órfãos (arquivo apagado manualmente do disco) fica
+        // pra depois, em background (ver CleanupOrphansAsync) -- rodar
+        // File.Exists síncrono pra cada screenshot aqui (centenas, no caso
+        // de uma biblioteca grande) travava a UI por um instante toda vez
+        // que a galeria abria, mesmo com as miniaturas já cacheadas.
+        _allGroups = allScreenshots
             .Where(s => games.ContainsKey(s.GameId))
             .GroupBy(s => s.GameId)
             // A ordem dentro de cada grupo já vem "mais recente primeiro"
@@ -118,6 +110,46 @@ public class MemoriesViewModel : ObservableObject
             .ToList();
 
         ApplyFilter();
+
+        _ = CleanupOrphansAsync(allScreenshots);
+    }
+
+    /// <summary>
+    /// Verifica em background se o arquivo de cada screenshot ainda
+    /// existe no disco e remove da tela (e do banco) as que sumiram --
+    /// separado de Load() de propósito, pra não bloquear a UI com
+    /// centenas de checagens de disco síncronas antes da galeria aparecer
+    /// (ver Load()). Silenciosamente não faz nada se a galeria foi
+    /// recarregada (Refresh/troca de aba) antes de terminar -- os
+    /// screenshots checados aqui já não são os mesmos objetos de
+    /// _allGroups nesse caso, então o Contains simplesmente não bate.
+    /// </summary>
+    private async Task CleanupOrphansAsync(IReadOnlyList<Screenshot> screenshots)
+    {
+        var orphanIds = await Task.Run(() => screenshots.Where(s => !File.Exists(s.FilePath)).Select(s => s.Id).ToHashSet());
+        if (orphanIds.Count == 0)
+            return;
+
+        RunOnUiThread(() =>
+        {
+            foreach (var id in orphanIds)
+                _screenshotRepository.Delete(id);
+
+            foreach (var group in _allGroups.ToList())
+            {
+                foreach (var screenshot in group.Screenshots.Where(s => orphanIds.Contains(s.ScreenshotId)).ToList())
+                    group.Screenshots.Remove(screenshot);
+
+                if (group.Screenshots.Count == 0)
+                {
+                    _allGroups.Remove(group);
+                    Groups.Remove(group);
+                }
+            }
+
+            RaisePropertyChanged(nameof(HasNoScreenshotsAtAll));
+            RaisePropertyChanged(nameof(HasNoSearchResults));
+        });
     }
 
     private void ApplyFilter()

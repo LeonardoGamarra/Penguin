@@ -232,22 +232,17 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         };
         Game.PropertyChanged += _gamePropertyChangedHandler;
 
-        // Se o arquivo foi apagado manualmente do disco depois de
-        // capturado, o registro no banco fica órfão — filtra da lista (a
-        // miniatura simplesmente não aparece mais) e já aproveita pra
-        // limpar o registro, pra não ficar checando ele pra sempre.
+        // A checagem de órfãos (arquivo apagado manualmente do disco) fica
+        // pra depois, em background (ver CleanupOrphanScreenshotsAsync) --
+        // rodar File.Exists síncrono pra cada screenshot aqui (um jogo com
+        // uma campanha longa pode ter centenas) travava a UI por um
+        // instante toda vez que a página abria, mesmo com as miniaturas
+        // já cacheadas.
         var allScreenshots = screenshotRepository.GetByGame(game.Game.Id);
-        var existingScreenshots = new List<Screenshot>();
-        foreach (var screenshot in allScreenshots)
-        {
-            if (File.Exists(screenshot.FilePath))
-                existingScreenshots.Add(screenshot);
-            else
-                screenshotRepository.Delete(screenshot.Id);
-        }
-
         Screenshots = new ObservableCollection<ScreenshotThumbnailViewModel>(
-            existingScreenshots.Select(s => new ScreenshotThumbnailViewModel(s)));
+            allScreenshots.Select(s => new ScreenshotThumbnailViewModel(s)));
+
+        _ = CleanupOrphanScreenshotsAsync(allScreenshots);
 
         LaunchCommand = new RelayCommand(launch);
         RemoveCommand = new RelayCommand(remove);
@@ -497,6 +492,31 @@ public class GameDetailViewModel : ObservableObject, IDisposable
                 ? null
                 : Screenshots[Math.Min(index, Screenshots.Count - 1)];
         }
+    }
+
+    /// <summary>
+    /// Verifica em background se o arquivo de cada screenshot ainda
+    /// existe no disco e remove da tela (e do banco) as que sumiram --
+    /// separado do construtor de propósito, pra não bloquear a UI com
+    /// dezenas/centenas de checagens de disco síncronas antes da página
+    /// aparecer (ver construtor).
+    /// </summary>
+    private async Task CleanupOrphanScreenshotsAsync(IReadOnlyList<Screenshot> screenshots)
+    {
+        var orphanIds = await Task.Run(() => screenshots.Where(s => !File.Exists(s.FilePath)).Select(s => s.Id).ToHashSet());
+        if (orphanIds.Count == 0)
+            return;
+
+        RunOnUiThread(() =>
+        {
+            foreach (var id in orphanIds)
+                _screenshotRepository.Delete(id);
+
+            foreach (var vm in Screenshots.Where(s => orphanIds.Contains(s.ScreenshotId)).ToList())
+                Screenshots.Remove(vm);
+
+            RaisePropertyChanged(nameof(HasScreenshots));
+        });
     }
 
     /// <summary>
