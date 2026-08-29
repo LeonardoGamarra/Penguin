@@ -273,28 +273,32 @@
                                         <TextBlock Text="{Binding PlaytimeLabel}"
                                                     FontSize="17" Margin="0,6,0,0" Foreground="#CCCCCC"/>
 
+                                        <!-- Aviso vem ANTES do botão que ele descreve ("clique abaixo
+                                             pra jogar de novo" só faz sentido apontando pra baixo). -->
+                                        <TextBlock Text="{Binding Path=[Detail_UninstalledNotice], Source={x:Static loc:Loc.Instance}}"
+                                                   Foreground="#E0A030" FontSize="12" TextWrapping="Wrap" Margin="0,26,0,0" MaxWidth="280"
+                                                   Visibility="{Binding Game.IsUninstalled, Converter={StaticResource BoolToVisibility}}"/>
+
                                         <!-- Remover de verdade (apaga tudo) só fica acessível pelo
                                              menu de contexto da biblioteca agora, mais crítico e com
                                              confirmação explicando o que acontece. Aqui na página só o
                                              toggle reversível, que preserva o histórico, embaixo do
                                              Jogar (não lado a lado, o texto não cabia). StackPanel
                                              (não os botões direto) carrega a margem superior, pra manter
-                                             o espaçamento consistente mesmo com o Jogar escondido. -->
+                                             o espaçamento consistente mesmo com o Jogar/aviso escondidos.
+                                             Todos os botões da coluna (Jogar/toggle/campanha) com a
+                                             mesma largura, pra não ficar um mosaico desalinhado. -->
                                         <StackPanel HorizontalAlignment="Left" Margin="0,26,0,0">
-                                            <Button Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Padding="26,10"
+                                            <Button Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center"
                                                     Visibility="{Binding Game.IsUninstalled, Converter={StaticResource InverseBoolToVisibility}}"/>
-                                            <Button Content="{Binding ToggleUninstalledButtonText}" Command="{Binding ToggleUninstalledCommand}" Background="#555555" Foreground="White" FontSize="15" Padding="26,10"
+                                            <Button Content="{Binding ToggleUninstalledButtonText}" Command="{Binding ToggleUninstalledCommand}" Background="#555555" Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center"
                                                     Margin="0,10,0,0"/>
                                         </StackPanel>
-
-                                        <TextBlock Text="{Binding Path=[Detail_UninstalledNotice], Source={x:Static loc:Loc.Instance}}"
-                                                   Foreground="#E0A030" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
-                                                   Visibility="{Binding Game.IsUninstalled, Converter={StaticResource BoolToVisibility}}"/>
 
                                         <!-- Campanha: um botão só, cujo texto/ação muda conforme o estado
                                              (Começo de Campanha -> Campanha Concluída -> ...! - Resetar?). -->
                                         <Button Content="{Binding CampaignButtonText}" Click="OnCampaignButtonClick"
-                                                Foreground="White" FontSize="15" Padding="26,10" Margin="0,12,0,0" HorizontalAlignment="Left">
+                                                Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center" Margin="0,12,0,0" HorizontalAlignment="Left">
                                             <Button.Style>
                                                 <Style TargetType="Button">
                                                     <Setter Property="Background" Value="#3B82F6"/>
