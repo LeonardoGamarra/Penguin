@@ -138,6 +138,15 @@ da sua jornada pelos jogos.
   pelo menu de contexto ("Selecionar pasta de screenshots da NVIDIA...")
   se a detecção errar. Exige GPU NVIDIA com o Overlay habilitado e o
   atalho no padrão (`Alt+F1`).
+- ✅ **Pasta de screenshots configurável**: em Configurações > Screenshots
+  > "Pasta das screenshots", dá pra apontar outro disco/pasta pras
+  próximas capturas (útil se a biblioteca de screenshots crescer muito —
+  ver nota real de uso abaixo). Ao trocar, o app pergunta se você quer
+  mover as screenshots já salvas pra lá também (`ScreenshotFolderMigrator`
+  move os arquivos — funciona entre discos diferentes — e atualiza o
+  caminho de cada uma no banco) ou só usar a nova pasta dali pra frente,
+  deixando as antigas onde estão (continuam abrindo normal, já que o
+  caminho salvo é absoluto).
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -256,31 +265,26 @@ dotnet test
 
 Itens abaixo vieram de duas semanas de uso real (uma campanha de +30h em
 Mafia 3 Definitive Edition, 368 screenshots entre automáticas de 5 em 5
-min e manuais):
+min e manuais) — o de escolher a pasta das screenshots já foi resolvido
+(ver Status atual acima), os outros seguem em aberto:
 
-3. **Escolher onde salvar as screenshots.** Hoje é sempre
-   `%LOCALAPPDATA%\Penguin\Screenshots`, no mesmo disco da instalação —
-   só naquela campanha de Mafia 3 isso sozinho já rendeu 1,5GB no SSD.
-   Falta uma opção nas Configurações pra apontar outra pasta/disco
-   (manual, por enquanto — sem exigir migração automática do que já foi
-   salvo, seguindo o mesmo espírito do `NvidiaScreenshotFolderName`).
-4. **Apagar screenshot direto pelo app.** Sem isso, a única forma de
+3. **Apagar screenshot direto pelo app.** Sem isso, a única forma de
    limpar uma captura tirada num momento sem graça (tela de carregamento,
    menu parado) é abrir a pasta no Explorer — devia dar pra fazer isso
    pela galeria de Memórias e pela página do jogo.
-5. **Investigar o engasgo ao abrir páginas com muitas screenshots.** A
+4. **Investigar o engasgo ao abrir páginas com muitas screenshots.** A
    página de detalhes de um jogo com bastante captura, a aba Memórias e
    dias com muita screenshot no Calendário travam por um instante ao
    abrir, com uma thread indo a 100% até terminar de carregar. Suspeita:
    o jeito como as miniaturas são carregadas hoje — provavelmente
    decodificando a imagem inteira em vez de gerar/cachear um thumbnail
    pequeno, de forma síncrona na UI.
-6. **Investigar vazamento de memória no visualizador de screenshots.**
+5. **Investigar vazamento de memória no visualizador de screenshots.**
    Abrir uma screenshot em tela cheia e navegar pelas setas aumenta o
    consumo de RAM a cada imagem nova, como se as anteriores não fossem
    descarregadas — chegou a ~800MB num teste passando por só algumas
    fotos. Suspeita: `BitmapImage` (ou o decoder por trás) não sendo
    liberado a cada troca de imagem.
-7. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
+6. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
    configurável**, caso o usuário prefira outra tecla ou `F9` conflite
    com algo do jogo.
