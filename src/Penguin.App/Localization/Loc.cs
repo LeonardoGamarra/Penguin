@@ -195,6 +195,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Dialog_DeleteScreenshotTitle"] = "Apagar screenshot",
         ["Dialog_DeleteScreenshotMessage"] = "Apagar essa screenshot? O arquivo é removido do disco e não dá pra desfazer.",
         ["Status_ScreenshotDeleted"] = "Screenshot apagada.",
+        ["Screenshot_MultiSelectHint"] = "Dica: Ctrl+clique seleciona várias screenshots; Delete apaga as selecionadas.",
+        ["Dialog_DeleteMultipleScreenshotsMessageFormat"] = "Apagar {0} screenshot(s) selecionada(s)? Os arquivos são removidos do disco e não dá pra desfazer.",
         ["Dialog_NameRequiredTitle"] = "Nome obrigatório",
         ["Dialog_NameRequiredMessage"] = "Digite um nome para o jogo.",
 
@@ -434,6 +436,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Dialog_DeleteScreenshotTitle"] = "Delete screenshot",
         ["Dialog_DeleteScreenshotMessage"] = "Delete this screenshot? The file is removed from disk and this can't be undone.",
         ["Status_ScreenshotDeleted"] = "Screenshot deleted.",
+        ["Screenshot_MultiSelectHint"] = "Tip: Ctrl+click selects multiple screenshots; Delete removes the selected ones.",
+        ["Dialog_DeleteMultipleScreenshotsMessageFormat"] = "Delete {0} selected screenshot(s)? The files are removed from disk and this can't be undone.",
         ["Dialog_NameRequiredTitle"] = "Name required",
         ["Dialog_NameRequiredMessage"] = "Enter a name for the game.",
 

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using Penguin.App.Localization;
 using Penguin.App.ViewModels;
 using Microsoft.Win32;
@@ -275,5 +276,50 @@ public partial class LibraryView : UserControl
 
         if (result == MessageBoxResult.Yes)
             detail.DeleteScreenshot(screenshot);
+    }
+
+    /// <summary>
+    /// Ctrl+clique liga/desliga a seleção da miniatura (destaque azul, ver
+    /// estilo do DataTemplate) sem abrir o visualizador; clique normal
+    /// continua abrindo no visualizador como sempre. Delete com pelo menos
+    /// uma selecionada apaga todas de uma vez (ver OnLibraryViewKeyDown).
+    /// </summary>
+    private void OnScreenshotThumbnailClick(object sender, MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not ScreenshotThumbnailViewModel screenshot)
+            return;
+        if (ViewModel.SelectedGameDetail is not { } detail)
+            return;
+
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+            screenshot.IsSelected = !screenshot.IsSelected;
+        else
+            detail.OpenScreenshotViewerCommand.Execute(screenshot);
+    }
+
+    /// <summary>Delete apaga todas as screenshots marcadas via Ctrl+clique -- não faz nada se nenhuma estiver selecionada, pra não atrapalhar Delete usado em outro lugar (ex.: editando texto na busca).</summary>
+    private void OnLibraryViewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete)
+            return;
+        if (ViewModel.SelectedGameDetail is not { } detail)
+            return;
+
+        var selectedCount = detail.Screenshots.Count(s => s.IsSelected);
+        if (selectedCount == 0)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var result = MessageBox.Show(
+            owner,
+            Loc.Instance.Format("Dialog_DeleteMultipleScreenshotsMessageFormat", selectedCount),
+            Loc.Instance["Dialog_DeleteScreenshotTitle"],
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (result == MessageBoxResult.Yes)
+            detail.DeleteSelectedScreenshots();
+
+        e.Handled = true;
     }
 }

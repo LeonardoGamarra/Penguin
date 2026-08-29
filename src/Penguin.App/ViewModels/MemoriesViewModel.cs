@@ -213,6 +213,20 @@ public class MemoriesViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Apaga todas as screenshots marcadas via Ctrl+clique (ver
+    /// MemoryScreenshotViewModel.IsSelected) de uma vez, mesmo que estejam
+    /// espalhadas entre jogos diferentes -- chamado ao apertar Delete com
+    /// pelo menos uma selecionada (ver MemoriesView). A confirmação com o
+    /// usuário é responsabilidade da UI (code-behind), antes de chamar
+    /// este método.
+    /// </summary>
+    public void DeleteSelectedScreenshots()
+    {
+        foreach (var screenshot in FlatVisibleScreenshots.Where(s => s.IsSelected).ToList())
+            DeleteScreenshot(screenshot);
+    }
+
     private static void TryDeleteFile(string filePath)
     {
         try
@@ -272,6 +286,14 @@ public class MemoryScreenshotViewModel : ObservableObject
     }
 
     public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
+
+    private bool _isSelected;
+    /// <summary>Ctrl+clique liga/desliga -- ver MemoriesView.OnThumbnailClick e MemoriesViewModel.DeleteSelectedScreenshots (Delete apaga todas as marcadas de uma vez).</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetField(ref _isSelected, value);
+    }
 
     public MemoryScreenshotViewModel(Screenshot screenshot, string gameName)
     {

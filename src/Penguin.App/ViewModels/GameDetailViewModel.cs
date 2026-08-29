@@ -498,6 +498,19 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Apaga todas as screenshots marcadas via Ctrl+clique (ver
+    /// ScreenshotThumbnailViewModel.IsSelected) de uma vez -- chamado ao
+    /// apertar Delete com pelo menos uma selecionada (ver LibraryView). A
+    /// confirmação com o usuário é responsabilidade da UI (code-behind),
+    /// antes de chamar este método.
+    /// </summary>
+    public void DeleteSelectedScreenshots()
+    {
+        foreach (var screenshot in Screenshots.Where(s => s.IsSelected).ToList())
+            DeleteScreenshot(screenshot);
+    }
+
     private static void TryDeleteFile(string filePath)
     {
         try
