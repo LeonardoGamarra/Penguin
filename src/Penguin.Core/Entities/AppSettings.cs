@@ -38,4 +38,15 @@ public class AppSettings
     /// arquivo do usuário sem confirmação (ver MainViewModel.ChangeScreenshotsDirectory).
     /// </summary>
     public string? ScreenshotsDirectory { get; set; }
+
+    /// <summary>
+    /// Nome do valor do enum System.Windows.Input.Key ("F9", "F10", ...)
+    /// -- guardado como texto (não o Core não pode referenciar WPF) pra
+    /// evitar acoplar essa entidade de domínio a um tipo de UI. Null
+    /// (nunca configurado) cai no padrão F9.
+    /// </summary>
+    public string? ScreenshotShortcutKey { get; set; }
+
+    /// <summary>Flags do enum System.Windows.Input.ModifierKeys (None=0, Alt=1, Control=2, Shift=4, Windows=8). Null (nunca configurado) cai no padrão None.</summary>
+    public int? ScreenshotShortcutModifiers { get; set; }
 }

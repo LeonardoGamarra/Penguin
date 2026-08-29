@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         InitializeTrayIcon();
 
         _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
+        _viewModel.Library.ScreenshotShortcutChanged += (_, _) => RegisterScreenshotHotkey();
     }
 
     private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
@@ -74,18 +75,34 @@ public partial class MainWindow : Window
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         WindowDarkModeHelper.EnableDarkTitleBar(this);
+        RegisterScreenshotHotkey();
+    }
+
+    /// <summary>
+    /// (Re)registra o atalho global de screenshot manual com a combinação
+    /// atual (ver MainViewModel.ScreenshotShortcutKey/Modifiers) --
+    /// chamado na inicialização e de novo sempre que o usuário troca o
+    /// atalho nas Configurações (ver ScreenshotShortcutChanged, ligado no
+    /// construtor). Descartar e recriar o GlobalHotkey é o único jeito:
+    /// RegisterHotKey não tem uma forma de só trocar a combinação de um
+    /// registro já existente.
+    /// </summary>
+    private void RegisterScreenshotHotkey()
+    {
+        _screenshotHotkey?.Dispose();
+        _screenshotHotkey = null;
 
         try
         {
-            _screenshotHotkey = new GlobalHotkey(this, id: 1, ModifierKeys.None, Key.F9);
+            _screenshotHotkey = new GlobalHotkey(this, id: 1, _viewModel.Library.ScreenshotShortcutModifiers, _viewModel.Library.ScreenshotShortcutKey);
             _screenshotHotkey.Pressed += () =>
             {
                 // Log logo na entrada -- diagnóstico de um caso relatado
-                // onde o F9 parecia não fazer nada com o jogo em foco
+                // onde o atalho parecia não fazer nada com o jogo em foco
                 // ativo (só "funcionava" depois de Alt+Tab); isso confirma
                 // se o WM_HOTKEY chega até aqui ou se o problema é antes
                 // disso (o SO/jogo engolindo o atalho antes de nos avisar).
-                FileLogger.Log("[MainWindow] Atalho F9 pressionado.");
+                FileLogger.Log($"[MainWindow] Atalho {_viewModel.Library.ScreenshotShortcutDisplay} pressionado.");
                 _viewModel.Library.CaptureManualScreenshot();
             };
         }
@@ -93,9 +110,8 @@ public partial class MainWindow : Window
         {
             // Ex.: combinação já usada por outro programa -- não é fatal,
             // só o atalho manual de screenshot fica indisponível.
-            _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", ex.Message);
+            _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", _viewModel.Library.ScreenshotShortcutDisplay, ex.Message);
         }
-
     }
 
     /// <summary>
