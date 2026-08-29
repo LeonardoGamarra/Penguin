@@ -5,6 +5,7 @@ using Penguin.App.Localization;
 using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
 using Penguin.Infrastructure.Diagnostics;
+using Penguin.Infrastructure.Screenshots;
 using CorePlatform = Penguin.Core.Entities.Platform;
 
 namespace Penguin.App.ViewModels;
@@ -515,6 +516,13 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     {
         try
         {
+            // Precisa vir ANTES de apagar o original: o nome do arquivo
+            // cacheado é derivado da data de modificação dele (ver
+            // ScreenshotThumbnailCache), então depois de apagado não daria
+            // pra recalcular o mesmo nome e a miniatura ficaria órfã.
+            if (File.Exists(filePath))
+                ScreenshotThumbnailCache.Remove(ScreenshotThumbnailCache.GetDefaultCacheDirectory(), filePath);
+
             if (File.Exists(filePath))
                 File.Delete(filePath);
         }

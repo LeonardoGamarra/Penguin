@@ -6,6 +6,7 @@ using Penguin.App.Infrastructure;
 using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
 using Penguin.Infrastructure.Diagnostics;
+using Penguin.Infrastructure.Screenshots;
 
 namespace Penguin.App.ViewModels;
 
@@ -231,6 +232,13 @@ public class MemoriesViewModel : ObservableObject
     {
         try
         {
+            // Precisa vir ANTES de apagar o original: o nome do arquivo
+            // cacheado é derivado da data de modificação dele (ver
+            // ScreenshotThumbnailCache), então depois de apagado não daria
+            // pra recalcular o mesmo nome e a miniatura ficaria órfã.
+            if (File.Exists(filePath))
+                ScreenshotThumbnailCache.Remove(ScreenshotThumbnailCache.GetDefaultCacheDirectory(), filePath);
+
             if (File.Exists(filePath))
                 File.Delete(filePath);
         }
@@ -267,7 +275,19 @@ public class MemoryScreenshotViewModel : ObservableObject
     public string GameName { get; }
     public DateTime TakenAtUtc { get; }
     public string TakenAtFormatted { get; }
-    public ImageSource? Thumbnail { get; }
+
+    private ImageSource? _thumbnail;
+    /// <summary>
+    /// Null até o carregamento em background terminar (ver construtor) --
+    /// a miniatura "aparece" na tela assim que fica pronta, em vez de
+    /// travar a UI decodificando todas de uma vez de forma síncrona
+    /// (galerias com centenas de screenshots sentiam isso na pele).
+    /// </summary>
+    public ImageSource? Thumbnail
+    {
+        get => _thumbnail;
+        private set => SetField(ref _thumbnail, value);
+    }
 
     private ImageSource? _fullImage;
     /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
@@ -302,8 +322,44 @@ public class MemoryScreenshotViewModel : ObservableObject
         GameName = gameName;
         TakenAtUtc = screenshot.TakenAt;
         TakenAtFormatted = screenshot.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
-        Thumbnail = LoadImage(FilePath, decodePixelWidth: 320);
         _caption = screenshot.Caption;
+
+        _ = LoadThumbnailAsync();
+    }
+
+    /// <summary>
+    /// Gera/reaproveita a miniatura cacheada em disco (ver
+    /// ScreenshotThumbnailCache) numa thread de background, e só depois
+    /// atualiza a propriedade Thumbnail (na thread de UI) -- monta a
+    /// grade/galeria inteira na hora, sem travar a UI enquanto as imagens
+    /// carregam. Usada tanto pela galeria de Memórias quanto por
+    /// "Lembranças" no Calendário (mesma classe, ver CalendarViewModel).
+    /// </summary>
+    private async Task LoadThumbnailAsync()
+    {
+        var image = await Task.Run(LoadThumbnailImage);
+        RunOnUiThread(() => Thumbnail = image);
+    }
+
+    private ImageSource? LoadThumbnailImage()
+    {
+        if (!File.Exists(FilePath))
+            return null;
+
+        try
+        {
+            var cachedPath = ScreenshotThumbnailCache.GetOrCreate(ScreenshotThumbnailCache.GetDefaultCacheDirectory(), FilePath);
+            return LoadImage(cachedPath, decodePixelWidth: 320);
+        }
+        catch (Exception ex)
+        {
+            // Cache falhou por algum motivo (ex.: formato exótico que o
+            // System.Drawing não abre) -- cai pro caminho antigo,
+            // decodificando o original direto. Mais lento, mas nunca
+            // deixa a miniatura simplesmente sumir por causa disso.
+            FileLogger.LogException($"[MemoryScreenshotViewModel] Falha ao gerar miniatura cacheada de '{FilePath}'", ex);
+            return LoadImage(FilePath, decodePixelWidth: 320);
+        }
     }
 
     private static ImageSource? LoadImage(string filePath, int decodePixelWidth)

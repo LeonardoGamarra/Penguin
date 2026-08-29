@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace Penguin.App.Infrastructure;
 
@@ -17,5 +19,20 @@ public abstract class ObservableObject : INotifyPropertyChanged
     protected void RaisePropertyChanged([CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+
+    /// <summary>
+    /// Executa a ação na thread de UI (necessário pra mudar uma
+    /// propriedade a partir de uma continuação rodando em background --
+    /// ver ScreenshotThumbnailViewModel/MemoryScreenshotViewModel). Se já
+    /// estiver na thread de UI, roda direto, sem round-trip pelo
+    /// Dispatcher.
+    /// </summary>
+    protected static void RunOnUiThread(Action action)
+    {
+        if (Application.Current?.Dispatcher is Dispatcher dispatcher && !dispatcher.CheckAccess())
+            dispatcher.Invoke(action);
+        else
+            action();
     }
 }
