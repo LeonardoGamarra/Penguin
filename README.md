@@ -253,3 +253,34 @@ dotnet test
    sem precisar escrever nada, e tags pra organizar/filtrar por tema
    (ex.: "boss fight", "paisagem", "bug engraçado") tanto na galeria de
    Memórias quanto em "Lembranças do dia(s)/mês(es)" no Calendário.
+
+Itens abaixo vieram de duas semanas de uso real (uma campanha de +30h em
+Mafia 3 Definitive Edition, 368 screenshots entre automáticas de 5 em 5
+min e manuais):
+
+3. **Escolher onde salvar as screenshots.** Hoje é sempre
+   `%LOCALAPPDATA%\Penguin\Screenshots`, no mesmo disco da instalação —
+   só naquela campanha de Mafia 3 isso sozinho já rendeu 1,5GB no SSD.
+   Falta uma opção nas Configurações pra apontar outra pasta/disco
+   (manual, por enquanto — sem exigir migração automática do que já foi
+   salvo, seguindo o mesmo espírito do `NvidiaScreenshotFolderName`).
+4. **Apagar screenshot direto pelo app.** Sem isso, a única forma de
+   limpar uma captura tirada num momento sem graça (tela de carregamento,
+   menu parado) é abrir a pasta no Explorer — devia dar pra fazer isso
+   pela galeria de Memórias e pela página do jogo.
+5. **Investigar o engasgo ao abrir páginas com muitas screenshots.** A
+   página de detalhes de um jogo com bastante captura, a aba Memórias e
+   dias com muita screenshot no Calendário travam por um instante ao
+   abrir, com uma thread indo a 100% até terminar de carregar. Suspeita:
+   o jeito como as miniaturas são carregadas hoje — provavelmente
+   decodificando a imagem inteira em vez de gerar/cachear um thumbnail
+   pequeno, de forma síncrona na UI.
+6. **Investigar vazamento de memória no visualizador de screenshots.**
+   Abrir uma screenshot em tela cheia e navegar pelas setas aumenta o
+   consumo de RAM a cada imagem nova, como se as anteriores não fossem
+   descarregadas — chegou a ~800MB num teste passando por só algumas
+   fotos. Suspeita: `BitmapImage` (ou o decoder por trás) não sendo
+   liberado a cada troca de imagem.
+7. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
+   configurável**, caso o usuário prefira outra tecla ou `F9` conflite
+   com algo do jogo.
