@@ -155,6 +155,22 @@ da sua jornada pelos jogos.
   carregamento sem graça. Dá pra marcar várias de uma vez com
   `Ctrl+clique` (destaque azul na miniatura) e apagar todas juntas com
   `Delete`, com confirmação mostrando a quantidade.
+- ✅ **Miniaturas rápidas (sem engasgo)**: página do jogo, galeria de
+  Memórias e "Lembranças" do Calendário abriam com uma travadinha
+  perceptível quando havia muitas screenshots — três causas encontradas
+  e corrigidas juntas: (1) cada miniatura era decodificada a partir do
+  arquivo original full-res de forma síncrona na UI, mesmo pedindo uma
+  largura pequena ao WPF (que ainda processa o arquivo inteiro primeiro)
+  — agora existe um cache em disco de miniaturas JPEG pequenas
+  (`%LOCALAPPDATA%\Penguin\ThumbnailCache`), carregado em background;
+  (2) a checagem de "o arquivo ainda existe?" (limpeza de screenshots
+  órfãs) rodava um `File.Exists` síncrono pra cada uma antes mesmo de
+  começar a carregar qualquer miniatura — foi pro background também; (3)
+  a causa maior: as grades usam `WrapPanel`, que não faz virtualização de
+  UI no WPF — populá-las de uma vez força montar/organizar centenas de
+  elementos visuais numa única passada síncrona de layout. Resolvido
+  populando em lotes pequenos, cedendo o controle pro WPF desenhar entre
+  cada um — a grade cresce visivelmente em vez de travar até o fim.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -273,23 +289,16 @@ dotnet test
 
 Itens abaixo vieram de duas semanas de uso real (uma campanha de +30h em
 Mafia 3 Definitive Edition, 368 screenshots entre automáticas de 5 em 5
-min e manuais) — os de escolher a pasta das screenshots e apagar pelo
-app já foram resolvidos (ver Status atual acima), os outros seguem em
-aberto:
+min e manuais) — os de escolher a pasta das screenshots, apagar pelo app
+e o engasgo ao abrir páginas com muitas screenshots já foram resolvidos
+(ver Status atual acima), os outros seguem em aberto:
 
-3. **Investigar o engasgo ao abrir páginas com muitas screenshots.** A
-   página de detalhes de um jogo com bastante captura, a aba Memórias e
-   dias com muita screenshot no Calendário travam por um instante ao
-   abrir, com uma thread indo a 100% até terminar de carregar. Suspeita:
-   o jeito como as miniaturas são carregadas hoje — provavelmente
-   decodificando a imagem inteira em vez de gerar/cachear um thumbnail
-   pequeno, de forma síncrona na UI.
-4. **Investigar vazamento de memória no visualizador de screenshots.**
+3. **Investigar vazamento de memória no visualizador de screenshots.**
    Abrir uma screenshot em tela cheia e navegar pelas setas aumenta o
    consumo de RAM a cada imagem nova, como se as anteriores não fossem
    descarregadas — chegou a ~800MB num teste passando por só algumas
    fotos. Suspeita: `BitmapImage` (ou o decoder por trás) não sendo
    liberado a cada troca de imagem.
-5. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
+4. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
    configurável**, caso o usuário prefira outra tecla ou `F9` conflite
    com algo do jogo.
