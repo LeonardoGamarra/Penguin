@@ -344,8 +344,23 @@ public class MemoryScreenshotViewModel : ObservableObject
     }
 
     private ImageSource? _fullImage;
-    /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
-    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
+    /// <summary>
+    /// Carregada sob demanda (só quando o visualizador abre essa foto),
+    /// não pra todas as miniaturas da grade -- evita decodificar centenas
+    /// de imagens de uma vez. Resolução nativa (decodePixelWidth 0 = sem
+    /// limite): o visualizador usa Stretch="Uniform", que reduz a exibição
+    /// pra caber na tela sem perder nitidez -- decodificar numa largura
+    /// fixa menor que a original perderia detalhe de verdade, diferente
+    /// do redimensionamento em tela (que é só exibição). Só uma foto fica
+    /// decodificada em resolução nativa por vez (ver UnloadFullImage),
+    /// então isso não reintroduz o vazamento de memória.
+    /// </summary>
+    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 0);
+
+    /// <summary>Resolução nativa da imagem ("1920×1080"), exibida junto com data/legenda no visualizador -- calculada da mesma FullImage já decodificada, sem custo extra.</summary>
+    public string? Resolution => FullImage is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } bitmap
+        ? $"{bitmap.PixelWidth}×{bitmap.PixelHeight}"
+        : null;
 
     /// <summary>
     /// Solta a imagem em resolução alta da memória -- chamado quando essa
