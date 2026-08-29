@@ -316,6 +316,62 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Caminho efetivo onde as próximas screenshots são salvas -- reflete GameScreenshotService.ScreenshotsRootDirectory (ver ChangeScreenshotsDirectory).</summary>
+    private string _screenshotsDirectory = null!;
+    public string ScreenshotsDirectory
+    {
+        get => _screenshotsDirectory;
+        private set => SetField(ref _screenshotsDirectory, value);
+    }
+
+    /// <summary>
+    /// Troca a pasta raiz das screenshots. Se migrateExisting for true,
+    /// também move os arquivos já salvos na pasta antiga pra nova
+    /// (rodando em background -- pode ser bastante I/O pra bibliotecas
+    /// grandes) e atualiza o caminho de cada uma no banco; a troca de
+    /// ScreenshotsRootDirectory (pra onde vão as PRÓXIMAS capturas) só
+    /// acontece depois da migração terminar, pra não ter uma janela onde
+    /// uma captura nova tenta salvar num lugar ainda não preparado. Se
+    /// for false, a troca é imediata e as screenshots antigas continuam
+    /// intactas -- o caminho salvo no banco é absoluto, então continuam
+    /// abrindo normalmente independente dessa configuração.
+    /// </summary>
+    public void ChangeScreenshotsDirectory(string newDirectory, bool migrateExisting)
+    {
+        if (!migrateExisting)
+        {
+            ApplyScreenshotsDirectory(newDirectory);
+            StatusMessage = Loc.Instance["Status_ScreenshotsDirectoryChanged"];
+            return;
+        }
+
+        var oldDirectory = _screenshotService.ScreenshotsRootDirectory;
+        StatusMessage = Loc.Instance["Status_MovingScreenshots"];
+
+        Task.Run(() =>
+        {
+            var result = ScreenshotFolderMigrator.MigrateAll(_screenshotRepository, oldDirectory, newDirectory);
+
+            RunOnUiThread(() =>
+            {
+                ApplyScreenshotsDirectory(newDirectory);
+                StatusMessage = result.FailedCount == 0
+                    ? Loc.Instance.Format("Status_ScreenshotsMovedFormat", result.MovedCount)
+                    : Loc.Instance.Format("Status_ScreenshotsMovedWithFailuresFormat", result.MovedCount, result.FailedCount);
+            });
+        });
+    }
+
+    private void ApplyScreenshotsDirectory(string newDirectory)
+    {
+        _screenshotService.ScreenshotsRootDirectory = newDirectory;
+        ScreenshotsDirectory = newDirectory;
+
+        var settings = _settingsStore.Load();
+        settings.ScreenshotsDirectory = newDirectory;
+        _settingsStore.Save(settings);
+    }
+
     /// <summary>
     /// A fonte da verdade é o próprio registro do Windows (ver
     /// WindowsStartupManager), não um bool salvo em settings.json -- assim
@@ -357,6 +413,7 @@ public class MainViewModel : ObservableObject
         _screenshotRepository = screenshotRepository;
         _campaignRepository = campaignRepository;
         _screenshotService = screenshotService;
+        _screenshotsDirectory = screenshotService.ScreenshotsRootDirectory;
         _autoScreenshotScheduler = autoScreenshotScheduler;
         _descriptionService = descriptionService;
         _coverArtService = coverArtService;

@@ -80,6 +80,19 @@ public class ScreenshotRepository : IScreenshotRepository
         command.ExecuteNonQuery();
     }
 
+    public void UpdateFilePath(Guid id, string filePath)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE screenshots SET file_path = $filePath WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$filePath", filePath);
+
+        command.ExecuteNonQuery();
+    }
+
     private static Screenshot ReadScreenshot(SqliteDataReader reader) => new()
     {
         Id = Guid.Parse(reader.GetString(0)),

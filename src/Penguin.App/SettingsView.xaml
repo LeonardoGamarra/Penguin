@@ -76,6 +76,12 @@
                 </StackPanel>
                 <TextBlock Text="{Binding Path=[Settings_CaptureModeDesc], Source={x:Static loc:Loc.Instance}}"
                            Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+
+                <TextBlock Text="{Binding Path=[Settings_ScreenshotsFolder], Source={x:Static loc:Loc.Instance}}" Margin="0,18,0,6" Opacity="0.9"/>
+                <TextBlock Text="{Binding ScreenshotsDirectory}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Opacity="0.8"/>
+                <Button Content="{Binding Path=[Settings_ChangeScreenshotsFolder], Source={x:Static loc:Loc.Instance}}" Click="OnChangeScreenshotsFolderClick" Margin="0,8,0,0"/>
+                <TextBlock Text="{Binding Path=[Settings_ScreenshotsFolderDesc], Source={x:Static loc:Loc.Instance}}"
+                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Style="{StaticResource SectionBlock}">

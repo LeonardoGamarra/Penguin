@@ -16,7 +16,6 @@ public class GameScreenshotService
     private readonly NvidiaOverlayScreenshotCapturer _nvidiaCapturer;
     private readonly IScreenshotRepository _repository;
     private readonly IGameRepository _gameRepository;
-    private readonly string _screenshotsRootDirectory;
 
     /// <summary>
     /// Qual capturer usar -- vale tanto pra TryCapture chamado pelo atalho
@@ -27,17 +26,31 @@ public class GameScreenshotService
     /// </summary>
     public ScreenshotCaptureMode CaptureMode { get; set; } = ScreenshotCaptureMode.Standard;
 
+    /// <summary>
+    /// Pasta raiz onde as próximas screenshots são salvas (uma subpasta
+    /// por jogo dentro dela) -- trocável em tempo real (ver
+    /// MainViewModel.ChangeScreenshotsDirectory), sem precisar reiniciar
+    /// o app. Trocar isso NÃO move sozinho as screenshots já tiradas na
+    /// pasta antiga -- ver ScreenshotFolderMigrator pra isso.
+    /// </summary>
+    public string ScreenshotsRootDirectory { get; set; }
+
     public GameScreenshotService(IScreenshotCapturer standardCapturer, NvidiaOverlayScreenshotCapturer nvidiaCapturer, IScreenshotRepository repository, IGameRepository gameRepository, string screenshotsRootDirectory)
     {
         _standardCapturer = standardCapturer;
         _nvidiaCapturer = nvidiaCapturer;
         _repository = repository;
         _gameRepository = gameRepository;
-        _screenshotsRootDirectory = screenshotsRootDirectory;
+        ScreenshotsRootDirectory = screenshotsRootDirectory;
     }
 
+    /// <summary>Pasta padrão (%LOCALAPPDATA%\Penguin\Screenshots) usada quando o usuário nunca escolheu outra -- ver AppSettings.ScreenshotsDirectory.</summary>
+    public static string GetDefaultScreenshotsRootDirectory() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Penguin", "Screenshots");
+
     public string GetGameScreenshotsDirectory(Game game) =>
-        Path.Combine(_screenshotsRootDirectory, SanitizeFolderName(game.Name));
+        Path.Combine(ScreenshotsRootDirectory, SanitizeFolderName(game.Name));
 
     /// <summary>Tenta tirar um screenshot do jogo. Retorna null se o jogo não tem uma janela visível encontrável, ou se a captura em si falhar.</summary>
     public Screenshot? TryCapture(Game game)

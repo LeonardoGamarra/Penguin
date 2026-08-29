@@ -27,4 +27,15 @@ public class AppSettings
 
     /// <summary>Qual técnica de captura usar (F9 manual e automática por intervalo) -- null (nunca configurado) cai no padrão Standard. Ver GameScreenshotService.CaptureMode.</summary>
     public ScreenshotCaptureMode? CaptureMode { get; set; }
+
+    /// <summary>
+    /// Pasta raiz onde as screenshots são salvas (uma subpasta por jogo
+    /// dentro dela) -- null (nunca configurado) cai no padrão
+    /// %LOCALAPPDATA%\Penguin\Screenshots (ver
+    /// GameScreenshotService.GetDefaultScreenshotsRootDirectory). Trocar
+    /// essa pasta não move sozinho as screenshots já salvas na pasta
+    /// antiga -- isso é uma ação separada, explícita, pra não mexer em
+    /// arquivo do usuário sem confirmação (ver MainViewModel.ChangeScreenshotsDirectory).
+    /// </summary>
+    public string? ScreenshotsDirectory { get; set; }
 }

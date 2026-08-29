@@ -19,4 +19,13 @@ public interface IScreenshotRepository
 
     /// <summary>Define (ou remove, se null/vazio) a legenda de uma screenshot — ver Screenshot.Caption.</summary>
     void SetCaption(Guid id, string? caption);
+
+    /// <summary>
+    /// Atualiza só o caminho do arquivo de uma screenshot -- usado ao
+    /// migrar a pasta de screenshots pra outro lugar/disco (ver
+    /// MainViewModel.ChangeScreenshotsDirectory). Legenda e demais
+    /// metadados ficam intactos: são colunas da mesma linha, não algo
+    /// derivado do caminho.
+    /// </summary>
+    void UpdateFilePath(Guid id, string filePath);
 }
