@@ -6,6 +6,7 @@ using Penguin.App.Infrastructure;
 using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
 using Penguin.Infrastructure.Diagnostics;
+using Penguin.Infrastructure.Screenshots;
 
 namespace Penguin.App.ViewModels;
 
@@ -93,20 +94,12 @@ public class MemoriesViewModel : ObservableObject
         var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
         var allScreenshots = _screenshotRepository.GetAll();
 
-        // Mesma limpeza de órfãos da página de detalhes (GameDetailViewModel):
-        // se o arquivo foi apagado manualmente do disco, o registro no
-        // banco fica pra trás -- filtra da lista e já aproveita pra
-        // remover o registro, pra não ficar checando ele pra sempre.
-        var validScreenshots = new List<Screenshot>();
-        foreach (var screenshot in allScreenshots)
-        {
-            if (File.Exists(screenshot.FilePath))
-                validScreenshots.Add(screenshot);
-            else
-                _screenshotRepository.Delete(screenshot.Id);
-        }
-
-        _allGroups = validScreenshots
+        // A checagem de órfãos (arquivo apagado manualmente do disco) fica
+        // pra depois, em background (ver CleanupOrphansAsync) -- rodar
+        // File.Exists síncrono pra cada screenshot aqui (centenas, no caso
+        // de uma biblioteca grande) travava a UI por um instante toda vez
+        // que a galeria abria, mesmo com as miniaturas já cacheadas.
+        _allGroups = allScreenshots
             .Where(s => games.ContainsKey(s.GameId))
             .GroupBy(s => s.GameId)
             // A ordem dentro de cada grupo já vem "mais recente primeiro"
@@ -117,6 +110,46 @@ public class MemoriesViewModel : ObservableObject
             .ToList();
 
         ApplyFilter();
+
+        _ = CleanupOrphansAsync(allScreenshots);
+    }
+
+    /// <summary>
+    /// Verifica em background se o arquivo de cada screenshot ainda
+    /// existe no disco e remove da tela (e do banco) as que sumiram --
+    /// separado de Load() de propósito, pra não bloquear a UI com
+    /// centenas de checagens de disco síncronas antes da galeria aparecer
+    /// (ver Load()). Silenciosamente não faz nada se a galeria foi
+    /// recarregada (Refresh/troca de aba) antes de terminar -- os
+    /// screenshots checados aqui já não são os mesmos objetos de
+    /// _allGroups nesse caso, então o Contains simplesmente não bate.
+    /// </summary>
+    private async Task CleanupOrphansAsync(IReadOnlyList<Screenshot> screenshots)
+    {
+        var orphanIds = await Task.Run(() => screenshots.Where(s => !File.Exists(s.FilePath)).Select(s => s.Id).ToHashSet());
+        if (orphanIds.Count == 0)
+            return;
+
+        RunOnUiThread(() =>
+        {
+            foreach (var id in orphanIds)
+                _screenshotRepository.Delete(id);
+
+            foreach (var group in _allGroups.ToList())
+            {
+                foreach (var screenshot in group.Screenshots.Where(s => orphanIds.Contains(s.ScreenshotId)).ToList())
+                    group.Screenshots.Remove(screenshot);
+
+                if (group.Screenshots.Count == 0)
+                {
+                    _allGroups.Remove(group);
+                    Groups.Remove(group);
+                }
+            }
+
+            RaisePropertyChanged(nameof(HasNoScreenshotsAtAll));
+            RaisePropertyChanged(nameof(HasNoSearchResults));
+        });
     }
 
     private void ApplyFilter()
@@ -231,6 +264,13 @@ public class MemoriesViewModel : ObservableObject
     {
         try
         {
+            // Precisa vir ANTES de apagar o original: o nome do arquivo
+            // cacheado é derivado da data de modificação dele (ver
+            // ScreenshotThumbnailCache), então depois de apagado não daria
+            // pra recalcular o mesmo nome e a miniatura ficaria órfã.
+            if (File.Exists(filePath))
+                ScreenshotThumbnailCache.Remove(ScreenshotThumbnailCache.GetDefaultCacheDirectory(), filePath);
+
             if (File.Exists(filePath))
                 File.Delete(filePath);
         }
@@ -247,7 +287,21 @@ public class GameMemoryGroupViewModel
     public GameMemoryGroupViewModel(string gameName, IEnumerable<MemoryScreenshotViewModel> screenshots)
     {
         GameName = gameName;
-        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>(screenshots);
+        var list = screenshots as IReadOnlyList<MemoryScreenshotViewModel> ?? screenshots.ToList();
+
+        // Guardado à parte (não derivado de Screenshots) porque a fileira
+        // é populada em lotes (ver ObservableCollectionBatcher) -- se
+        // dependesse do primeiro item já estar na coleção, a ordenação dos
+        // grupos entre si (feita logo depois de construir todos, ainda
+        // antes de qualquer lote ser adicionado) ficaria errada.
+        LatestTakenAt = list.Count > 0 ? list[0].TakenAtUtc : DateTime.MinValue;
+
+        // A grade usa WrapPanel (não virtualiza) -- popular tudo de uma
+        // vez força o WPF a montar/organizar centenas de elementos visuais
+        // numa única passada síncrona, travando a UI. Adicionar em lotes
+        // deixa a grade crescer visivelmente em vez de congelar até o fim.
+        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>();
+        _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, list);
     }
 
     public string GameName { get; }
@@ -256,7 +310,7 @@ public class GameMemoryGroupViewModel
     public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; }
 
     /// <summary>Screenshots já vêm ordenadas mais recente primeiro (ver MemoriesViewModel.Load) -- a mais recente do grupo decide a ordem dos grupos entre si.</summary>
-    public DateTime LatestTakenAt => Screenshots.Count > 0 ? Screenshots[0].TakenAtUtc : DateTime.MinValue;
+    public DateTime LatestTakenAt { get; }
 }
 
 /// <summary>Uma screenshot na galeria de Memórias -- miniatura pra grade, imagem em resolução maior (carregada só quando aberta) pro visualizador.</summary>
@@ -267,7 +321,19 @@ public class MemoryScreenshotViewModel : ObservableObject
     public string GameName { get; }
     public DateTime TakenAtUtc { get; }
     public string TakenAtFormatted { get; }
-    public ImageSource? Thumbnail { get; }
+
+    private ImageSource? _thumbnail;
+    /// <summary>
+    /// Null até o carregamento em background terminar (ver construtor) --
+    /// a miniatura "aparece" na tela assim que fica pronta, em vez de
+    /// travar a UI decodificando todas de uma vez de forma síncrona
+    /// (galerias com centenas de screenshots sentiam isso na pele).
+    /// </summary>
+    public ImageSource? Thumbnail
+    {
+        get => _thumbnail;
+        private set => SetField(ref _thumbnail, value);
+    }
 
     private ImageSource? _fullImage;
     /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
@@ -302,8 +368,44 @@ public class MemoryScreenshotViewModel : ObservableObject
         GameName = gameName;
         TakenAtUtc = screenshot.TakenAt;
         TakenAtFormatted = screenshot.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
-        Thumbnail = LoadImage(FilePath, decodePixelWidth: 320);
         _caption = screenshot.Caption;
+
+        _ = LoadThumbnailAsync();
+    }
+
+    /// <summary>
+    /// Gera/reaproveita a miniatura cacheada em disco (ver
+    /// ScreenshotThumbnailCache) numa thread de background, e só depois
+    /// atualiza a propriedade Thumbnail (na thread de UI) -- monta a
+    /// grade/galeria inteira na hora, sem travar a UI enquanto as imagens
+    /// carregam. Usada tanto pela galeria de Memórias quanto por
+    /// "Lembranças" no Calendário (mesma classe, ver CalendarViewModel).
+    /// </summary>
+    private async Task LoadThumbnailAsync()
+    {
+        var image = await Task.Run(LoadThumbnailImage);
+        RunOnUiThread(() => Thumbnail = image);
+    }
+
+    private ImageSource? LoadThumbnailImage()
+    {
+        if (!File.Exists(FilePath))
+            return null;
+
+        try
+        {
+            var cachedPath = ScreenshotThumbnailCache.GetOrCreate(ScreenshotThumbnailCache.GetDefaultCacheDirectory(), FilePath);
+            return LoadImage(cachedPath, decodePixelWidth: 320);
+        }
+        catch (Exception ex)
+        {
+            // Cache falhou por algum motivo (ex.: formato exótico que o
+            // System.Drawing não abre) -- cai pro caminho antigo,
+            // decodificando o original direto. Mais lento, mas nunca
+            // deixa a miniatura simplesmente sumir por causa disso.
+            FileLogger.LogException($"[MemoryScreenshotViewModel] Falha ao gerar miniatura cacheada de '{FilePath}'", ex);
+            return LoadImage(FilePath, decodePixelWidth: 320);
+        }
     }
 
     private static ImageSource? LoadImage(string filePath, int decodePixelWidth)

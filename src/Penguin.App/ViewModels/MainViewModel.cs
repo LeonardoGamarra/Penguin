@@ -1052,12 +1052,4 @@ public class MainViewModel : ObservableObject
             PlaytimeChanged?.Invoke(this, EventArgs.Empty);
         });
     }
-
-    private static void RunOnUiThread(Action action)
-    {
-        if (Application.Current?.Dispatcher is Dispatcher dispatcher && !dispatcher.CheckAccess())
-            dispatcher.Invoke(action);
-        else
-            action();
-    }
 }
