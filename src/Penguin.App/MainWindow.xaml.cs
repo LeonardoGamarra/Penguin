@@ -274,18 +274,21 @@ public partial class MainWindow : Window
         };
         IProcessWatcher processWatcher = new ProcessWatcher();
 
-        IScreenshotRepository screenshotRepository = new ScreenshotRepository(connectionString);
-        var screenshotsRootDirectory = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Penguin", "Screenshots");
-        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, gameRepository, screenshotsRootDirectory);
-        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
-        ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
-
         var settingsFilePath = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Penguin", "settings.json");
         IAppSettingsStore settingsStore = new JsonAppSettingsStore(settingsFilePath);
+
+        IScreenshotRepository screenshotRepository = new ScreenshotRepository(connectionString);
+        // Precisa ser lido aqui (antes do MainViewModel existir) pra criar
+        // o GameScreenshotService já apontando pra pasta certa desde a
+        // primeira captura -- o MainViewModel também lê as settings de
+        // novo mais abaixo, é uma segunda leitura barata do mesmo arquivo.
+        var screenshotsRootDirectory = settingsStore.Load().ScreenshotsDirectory
+            ?? GameScreenshotService.GetDefaultScreenshotsRootDirectory();
+        var screenshotService = new GameScreenshotService(new GdiScreenshotCapturer(), new NvidiaOverlayScreenshotCapturer(), screenshotRepository, gameRepository, screenshotsRootDirectory);
+        var autoScreenshotScheduler = new AutoScreenshotScheduler(processWatcher, screenshotService, gameRepository);
+        ISteamDescriptionService descriptionService = new SteamStoreDescriptionService();
 
         var coversCacheDirectory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
