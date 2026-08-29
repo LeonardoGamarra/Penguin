@@ -171,6 +171,17 @@ da sua jornada pelos jogos.
   elementos visuais numa única passada síncrona de layout. Resolvido
   populando em lotes pequenos, cedendo o controle pro WPF desenhar entre
   cada um — a grade cresce visivelmente em vez de travar até o fim.
+- ✅ **Visualizador sem vazamento de memória, e em resolução nativa**: a
+  imagem em tela cheia (`FullImage`) ficava cacheada pra sempre em cada
+  screenshot visitada — navegar pelas setas acumulava uma imagem full-res
+  por foto, chegando a ~800MB num teste com poucas fotos. Corrigido
+  soltando a imagem da foto anterior sempre que a selecionada muda (seta,
+  trocar de foto, fechar); decodificar de novo ao reabrir a mesma foto é
+  rápido (uma imagem por vez, não centenas). De quebra, o visualizador
+  também passou a decodificar em **resolução nativa** (antes limitava a
+  1920px de largura, perdendo detalhe de verdade em screenshots mais
+  largas — comum em capturas 4K/NVIDIA) e mostra a resolução (`1920×1080`)
+  junto com data/legenda no rodapé.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -287,18 +298,13 @@ dotnet test
    (ex.: "boss fight", "paisagem", "bug engraçado") tanto na galeria de
    Memórias quanto em "Lembranças do dia(s)/mês(es)" no Calendário.
 
-Itens abaixo vieram de duas semanas de uso real (uma campanha de +30h em
+Item abaixo veio de duas semanas de uso real (uma campanha de +30h em
 Mafia 3 Definitive Edition, 368 screenshots entre automáticas de 5 em 5
-min e manuais) — os de escolher a pasta das screenshots, apagar pelo app
-e o engasgo ao abrir páginas com muitas screenshots já foram resolvidos
-(ver Status atual acima), os outros seguem em aberto:
+min e manuais) — os demais dessa leva (escolher a pasta das screenshots,
+apagar pelo app, o engasgo ao abrir páginas com muitas screenshots e o
+vazamento de memória no visualizador) já foram resolvidos (ver Status
+atual acima):
 
-3. **Investigar vazamento de memória no visualizador de screenshots.**
-   Abrir uma screenshot em tela cheia e navegar pelas setas aumenta o
-   consumo de RAM a cada imagem nova, como se as anteriores não fossem
-   descarregadas — chegou a ~800MB num teste passando por só algumas
-   fotos. Suspeita: `BitmapImage` (ou o decoder por trás) não sendo
-   liberado a cada troca de imagem.
-4. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
+3. **Deixar o atalho de screenshot manual (hoje fixo em `F9`)
    configurável**, caso o usuário prefira outra tecla ou `F9` conflite
    com algo do jogo.
