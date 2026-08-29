@@ -468,6 +468,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding SelectedMemory.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
                 <TextBlock Text="{Binding SelectedMemory.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
+                <TextBlock Text="{Binding SelectedMemory.Resolution, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#AAAAAA" FontSize="15"/>
             </StackPanel>
         </StackPanel>
     </Grid>

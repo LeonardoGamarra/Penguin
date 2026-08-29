@@ -35,8 +35,35 @@ public class ScreenshotThumbnailViewModel : ObservableObject
     }
 
     private ImageSource? _fullImage;
-    /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da fileira -- evita decodificar todas as screenshots do jogo em resolução alta de uma vez.</summary>
-    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
+    /// <summary>
+    /// Carregada sob demanda (só quando o visualizador abre essa foto),
+    /// não pra todas as miniaturas da fileira -- evita decodificar todas
+    /// as screenshots do jogo de uma vez. Resolução nativa (decodePixelWidth
+    /// 0 = sem limite): o visualizador usa Stretch="Uniform", que reduz a
+    /// exibição pra caber na tela sem perder nitidez -- decodificar numa
+    /// largura fixa menor que a original perderia detalhe de verdade,
+    /// diferente do redimensionamento em tela (que é só exibição). Só uma
+    /// foto fica decodificada em resolução nativa por vez (ver
+    /// UnloadFullImage), então isso não reintroduz o vazamento de memória.
+    /// </summary>
+    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 0);
+
+    /// <summary>Resolução nativa da imagem ("1920×1080"), exibida junto com data/legenda no visualizador -- calculada da mesma FullImage já decodificada, sem custo extra.</summary>
+    public string? Resolution => FullImage is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } bitmap
+        ? $"{bitmap.PixelWidth}×{bitmap.PixelHeight}"
+        : null;
+
+    /// <summary>
+    /// Solta a imagem em resolução alta da memória -- chamado quando essa
+    /// deixa de ser a foto aberta no visualizador (ver
+    /// GameDetailViewModel.SelectedScreenshot), pra não acumular uma
+    /// full-res por foto visitada à medida que se navega pelas setas.
+    /// BitmapImage é gerenciado (WPF), não precisa de Dispose -- só soltar
+    /// a referência já deixa o GC liberar. Decodificar de novo se a
+    /// mesma foto for reaberta é rápido (é só uma imagem por vez, não
+    /// centenas).
+    /// </summary>
+    public void UnloadFullImage() => _fullImage = null;
 
     private string? _caption;
     /// <summary>Legenda opcional escrita pelo usuário -- ver GameDetailViewModel.SetScreenshotCaption (quem de fato persiste no banco; aqui é só o valor exibido).</summary>

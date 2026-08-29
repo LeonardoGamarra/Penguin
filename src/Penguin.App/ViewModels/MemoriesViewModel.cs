@@ -56,6 +56,14 @@ public class MemoriesViewModel : ObservableObject
         get => _selectedScreenshot;
         private set
         {
+            // Solta a full-res da foto que está deixando de ser exibida
+            // ANTES de trocar -- ponto único por onde a foto aberta no
+            // visualizador muda (seta, trocar de foto, fechar), então
+            // cobre os três casos sem precisar duplicar em cada um (ver
+            // MemoryScreenshotViewModel.UnloadFullImage).
+            if (!ReferenceEquals(_selectedScreenshot, value))
+                _selectedScreenshot?.UnloadFullImage();
+
             SetField(ref _selectedScreenshot, value);
             RaisePropertyChanged(nameof(IsViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPrevious));
@@ -336,8 +344,36 @@ public class MemoryScreenshotViewModel : ObservableObject
     }
 
     private ImageSource? _fullImage;
-    /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
-    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
+    /// <summary>
+    /// Carregada sob demanda (só quando o visualizador abre essa foto),
+    /// não pra todas as miniaturas da grade -- evita decodificar centenas
+    /// de imagens de uma vez. Resolução nativa (decodePixelWidth 0 = sem
+    /// limite): o visualizador usa Stretch="Uniform", que reduz a exibição
+    /// pra caber na tela sem perder nitidez -- decodificar numa largura
+    /// fixa menor que a original perderia detalhe de verdade, diferente
+    /// do redimensionamento em tela (que é só exibição). Só uma foto fica
+    /// decodificada em resolução nativa por vez (ver UnloadFullImage),
+    /// então isso não reintroduz o vazamento de memória.
+    /// </summary>
+    public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 0);
+
+    /// <summary>Resolução nativa da imagem ("1920×1080"), exibida junto com data/legenda no visualizador -- calculada da mesma FullImage já decodificada, sem custo extra.</summary>
+    public string? Resolution => FullImage is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } bitmap
+        ? $"{bitmap.PixelWidth}×{bitmap.PixelHeight}"
+        : null;
+
+    /// <summary>
+    /// Solta a imagem em resolução alta da memória -- chamado quando essa
+    /// deixa de ser a foto aberta no visualizador (ver
+    /// MemoriesViewModel.SelectedScreenshot e CalendarViewModel
+    /// .SelectedMemory, que reaproveita esta mesma classe), pra não
+    /// acumular uma full-res por foto visitada à medida que se navega
+    /// pelas setas. BitmapImage é gerenciado (WPF), não precisa de
+    /// Dispose -- só soltar a referência já deixa o GC liberar.
+    /// Decodificar de novo se a mesma foto for reaberta é rápido (é só
+    /// uma imagem por vez, não centenas).
+    /// </summary>
+    public void UnloadFullImage() => _fullImage = null;
 
     private string? _caption;
     /// <summary>Legenda opcional escrita pelo usuário -- ver MemoriesViewModel.SetCaption (quem de fato persiste no banco; aqui é só o valor exibido).</summary>

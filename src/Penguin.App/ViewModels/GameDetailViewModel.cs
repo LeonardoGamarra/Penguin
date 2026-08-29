@@ -85,6 +85,14 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         get => _selectedScreenshot;
         private set
         {
+            // Solta a full-res da foto que está deixando de ser exibida
+            // ANTES de trocar -- ponto único por onde a foto aberta no
+            // visualizador muda (seta, trocar de foto, fechar), então
+            // cobre os três casos sem precisar duplicar em cada um (ver
+            // ScreenshotThumbnailViewModel.UnloadFullImage).
+            if (!ReferenceEquals(_selectedScreenshot, value))
+                _selectedScreenshot?.UnloadFullImage();
+
             SetField(ref _selectedScreenshot, value);
             RaisePropertyChanged(nameof(IsScreenshotViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPreviousScreenshot));

@@ -422,7 +422,10 @@
                             <TextBlock Text="{Binding SelectedScreenshot.Caption}" Foreground="White" FontSize="16"
                                        TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
                                        Visibility="{Binding SelectedScreenshot.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
-                            <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" HorizontalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15"/>
+                                <TextBlock Text="{Binding SelectedScreenshot.Resolution, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#AAAAAA" FontSize="15"/>
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
                     </Grid>
