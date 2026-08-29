@@ -239,8 +239,15 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         // instante toda vez que a página abria, mesmo com as miniaturas
         // já cacheadas.
         var allScreenshots = screenshotRepository.GetByGame(game.Game.Id);
-        Screenshots = new ObservableCollection<ScreenshotThumbnailViewModel>(
-            allScreenshots.Select(s => new ScreenshotThumbnailViewModel(s)));
+
+        // A fileira usa WrapPanel (não virtualiza) -- popular tudo de uma
+        // vez força o WPF a montar/organizar centenas de elementos visuais
+        // numa única passada síncrona, travando a UI (ver
+        // ObservableCollectionBatcher). Adicionar em lotes deixa a fileira
+        // crescer visivelmente em vez de congelar até o fim.
+        Screenshots = new ObservableCollection<ScreenshotThumbnailViewModel>();
+        var thumbnailViewModels = allScreenshots.Select(s => new ScreenshotThumbnailViewModel(s)).ToList();
+        _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, thumbnailViewModels);
 
         _ = CleanupOrphanScreenshotsAsync(allScreenshots);
 

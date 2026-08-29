@@ -287,7 +287,21 @@ public class GameMemoryGroupViewModel
     public GameMemoryGroupViewModel(string gameName, IEnumerable<MemoryScreenshotViewModel> screenshots)
     {
         GameName = gameName;
-        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>(screenshots);
+        var list = screenshots as IReadOnlyList<MemoryScreenshotViewModel> ?? screenshots.ToList();
+
+        // Guardado à parte (não derivado de Screenshots) porque a fileira
+        // é populada em lotes (ver ObservableCollectionBatcher) -- se
+        // dependesse do primeiro item já estar na coleção, a ordenação dos
+        // grupos entre si (feita logo depois de construir todos, ainda
+        // antes de qualquer lote ser adicionado) ficaria errada.
+        LatestTakenAt = list.Count > 0 ? list[0].TakenAtUtc : DateTime.MinValue;
+
+        // A grade usa WrapPanel (não virtualiza) -- popular tudo de uma
+        // vez força o WPF a montar/organizar centenas de elementos visuais
+        // numa única passada síncrona, travando a UI. Adicionar em lotes
+        // deixa a grade crescer visivelmente em vez de congelar até o fim.
+        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>();
+        _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, list);
     }
 
     public string GameName { get; }
@@ -296,7 +310,7 @@ public class GameMemoryGroupViewModel
     public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; }
 
     /// <summary>Screenshots já vêm ordenadas mais recente primeiro (ver MemoriesViewModel.Load) -- a mais recente do grupo decide a ordem dos grupos entre si.</summary>
-    public DateTime LatestTakenAt => Screenshots.Count > 0 ? Screenshots[0].TakenAtUtc : DateTime.MinValue;
+    public DateTime LatestTakenAt { get; }
 }
 
 /// <summary>Uma screenshot na galeria de Memórias -- miniatura pra grade, imagem em resolução maior (carregada só quando aberta) pro visualizador.</summary>
