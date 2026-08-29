@@ -43,6 +43,20 @@ public class GameViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Notifica IsUninstalled/ToggleUninstalledMenuText depois que
+    /// MainViewModel.ToggleUninstalled muda Game.IsUninstalled por fora --
+    /// diferente de Ocultar (nunca exposto na página de detalhes), esse
+    /// toggle agora também tem um botão lá (ver GameDetailViewModel), que
+    /// escuta PropertyChanged deste GameViewModel pra continuar refletindo
+    /// o estado atual sem precisar fechar e reabrir a página.
+    /// </summary>
+    public void RefreshUninstalledState()
+    {
+        RaisePropertyChanged(nameof(IsUninstalled));
+        RaisePropertyChanged(nameof(ToggleUninstalledMenuText));
+    }
+
+    /// <summary>
     /// Chamado pelo AutoScreenshotScheduler (via MainViewModel) sempre que
     /// AutoScreenshotEnabled/AutoScreenshotDisabledReason/AutoScreenshotStaleWarning
     /// mudam por fora (falha detectada sozinha, aviso de frame travado) --

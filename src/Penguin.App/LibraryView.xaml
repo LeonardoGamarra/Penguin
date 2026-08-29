@@ -273,10 +273,14 @@
                                         <TextBlock Text="{Binding PlaytimeLabel}"
                                                     FontSize="17" Margin="0,6,0,0" Foreground="#CCCCCC"/>
 
+                                        <!-- Remover de verdade (apaga tudo) só fica acessível pelo
+                                             menu de contexto da biblioteca agora, mais crítico e com
+                                             confirmação explicando o que acontece. Aqui na página só o
+                                             toggle reversível, que preserva o histórico. -->
                                         <StackPanel Orientation="Horizontal" Margin="0,26,0,0">
                                             <Button Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Padding="26,10"
                                                     Visibility="{Binding Game.IsUninstalled, Converter={StaticResource InverseBoolToVisibility}}"/>
-                                            <Button Content="{Binding Path=[Detail_Remove], Source={x:Static loc:Loc.Instance}}" Command="{Binding RemoveCommand}" Background="#E74C3C" Foreground="White" FontSize="15" Margin="12,0,0,0" Padding="26,10"/>
+                                            <Button Content="{Binding ToggleUninstalledButtonText}" Command="{Binding ToggleUninstalledCommand}" Background="#555555" Foreground="White" FontSize="15" Margin="12,0,0,0" Padding="26,10"/>
                                         </StackPanel>
 
                                         <TextBlock Text="{Binding Path=[Detail_UninstalledNotice], Source={x:Static loc:Loc.Instance}}"

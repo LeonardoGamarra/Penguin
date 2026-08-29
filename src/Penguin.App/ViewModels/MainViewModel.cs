@@ -871,7 +871,7 @@ public class MainViewModel : ObservableObject
             _campaignRepository,
             _gameRepository,
             launch: () => LaunchGame(gameViewModel),
-            remove: () => RemoveGameFromDetail(gameViewModel),
+            toggleUninstalled: () => ToggleUninstalled(gameViewModel),
             back: CloseGameDetail);
 
         SelectedGameDetail.CampaignChanged += (_, _) => CampaignChanged?.Invoke(this, EventArgs.Empty);
@@ -881,12 +881,6 @@ public class MainViewModel : ObservableObject
     {
         SelectedGameDetail?.Dispose();
         SelectedGameDetail = null;
-    }
-
-    private void RemoveGameFromDetail(GameViewModel gameViewModel)
-    {
-        RemoveGame(gameViewModel);
-        CloseGameDetail();
     }
 
     private void OpenScreenshotsFolder(GameViewModel? gameViewModel)
@@ -1094,7 +1088,15 @@ public class MainViewModel : ObservableObject
         var markUninstalled = !gameViewModel.IsUninstalled;
         _gameRepository.SetUninstalled(gameViewModel.Game.Id, markUninstalled);
 
-        LoadFromDatabase();
+        // Atualiza o mesmo objeto (não LoadFromDatabase(), que trocaria
+        // por instâncias novas) -- esse toggle agora também é acionável
+        // pela página de detalhes (ver GameDetailViewModel), que guarda
+        // referência a ESTE GameViewModel; trocar de instância deixaria a
+        // página aberta mostrando o estado antigo até fechar e reabrir.
+        gameViewModel.Game.IsUninstalled = markUninstalled;
+        gameViewModel.RefreshUninstalledState();
+        GamesView.Refresh();
+
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
         StatusMessage = markUninstalled

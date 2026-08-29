@@ -162,7 +162,7 @@ public partial class LibraryView : UserControl
             Loc.Instance.Format("Dialog_RemoveGameMessageFormat", gameViewModel.Name),
             Loc.Instance["Dialog_RemoveGameTitle"],
             MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
+            MessageBoxImage.Warning);
 
         if (result == MessageBoxResult.Yes)
             ViewModel.RemoveGame(gameViewModel);

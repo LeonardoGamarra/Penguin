@@ -67,7 +67,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     public GameViewModel Game { get; }
 
     public RelayCommand LaunchCommand { get; }
-    public RelayCommand RemoveCommand { get; }
+    public RelayCommand ToggleUninstalledCommand { get; }
     public RelayCommand BackCommand { get; }
     public RelayCommand RefreshDescriptionCommand { get; }
     public RelayCommand ToggleAutoScreenshotCommand { get; }
@@ -116,6 +116,18 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     public bool HasScreenshots => Screenshots.Count > 0;
 
     public string PlatformLabel => Loc.Instance.Format("Detail_PlatformFormat", Game.Platform);
+
+    /// <summary>
+    /// Texto do botão que liga/desliga "modo desinstalado" -- substitui o
+    /// antigo botão "Remover" nesta página (remover de verdade só fica
+    /// acessível pelo menu de contexto da biblioteca agora, mais crítico
+    /// e com confirmação; ver LibraryView). Atualizado via
+    /// _gamePropertyChangedHandler sempre que Game.IsUninstalled muda por
+    /// fora (ver MainViewModel.ToggleUninstalled).
+    /// </summary>
+    public string ToggleUninstalledButtonText => Loc.Instance[Game.IsUninstalled
+        ? "Detail_DeactivateUninstalledMode"
+        : "Detail_ActivateUninstalledMode"];
 
     private string _playtimeLabel = string.Empty;
     /// <summary>
@@ -221,7 +233,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         ICampaignRepository campaignRepository,
         IGameRepository gameRepository,
         Action launch,
-        Action remove,
+        Action toggleUninstalled,
         Action back)
     {
         Game = game;
@@ -237,6 +249,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
                 PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
             else if (e.PropertyName is nameof(GameViewModel.AutoScreenshotEnabled) or nameof(GameViewModel.AutoScreenshotDisabledReason) or nameof(GameViewModel.AutoScreenshotStaleWarning))
                 RaisePropertyChanged(nameof(AutoScreenshotStatusText));
+            else if (e.PropertyName == nameof(GameViewModel.IsUninstalled))
+                RaisePropertyChanged(nameof(ToggleUninstalledButtonText));
         };
         Game.PropertyChanged += _gamePropertyChangedHandler;
 
@@ -260,7 +274,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         _ = CleanupOrphanScreenshotsAsync(allScreenshots);
 
         LaunchCommand = new RelayCommand(launch);
-        RemoveCommand = new RelayCommand(remove);
+        ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
         BackCommand = new RelayCommand(back);
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());
         ToggleAutoScreenshotCommand = new RelayCommand(ToggleAutoScreenshot);
