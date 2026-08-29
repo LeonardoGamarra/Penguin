@@ -38,6 +38,18 @@ public class ScreenshotThumbnailViewModel : ObservableObject
     /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da fileira -- evita decodificar todas as screenshots do jogo em resolução alta de uma vez.</summary>
     public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
 
+    /// <summary>
+    /// Solta a imagem em resolução alta da memória -- chamado quando essa
+    /// deixa de ser a foto aberta no visualizador (ver
+    /// GameDetailViewModel.SelectedScreenshot), pra não acumular uma
+    /// full-res por foto visitada à medida que se navega pelas setas.
+    /// BitmapImage é gerenciado (WPF), não precisa de Dispose -- só soltar
+    /// a referência já deixa o GC liberar. Decodificar de novo se a
+    /// mesma foto for reaberta é rápido (é só uma imagem por vez, não
+    /// centenas).
+    /// </summary>
+    public void UnloadFullImage() => _fullImage = null;
+
     private string? _caption;
     /// <summary>Legenda opcional escrita pelo usuário -- ver GameDetailViewModel.SetScreenshotCaption (quem de fato persiste no banco; aqui é só o valor exibido).</summary>
     public string? Caption

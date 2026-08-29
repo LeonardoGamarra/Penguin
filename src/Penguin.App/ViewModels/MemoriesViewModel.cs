@@ -56,6 +56,14 @@ public class MemoriesViewModel : ObservableObject
         get => _selectedScreenshot;
         private set
         {
+            // Solta a full-res da foto que está deixando de ser exibida
+            // ANTES de trocar -- ponto único por onde a foto aberta no
+            // visualizador muda (seta, trocar de foto, fechar), então
+            // cobre os três casos sem precisar duplicar em cada um (ver
+            // MemoryScreenshotViewModel.UnloadFullImage).
+            if (!ReferenceEquals(_selectedScreenshot, value))
+                _selectedScreenshot?.UnloadFullImage();
+
             SetField(ref _selectedScreenshot, value);
             RaisePropertyChanged(nameof(IsViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPrevious));
@@ -338,6 +346,19 @@ public class MemoryScreenshotViewModel : ObservableObject
     private ImageSource? _fullImage;
     /// <summary>Carregada sob demanda (só quando o visualizador abre essa foto), não pra todas as miniaturas da grade -- evitar decodificar centenas de imagens em resolução alta de uma vez.</summary>
     public ImageSource? FullImage => _fullImage ??= LoadImage(FilePath, decodePixelWidth: 1920);
+
+    /// <summary>
+    /// Solta a imagem em resolução alta da memória -- chamado quando essa
+    /// deixa de ser a foto aberta no visualizador (ver
+    /// MemoriesViewModel.SelectedScreenshot e CalendarViewModel
+    /// .SelectedMemory, que reaproveita esta mesma classe), pra não
+    /// acumular uma full-res por foto visitada à medida que se navega
+    /// pelas setas. BitmapImage é gerenciado (WPF), não precisa de
+    /// Dispose -- só soltar a referência já deixa o GC liberar.
+    /// Decodificar de novo se a mesma foto for reaberta é rápido (é só
+    /// uma imagem por vez, não centenas).
+    /// </summary>
+    public void UnloadFullImage() => _fullImage = null;
 
     private string? _caption;
     /// <summary>Legenda opcional escrita pelo usuário -- ver MemoriesViewModel.SetCaption (quem de fato persiste no banco; aqui é só o valor exibido).</summary>

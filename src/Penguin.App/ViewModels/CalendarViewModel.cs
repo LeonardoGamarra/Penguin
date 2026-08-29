@@ -162,6 +162,14 @@ public class CalendarViewModel : ObservableObject
         get => _selectedMemory;
         private set
         {
+            // Solta a full-res da foto que está deixando de ser exibida
+            // ANTES de trocar -- ponto único por onde a foto aberta no
+            // visualizador muda (seta, trocar de foto, fechar), então
+            // cobre os três casos sem precisar duplicar em cada um (ver
+            // MemoryScreenshotViewModel.UnloadFullImage).
+            if (!ReferenceEquals(_selectedMemory, value))
+                _selectedMemory?.UnloadFullImage();
+
             SetField(ref _selectedMemory, value);
             RaisePropertyChanged(nameof(IsMemoryViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPreviousMemory));
