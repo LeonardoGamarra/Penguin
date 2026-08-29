@@ -21,6 +21,15 @@ public interface IGameRepository
     /// </summary>
     void SetHidden(Guid id, bool isHidden);
 
+    /// <summary>
+    /// Marca/desmarca o jogo como "não está mais instalado" -- diferente
+    /// de SetHidden, Upsert TOCA em IsUninstalled (zera pra false sempre
+    /// que o rescan reencontra o jogo, já que "instalado" é um fato
+    /// observável, não preferência do usuário como "oculto"). Ver
+    /// Game.IsUninstalled.
+    /// </summary>
+    void SetUninstalled(Guid id, bool isUninstalled);
+
     /// <summary>Salva a descrição buscada da Steam (ou null, se a busca não achou nada), em que idioma e quando foi buscada — cache local, ver Game.DescriptionFetchedAt/DescriptionLanguage.</summary>
     void SaveDescription(Guid id, string? description, string language, DateTime fetchedAtUtc);
 

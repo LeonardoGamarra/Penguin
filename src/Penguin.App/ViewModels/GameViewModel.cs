@@ -38,6 +38,7 @@ public class GameViewModel : ObservableObject
     public void RefreshLocalizedText()
     {
         RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+        RaisePropertyChanged(nameof(ToggleUninstalledMenuText));
         RaisePropertyChanged(nameof(AutoScreenshotToggleText));
     }
 
@@ -63,6 +64,11 @@ public class GameViewModel : ObservableObject
 
     /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
     public string ToggleHiddenMenuText => Loc.Instance[IsHidden ? "Game_ShowInLibrary" : "Game_HideFromLibrary"];
+
+    public bool IsUninstalled => Game.IsUninstalled;
+
+    /// <summary>Texto do item de menu que alterna "desinstalado" — muda de sentido conforme o estado atual.</summary>
+    public string ToggleUninstalledMenuText => Loc.Instance[IsUninstalled ? "Game_MarkInstalled" : "Game_MarkUninstalled"];
 
     public bool AutoScreenshotEnabled => Game.AutoScreenshotEnabled;
     public string? AutoScreenshotDisabledReason => Game.AutoScreenshotDisabledReason;

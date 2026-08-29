@@ -288,4 +288,48 @@ public class GameRepositoryTests : IDisposable
         repo.SetAutoScreenshotStaleWarning(game.Id, warning: false);
         Assert.False(repo.GetById(game.Id)!.AutoScreenshotStaleWarning);
     }
+
+    [Fact]
+    public void SetUninstalled_PersistsAndTogglesBack()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+
+        repo.SetUninstalled(game.Id, isUninstalled: true);
+        Assert.True(repo.GetById(game.Id)!.IsUninstalled);
+        Assert.True(repo.GetAll().Single().IsUninstalled);
+
+        repo.SetUninstalled(game.Id, isUninstalled: false);
+        Assert.False(repo.GetById(game.Id)!.IsUninstalled);
+    }
+
+    /// <summary>
+    /// Ao contrário de IsHidden (preferência do usuário, protegida de
+    /// rescans -- ver Upsert_AfterSetHidden_DoesNotUndoHiddenFlag acima),
+    /// IsUninstalled é um fato que o scanner observa diretamente: se ele
+    /// reencontra o jogo instalado, isso é prova suficiente de que não
+    /// está mais desinstalado, e Upsert deve desmarcar sozinho.
+    /// </summary>
+    [Fact]
+    public void Upsert_AfterSetUninstalled_ClearsUninstalledFlag()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+        repo.SetUninstalled(game.Id, isUninstalled: true);
+
+        // Simula um rescan: mesmo jogo (mesma Platform+PlatformGameId), mas
+        // um objeto Game novo, criado do zero pelo scanner que o
+        // reencontrou instalado.
+        var rescannedGame = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(rescannedGame);
+
+        var reloaded = repo.GetAll().Single();
+        Assert.False(reloaded.IsUninstalled);
+    }
 }

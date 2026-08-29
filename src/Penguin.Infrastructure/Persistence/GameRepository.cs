@@ -27,8 +27,16 @@ public class GameRepository : IGameRepository
                 name = excluded.name,
                 executable_path = CASE WHEN games.executable_path_overridden = 1 THEN games.executable_path ELSE excluded.executable_path END,
                 process_name = CASE WHEN games.executable_path_overridden = 1 THEN games.process_name ELSE excluded.process_name END,
-                cover_image_path = COALESCE(excluded.cover_image_path, games.cover_image_path);
+                cover_image_path = COALESCE(excluded.cover_image_path, games.cover_image_path),
+                is_uninstalled = 0;
             """;
+        // is_uninstalled SEMPRE volta a 0 aqui, ao contrário de is_hidden
+        // (ver comentário abaixo): "instalado" é um fato que o próprio
+        // scanner acabou de observar (achou o jogo de novo), não uma
+        // preferência do usuário -- reencontrar o jogo instalado é prova
+        // suficiente de que ele não está mais desinstalado. Ver
+        // Game.IsUninstalled.
+        //
         // is_hidden de propósito NÃO entra no DO UPDATE SET acima: um
         // rescan das plataformas reencontra o jogo instalado e chama
         // Upsert de novo, e isso não pode desfazer uma ocultação manual.
@@ -72,7 +80,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name, is_uninstalled FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -88,7 +96,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name, is_uninstalled FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -189,6 +197,19 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetUninstalled(Guid id, bool isUninstalled)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET is_uninstalled = $isUninstalled WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$isUninstalled", isUninstalled ? 1 : 0);
+
+        command.ExecuteNonQuery();
+    }
+
     public void SetNvidiaScreenshotFolderName(Guid id, string? folderName)
     {
         using var connection = new SqliteConnection(_connectionString);
@@ -222,5 +243,6 @@ public class GameRepository : IGameRepository
         AutoScreenshotStaleWarning = reader.GetInt64(15) != 0,
         ExecutablePathOverridden = reader.GetInt64(16) != 0,
         NvidiaScreenshotFolderName = reader.IsDBNull(17) ? null : reader.GetString(17),
+        IsUninstalled = reader.GetInt64(18) != 0,
     };
 }
