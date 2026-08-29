@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using Penguin.App.Infrastructure;
 using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
+using Penguin.Infrastructure.Diagnostics;
 
 namespace Penguin.App.ViewModels;
 
@@ -111,7 +112,7 @@ public class MemoriesViewModel : ObservableObject
             // A ordem dentro de cada grupo já vem "mais recente primeiro"
             // porque GetAll() ordena por taken_at DESC e GroupBy preserva
             // a ordem original dos itens de cada grupo.
-            .Select(g => new GameMemoryGroupViewModel(games[g.Key].Name, g.Select(s => new MemoryScreenshotViewModel(s, games[g.Key].Name)).ToList()))
+            .Select(g => new GameMemoryGroupViewModel(games[g.Key].Name, g.Select(s => new MemoryScreenshotViewModel(s, games[g.Key].Name))))
             .OrderByDescending(g => g.LatestTakenAt)
             .ToList();
 
@@ -174,19 +175,85 @@ public class MemoriesViewModel : ObservableObject
         _screenshotRepository.SetCaption(screenshot.ScreenshotId, caption);
         screenshot.Caption = caption;
     }
+
+    /// <summary>
+    /// Apaga o arquivo do disco (best-effort, igual à limpeza de órfãos em
+    /// Load()) e o registro do banco, removendo a miniatura da fileira do
+    /// jogo na hora (sem recarregar a galeria inteira). Se o jogo ficar
+    /// sem nenhuma screenshot, o grupo inteiro some da grade. Se a
+    /// screenshot apagada era a que estava aberta no visualizador, avança
+    /// pra próxima (ou a anterior, se era a última) em vez de fechar --
+    /// deixa continuar revisando/limpando em sequência. A confirmação com
+    /// o usuário é responsabilidade da UI (code-behind), antes de chamar
+    /// este método.
+    /// </summary>
+    public void DeleteScreenshot(MemoryScreenshotViewModel screenshot)
+    {
+        var wasSelected = ReferenceEquals(SelectedScreenshot, screenshot);
+        var index = FlatIndexOf(screenshot);
+
+        TryDeleteFile(screenshot.FilePath);
+        _screenshotRepository.Delete(screenshot.ScreenshotId);
+
+        var group = _allGroups.FirstOrDefault(g => g.Screenshots.Contains(screenshot));
+        group?.Screenshots.Remove(screenshot);
+        if (group is not null && group.Screenshots.Count == 0)
+        {
+            _allGroups.Remove(group);
+            Groups.Remove(group);
+        }
+
+        RaisePropertyChanged(nameof(HasNoScreenshotsAtAll));
+        RaisePropertyChanged(nameof(HasNoSearchResults));
+
+        if (wasSelected)
+        {
+            var flat = FlatVisibleScreenshots;
+            SelectedScreenshot = flat.Count == 0 ? null : flat[Math.Min(index, flat.Count - 1)];
+        }
+    }
+
+    /// <summary>
+    /// Apaga todas as screenshots marcadas via Ctrl+clique (ver
+    /// MemoryScreenshotViewModel.IsSelected) de uma vez, mesmo que estejam
+    /// espalhadas entre jogos diferentes -- chamado ao apertar Delete com
+    /// pelo menos uma selecionada (ver MemoriesView). A confirmação com o
+    /// usuário é responsabilidade da UI (code-behind), antes de chamar
+    /// este método.
+    /// </summary>
+    public void DeleteSelectedScreenshots()
+    {
+        foreach (var screenshot in FlatVisibleScreenshots.Where(s => s.IsSelected).ToList())
+            DeleteScreenshot(screenshot);
+    }
+
+    private static void TryDeleteFile(string filePath)
+    {
+        try
+        {
+            if (File.Exists(filePath))
+                File.Delete(filePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            FileLogger.LogException($"[MemoriesViewModel] Falha ao apagar arquivo '{filePath}'", ex);
+        }
+    }
 }
 
 /// <summary>Todas as screenshots de um mesmo jogo, exibidas juntas na galeria.</summary>
 public class GameMemoryGroupViewModel
 {
-    public GameMemoryGroupViewModel(string gameName, IReadOnlyList<MemoryScreenshotViewModel> screenshots)
+    public GameMemoryGroupViewModel(string gameName, IEnumerable<MemoryScreenshotViewModel> screenshots)
     {
         GameName = gameName;
-        Screenshots = screenshots;
+        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>(screenshots);
     }
 
     public string GameName { get; }
-    public IReadOnlyList<MemoryScreenshotViewModel> Screenshots { get; }
+
+    /// <summary>ObservableCollection (não IReadOnlyList) pra DeleteScreenshot poder remover um item e a fileira refletir na hora.</summary>
+    public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; }
 
     /// <summary>Screenshots já vêm ordenadas mais recente primeiro (ver MemoriesViewModel.Load) -- a mais recente do grupo decide a ordem dos grupos entre si.</summary>
     public DateTime LatestTakenAt => Screenshots.Count > 0 ? Screenshots[0].TakenAtUtc : DateTime.MinValue;
@@ -219,6 +286,14 @@ public class MemoryScreenshotViewModel : ObservableObject
     }
 
     public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
+
+    private bool _isSelected;
+    /// <summary>Ctrl+clique liga/desliga -- ver MemoriesView.OnThumbnailClick e MemoriesViewModel.DeleteSelectedScreenshots (Delete apaga todas as marcadas de uma vez).</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetField(ref _isSelected, value);
+    }
 
     public MemoryScreenshotViewModel(Screenshot screenshot, string gameName)
     {

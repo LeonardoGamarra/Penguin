@@ -39,6 +39,14 @@ public class ScreenshotThumbnailViewModel : ObservableObject
 
     public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
 
+    private bool _isSelected;
+    /// <summary>Ctrl+clique liga/desliga -- ver LibraryView.OnScreenshotThumbnailClick e GameDetailViewModel.DeleteSelectedScreenshots (Delete apaga todas as marcadas de uma vez).</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetField(ref _isSelected, value);
+    }
+
     public ScreenshotThumbnailViewModel(Screenshot screenshot)
     {
         ScreenshotId = screenshot.Id;

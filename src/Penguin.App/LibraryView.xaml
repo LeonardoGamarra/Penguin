@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Penguin.App.Infrastructure"
              xmlns:vm="clr-namespace:Penguin.App.ViewModels"
-             xmlns:loc="clr-namespace:Penguin.App.Localization">
+             xmlns:loc="clr-namespace:Penguin.App.Localization"
+             KeyDown="OnLibraryViewKeyDown">
     <UserControl.Resources>
         <app:NullToVisibilityConverter x:Key="NullToVisibility"/>
         <app:NullToVisibilityInvertedConverter x:Key="NullToVisibilityInverted"/>
@@ -331,6 +332,8 @@
                                 <StackPanel Margin="0,64,0,0" HorizontalAlignment="Center"
                                             Visibility="{Binding HasScreenshots, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="{Binding Path=[Detail_Screenshots], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Foreground="#AAAAAA"
+                                                HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                                    <TextBlock Text="{Binding Path=[Screenshot_MultiSelectHint], Source={x:Static loc:Loc.Instance}}" FontSize="11" Opacity="0.5"
                                                 HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                     <ItemsControl ItemsSource="{Binding Screenshots}">
                                         <ItemsControl.ItemsPanel>
@@ -349,7 +352,8 @@
                                             <DataTemplate DataType="{x:Type vm:ScreenshotThumbnailViewModel}">
                                                 <Border Width="280" Height="158" Margin="8" ClipToBounds="True"
                                                         BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
-                                                        ToolTip="{Binding TakenAtFormatted}">
+                                                        ToolTip="{Binding TakenAtFormatted}"
+                                                        MouseLeftButtonUp="OnScreenshotThumbnailClick">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -357,19 +361,23 @@
                                                                 <Trigger Property="IsMouseOver" Value="True">
                                                                     <Setter Property="BorderBrush" Value="White"/>
                                                                 </Trigger>
+                                                                <!-- Selecionada via Ctrl+clique (ver
+                                                                     OnScreenshotThumbnailClick), com
+                                                                     prioridade sobre o branco do hover. -->
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="#3B82F6"/>
+                                                                    <Setter Property="BorderThickness" Value="3"/>
+                                                                </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
-                                                    <Border.InputBindings>
-                                                        <MouseBinding MouseAction="LeftClick"
-                                                                      Command="{Binding DataContext.OpenScreenshotViewerCommand, ElementName=GameDetailRoot}"
-                                                                      CommandParameter="{Binding}"/>
-                                                    </Border.InputBindings>
                                                     <Border.ContextMenu>
                                                         <ContextMenu>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenExternallyClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenContainingFolderClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotAddCaptionClick"/>
+                                                            <Separator/>
+                                                            <MenuItem Header="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotDeleteClick"/>
                                                         </ContextMenu>
                                                     </Border.ContextMenu>
                                                     <Grid>
@@ -397,6 +405,11 @@
                         <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
                                 Background="#2D2D30" Command="{Binding CloseScreenshotViewerCommand}"/>
+
+                        <Button Content="🗑" FontSize="16" Width="40" Height="40" Padding="0"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16,64,16,0"
+                                ToolTip="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}"
+                                Background="#2D2D30" Click="OnScreenshotViewerDeleteClick"/>
 
                         <Button Content="◀" FontSize="20" Width="48" Height="48" Padding="0"
                                 HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"
