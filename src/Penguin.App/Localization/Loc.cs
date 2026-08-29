@@ -140,7 +140,7 @@ public sealed class Loc : INotifyPropertyChanged
         // Página de detalhes
         ["Detail_Back"] = "← Voltar",
         ["Detail_PlatformFormat"] = "Plataforma: {0}",
-        ["Detail_UninstalledNotice"] = "Este jogo está marcado como desinstalado — não pode ser lançado, mas o histórico continua salvo. Clique em \"Desativar modo desinstalado\" abaixo pra jogar de novo.",
+        ["Detail_UninstalledNotice"] = "Este jogo está marcado como desinstalado — não pode ser iniciado, mas o histórico continua salvo. Clique em \"Desativar modo desinstalado\" abaixo pra jogar de novo.",
         ["Detail_PlaytimeFormat"] = "Tempo de jogo: {0}",
         ["Detail_Play"] = "Jogar",
         ["Detail_ActivateUninstalledMode"] = "Ativar modo desinstalado",
