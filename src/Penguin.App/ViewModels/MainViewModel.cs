@@ -237,6 +237,9 @@ public class MainViewModel : ObservableObject
         set => SetField(ref _statusMessage, value);
     }
 
+    /// <summary>Lida direto do assembly (Penguin.App.csproj &lt;Version&gt;) -- exibida no rodapé das Configurações, nunca precisa ser mantida em sincronia manualmente em dois lugares.</summary>
+    public string AppVersionDisplay => $"Penguin v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
+
     private StatusBarState _statusBarState = StatusBarState.Idle;
 
     /// <summary>
