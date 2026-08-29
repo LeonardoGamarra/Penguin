@@ -54,6 +54,8 @@
                         <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnOpenContainingFolderClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnAddCaptionClick"/>
+                        <Separator/>
+                        <MenuItem Header="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}" Click="OnDeleteClick"/>
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Grid>
@@ -111,6 +113,11 @@
             <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
                     Background="#2D2D30" Command="{Binding CloseViewerCommand}"/>
+
+            <Button Content="🗑" FontSize="16" Width="40" Height="40" Padding="0"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16,64,16,0"
+                    ToolTip="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}"
+                    Background="#2D2D30" Click="OnViewerDeleteClick"/>
 
             <Button Content="◀" FontSize="20" Width="48" Height="48" Padding="0"
                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Penguin.App.Localization;
 using Penguin.App.ViewModels;
 
 namespace Penguin.App;
@@ -52,5 +53,35 @@ public partial class MemoriesView : UserControl
         var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
             ViewModel.SetCaption(screenshot, dialog.Caption);
+    }
+
+    /// <summary>Apaga a screenshot clicada no menu de contexto da grade -- pede confirmação primeiro (irreversível, apaga o arquivo do disco).</summary>
+    private void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
+            return;
+
+        DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    /// <summary>Mesma ideia, mas a partir do botão de lixeira no visualizador em tela cheia -- mesma confirmação, mesmo destino final (ver LibraryView.OnScreenshotViewerDeleteClick).</summary>
+    private void OnViewerDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedScreenshot is { } screenshot)
+            DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    private void DeleteScreenshotWithConfirmation(MemoryScreenshotViewModel screenshot)
+    {
+        var owner = Window.GetWindow(this);
+        var result = MessageBox.Show(
+            owner,
+            Loc.Instance["Dialog_DeleteScreenshotMessage"],
+            Loc.Instance["Dialog_DeleteScreenshotTitle"],
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (result == MessageBoxResult.Yes)
+            ViewModel.DeleteScreenshot(screenshot);
     }
 }

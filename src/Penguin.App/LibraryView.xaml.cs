@@ -243,4 +243,37 @@ public partial class LibraryView : UserControl
         if (dialog.ShowDialog() == true)
             detail.SetScreenshotCaption(screenshot, dialog.Caption);
     }
+
+    /// <summary>Apaga a screenshot clicada no menu de contexto da fileira de miniaturas -- pede confirmação primeiro (irreversível, apaga o arquivo do disco).</summary>
+    private void OnScreenshotDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not ScreenshotThumbnailViewModel screenshot)
+            return;
+
+        DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    /// <summary>Mesma ideia, mas a partir do botão de lixeira no visualizador em tela cheia -- mesma confirmação, mesmo destino final (ver MemoriesView.OnViewerDeleteClick).</summary>
+    private void OnScreenshotViewerDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedGameDetail?.SelectedScreenshot is { } screenshot)
+            DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    private void DeleteScreenshotWithConfirmation(ScreenshotThumbnailViewModel screenshot)
+    {
+        if (ViewModel.SelectedGameDetail is not { } detail)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var result = MessageBox.Show(
+            owner,
+            Loc.Instance["Dialog_DeleteScreenshotMessage"],
+            Loc.Instance["Dialog_DeleteScreenshotTitle"],
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (result == MessageBoxResult.Yes)
+            detail.DeleteScreenshot(screenshot);
+    }
 }

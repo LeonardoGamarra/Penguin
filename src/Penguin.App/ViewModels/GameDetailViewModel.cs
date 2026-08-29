@@ -1,8 +1,10 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using Penguin.App.Infrastructure;
 using Penguin.App.Localization;
 using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
+using Penguin.Infrastructure.Diagnostics;
 using CorePlatform = Penguin.Core.Entities.Platform;
 
 namespace Penguin.App.ViewModels;
@@ -100,7 +102,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             ? "Detail_AutoScreenshotDisabledManual"
             : "Detail_AutoScreenshotDisabledNoWindow"];
 
-    public IReadOnlyList<ScreenshotThumbnailViewModel> Screenshots { get; }
+    /// <summary>ObservableCollection (não IReadOnlyList) pra DeleteScreenshot poder remover um item e a fileira de miniaturas refletir na hora, sem recarregar a página inteira.</summary>
+    public ObservableCollection<ScreenshotThumbnailViewModel> Screenshots { get; }
     public bool HasScreenshots => Screenshots.Count > 0;
 
     public string PlatformLabel => Loc.Instance.Format("Detail_PlatformFormat", Game.Platform);
@@ -242,9 +245,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
                 screenshotRepository.Delete(screenshot.Id);
         }
 
-        Screenshots = existingScreenshots
-            .Select(s => new ScreenshotThumbnailViewModel(s))
-            .ToList();
+        Screenshots = new ObservableCollection<ScreenshotThumbnailViewModel>(
+            existingScreenshots.Select(s => new ScreenshotThumbnailViewModel(s)));
 
         LaunchCommand = new RelayCommand(launch);
         RemoveCommand = new RelayCommand(remove);
@@ -466,5 +468,46 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     {
         _screenshotRepository.SetCaption(screenshot.ScreenshotId, caption);
         screenshot.Caption = caption;
+    }
+
+    /// <summary>
+    /// Apaga o arquivo do disco (best-effort -- se já não existir ou der
+    /// erro de I/O, segue removendo o registro mesmo assim, igual à
+    /// limpeza de órfãos no construtor) e o registro do banco. Se a
+    /// screenshot apagada era a que estava aberta no visualizador, avança
+    /// pra próxima (ou a anterior, se era a última) em vez de simplesmente
+    /// fechar -- deixa dar pra continuar revisando/limpando em sequência
+    /// sem reabrir a cada uma. A confirmação com o usuário é
+    /// responsabilidade da UI (code-behind), antes de chamar este método.
+    /// </summary>
+    public void DeleteScreenshot(ScreenshotThumbnailViewModel screenshot)
+    {
+        var wasSelected = ReferenceEquals(SelectedScreenshot, screenshot);
+        var index = IndexOfScreenshot(screenshot);
+
+        TryDeleteFile(screenshot.FilePath);
+        _screenshotRepository.Delete(screenshot.ScreenshotId);
+        Screenshots.Remove(screenshot);
+        RaisePropertyChanged(nameof(HasScreenshots));
+
+        if (wasSelected)
+        {
+            SelectedScreenshot = Screenshots.Count == 0
+                ? null
+                : Screenshots[Math.Min(index, Screenshots.Count - 1)];
+        }
+    }
+
+    private static void TryDeleteFile(string filePath)
+    {
+        try
+        {
+            if (File.Exists(filePath))
+                File.Delete(filePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            FileLogger.LogException($"[GameDetailViewModel] Falha ao apagar arquivo '{filePath}'", ex);
+        }
     }
 }

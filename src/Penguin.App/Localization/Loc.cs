@@ -191,6 +191,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["ScreenshotCaption_Cancel"] = "Cancelar",
         ["ScreenshotCaption_Save"] = "Salvar",
         ["Screenshot_AddCaption"] = "Adicionar legenda",
+        ["Screenshot_Delete"] = "Apagar screenshot",
+        ["Dialog_DeleteScreenshotTitle"] = "Apagar screenshot",
+        ["Dialog_DeleteScreenshotMessage"] = "Apagar essa screenshot? O arquivo é removido do disco e não dá pra desfazer.",
+        ["Status_ScreenshotDeleted"] = "Screenshot apagada.",
         ["Dialog_NameRequiredTitle"] = "Nome obrigatório",
         ["Dialog_NameRequiredMessage"] = "Digite um nome para o jogo.",
 
@@ -426,6 +430,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["ScreenshotCaption_Cancel"] = "Cancel",
         ["ScreenshotCaption_Save"] = "Save",
         ["Screenshot_AddCaption"] = "Add caption",
+        ["Screenshot_Delete"] = "Delete screenshot",
+        ["Dialog_DeleteScreenshotTitle"] = "Delete screenshot",
+        ["Dialog_DeleteScreenshotMessage"] = "Delete this screenshot? The file is removed from disk and this can't be undone.",
+        ["Status_ScreenshotDeleted"] = "Screenshot deleted.",
         ["Dialog_NameRequiredTitle"] = "Name required",
         ["Dialog_NameRequiredMessage"] = "Enter a name for the game.",
 
