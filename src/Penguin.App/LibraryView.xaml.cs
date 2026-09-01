@@ -110,6 +110,26 @@ public partial class LibraryView : UserControl
     }
 
     /// <summary>
+    /// Alternativa a OnEditExecutablePathClick pra quando o usuário não sabe
+    /// (ou não consegue achar) o caminho do .exe de verdade, mas o jogo já
+    /// está rodando no momento -- escolhe o processo certo numa lista (ou
+    /// informa o PID) em vez de navegar até o arquivo no Explorer.
+    /// </summary>
+    private void OnSelectRunningProcessClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var dialog = new SelectProcessWindow { Owner = owner };
+
+        if (dialog.ShowDialog() != true || dialog.SelectedExecutablePath is null)
+            return;
+
+        ViewModel.EditExecutablePath(gameViewModel, dialog.SelectedExecutablePath);
+    }
+
+    /// <summary>
     /// Correção manual pra quando o detector automático da pasta da
     /// NVIDIA (nome do jogo, depois nome do executável) não bate com a
     /// pasta de verdade -- abre direto dentro de Vídeos\NVIDIA\ pra

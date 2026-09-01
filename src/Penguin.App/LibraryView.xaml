@@ -87,6 +87,12 @@
                              "auxiliar" em vez do jogo de verdade (launcher
                              que fica de pé, crash handler, etc.). -->
                         <MenuItem Header="{Binding Path=[Menu_EditExecutablePath], Source={x:Static loc:Loc.Instance}}" Click="OnEditExecutablePathClick"/>
+                        <!-- Alternativa ao item acima pra quando nenhum
+                             executável dentro da pasta do jogo corresponde ao
+                             processo de verdade (ex.: sub-processo em outra
+                             pasta), escolhe pelo processo já rodando em vez
+                             de procurar o .exe manualmente. -->
+                        <MenuItem Header="{Binding Path=[Menu_SelectRunningProcess], Source={x:Static loc:Loc.Instance}}" Click="OnSelectRunningProcessClick"/>
                         <MenuItem Header="{Binding Path=[Menu_EditNvidiaScreenshotFolder], Source={x:Static loc:Loc.Instance}}" Click="OnEditNvidiaScreenshotFolderClick"/>
                         <MenuItem Header="{Binding Path=[Menu_Rename], Source={x:Static loc:Loc.Instance}}" Click="OnRenameGameClick"
                                   Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
