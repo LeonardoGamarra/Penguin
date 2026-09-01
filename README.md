@@ -200,6 +200,15 @@ da sua jornada pelos jogos.
   contexto da grade (mais crítico — apaga tudo permanentemente, com
   confirmação explicando as consequências), não mais pela página de
   detalhes.
+- ✅ **Seleção manual de processo**: pra quando o detector automático não
+  acha (ou acha errado) o executável dentro da pasta do jogo — ex.: jogo
+  lançado por um launcher que abre o processo de verdade em outra pasta.
+  Menu de contexto do jogo → "Selecionar processo em execução...": escolhe
+  numa lista dos processos com janela aberta no momento (com busca por
+  nome/título), ou informa o PID diretamente como alternativa. O caminho
+  do executável encontrado é salvo como correção manual (mesmo mecanismo
+  de "Alterar executável...") e passa a ser usado pra detectar sessões
+  daquele jogo dali em diante.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 

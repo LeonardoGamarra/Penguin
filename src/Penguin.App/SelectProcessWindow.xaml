@@ -1,0 +1,95 @@
+<Window x:Class="Penguin.App.SelectProcessWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Penguin.App.Localization"
+        Title="{Binding Path=[SelectProcess_Title], Source={x:Static loc:Loc.Instance}}" Width="460" Height="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="#1E1E1E">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#2D2D30"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#DDDDDD"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#2D2D30"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#444"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{Binding Path=[SelectProcess_Explanation], Source={x:Static loc:Loc.Instance}}"
+                   TextWrapping="Wrap" Opacity="0.75" FontSize="12" Margin="0,0,0,12"/>
+
+        <TextBox Grid.Row="1" x:Name="SearchTextBox" TextChanged="OnSearchTextChanged" Margin="0,0,0,8"/>
+
+        <TextBlock Grid.Row="2" x:Name="EmptyListTextBlock"
+                   Text="{Binding Path=[SelectProcess_NoneFound], Source={x:Static loc:Loc.Instance}}"
+                   Opacity="0.6" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed"/>
+
+        <ListBox Grid.Row="3" x:Name="ProcessListBox" Background="#2D2D30" BorderThickness="1" BorderBrush="#444"
+                  MouseDoubleClick="OnListBoxDoubleClick">
+            <!-- Sem isso, o estilo padrão do ListBoxItem pinta o texto de
+                 preto ao passar o mouse/selecionar (SystemColors.*), o que
+                 sobrepõe o Foreground dos TextBlocks do DataTemplate abaixo
+                 e some com o texto no fundo escuro da janela. -->
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Foreground" Value="#DDDDDD"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Style.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="#3D3D40"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Background" Value="#353538"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="4">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"/>
+                        <TextBlock Text="{Binding DisplayPath}" Opacity="0.6" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Fallback por PID: cobre o caso do processo ainda não ter janela
+             (ou nunca ter), então não aparece na lista acima mesmo sendo o
+             processo certo. Ver RunningProcessLister.TryGetByPid. -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+            <TextBlock Text="{Binding Path=[SelectProcess_PidLabel], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center"/>
+            <TextBox x:Name="PidTextBox" Width="80" Margin="8,0,0,0"/>
+            <Button Content="{Binding Path=[SelectProcess_UsePid], Source={x:Static loc:Loc.Instance}}" Click="OnUsePidClick"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="{Binding Path=[SelectProcess_Refresh], Source={x:Static loc:Loc.Instance}}" Click="OnRefreshClick"/>
+            <Button Content="{Binding Path=[SelectProcess_Cancel], Source={x:Static loc:Loc.Instance}}" Click="OnCancelClick"/>
+            <Button Content="{Binding Path=[SelectProcess_Select], Source={x:Static loc:Loc.Instance}}" Click="OnSelectClick"/>
+        </StackPanel>
+    </Grid>
+</Window>
