@@ -72,6 +72,36 @@ public class GameRepositoryTests : IDisposable
         Assert.True(reloaded.ExecutablePathOverridden);
     }
 
+    /// <summary>
+    /// Fallback de SetExecutablePath pra quando o processo identificado (ver
+    /// SelectProcessWindow) roda elevado e o caminho não pôde ser lido --
+    /// grava só o nome, zera o caminho antigo, e protege de rescan igual
+    /// SetExecutablePath (mesma ExecutablePathOverridden).
+    /// </summary>
+    [Fact]
+    public void SetProcessNameOnly_ClearsPathAndSurvivesRescan()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "Need for Speed Rivals", Platform = Platform.Ea, PlatformGameId = "rivals", ExecutablePath = @"G:\Need for Speed Rivals\EACefSubProcess.exe", ProcessName = "EACefSubProcess.exe" };
+        repo.Upsert(game);
+
+        repo.SetProcessNameOnly(game.Id, "NFS14.exe");
+
+        var afterSet = repo.GetById(game.Id)!;
+        Assert.Null(afterSet.ExecutablePath);
+        Assert.Equal("NFS14.exe", afterSet.ProcessName);
+        Assert.True(afterSet.ExecutablePathOverridden);
+
+        var rescannedGame = new Game { Name = "Need for Speed Rivals", Platform = Platform.Ea, PlatformGameId = "rivals", ExecutablePath = @"G:\Need for Speed Rivals\EACefSubProcess.exe", ProcessName = "EACefSubProcess.exe" };
+        repo.Upsert(rescannedGame);
+
+        var reloaded = repo.GetAll().Single();
+        Assert.Null(reloaded.ExecutablePath);
+        Assert.Equal("NFS14.exe", reloaded.ProcessName);
+    }
+
     [Fact]
     public void Upsert_NewGame_DefaultsToExecutablePathNotOverridden()
     {

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Penguin.Infrastructure.Diagnostics;
 
 namespace Penguin.Infrastructure.ProcessTracking;
 
@@ -57,6 +58,16 @@ public static class RunningProcessLister
     /// quando o processo desejado não tem janela (ou a janela ainda não
     /// apareceu) e por isso não aparece em ListWithWindows(), mas o usuário
     /// já sabe o PID (ex.: viu no Gerenciador de Tarefas).
+    ///
+    /// Diferente de ListWithWindows, NÃO exige que o caminho do executável
+    /// seja legível -- processos rodando elevados (como administrador)
+    /// negam acesso ao MainModule pra quem não está elevado (o Penguin não
+    /// pede elevação), mas ProcessName continua legível independente disso
+    /// (informação básica do processo, sem exigir nenhum privilégio). Nesse
+    /// caso ExecutablePath volta null no resultado -- quem chama decide o
+    /// que fazer (ver SelectProcessWindow: cai pra detecção só pelo nome,
+    /// mesmo fallback que ProcessWatcher já usa quando não conhece o
+    /// caminho de um jogo).
     /// </summary>
     public static RunningProcessInfo? TryGetByPid(int pid)
     {
@@ -72,10 +83,14 @@ public static class RunningProcessLister
 
         try
         {
-            if (!TryGetExecutablePath(process, out var path) || path is null)
-                return null;
-
             var title = SafeGetWindowTitle(process);
+
+            if (!TryGetExecutablePath(process, out var path))
+            {
+                FileLogger.Log($"[RunningProcessLister] PID {pid} ('{process.ProcessName}'): caminho do executável não pôde ser lido (acesso negado) -- provavelmente o processo roda elevado (como administrador) e o Penguin não. Usando só o nome do processo.");
+                return new RunningProcessInfo(process.Id, process.ProcessName, null, title);
+            }
+
             return new RunningProcessInfo(process.Id, process.ProcessName, path, title);
         }
         finally

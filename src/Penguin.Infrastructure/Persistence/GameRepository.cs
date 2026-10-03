@@ -197,6 +197,19 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetProcessNameOnly(Guid id, string processName)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET executable_path = NULL, process_name = $processName, executable_path_overridden = 1 WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$processName", processName);
+
+        command.ExecuteNonQuery();
+    }
+
     public void SetUninstalled(Guid id, bool isUninstalled)
     {
         using var connection = new SqliteConnection(_connectionString);

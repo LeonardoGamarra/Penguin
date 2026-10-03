@@ -29,6 +29,14 @@ public partial class SelectProcessWindow : Window
 
     public string? SelectedExecutablePath { get; private set; }
 
+    /// <summary>
+    /// Preenchido em vez de SelectedExecutablePath quando o processo foi
+    /// encontrado (pelo PID) mas o caminho do executável não pôde ser lido
+    /// -- ver OnUsePidClick. Quem abre esta janela checa qual dos dois
+    /// veio preenchido.
+    /// </summary>
+    public string? SelectedProcessNameOnly { get; private set; }
+
     public SelectProcessWindow()
     {
         InitializeComponent();
@@ -86,9 +94,34 @@ public partial class SelectProcessWindow : Window
         }
 
         var process = RunningProcessLister.TryGetByPid(pid);
-        if (process is null || process.ExecutablePath is null)
+        if (process is null)
         {
             MessageBox.Show(this, Loc.Instance["SelectProcess_PidNotFoundMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (process.ExecutablePath is null)
+        {
+            // Processo existe (o PID bateu e o nome veio -- informação
+            // básica, não exige privilégio nenhum), mas o caminho completo
+            // não pôde ser lido -- quase sempre porque o jogo roda elevado
+            // (como administrador) e o Penguin não. Sem o caminho pra
+            // confirmar, a detecção de sessão cai pra "só pelo nome"
+            // (ProcessWatcher já sabe fazer isso), que é menos preciso
+            // (pode confundir com outro processo de mesmo nome) -- por
+            // isso pede confirmação em vez de usar direto.
+            var confirmed = MessageBox.Show(
+                this,
+                Loc.Instance.Format("SelectProcess_AccessDeniedMessageFormat", process.ProcessName),
+                Loc.Instance["SelectProcess_Title"],
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+            if (!confirmed)
+                return;
+
+            SelectedProcessNameOnly = $"{process.ProcessName}.exe";
+            DialogResult = true;
             return;
         }
 
