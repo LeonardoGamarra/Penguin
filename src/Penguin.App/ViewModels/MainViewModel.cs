@@ -1027,6 +1027,23 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Fallback de EditExecutablePath pra quando o caminho do executável
+    /// não pôde ser confirmado (ver SelectProcessWindow/RunningProcessLister
+    /// -- processo rodando elevado/como administrador nega acesso ao
+    /// MainModule pra um Penguin não-elevado). Detecção de sessão passa a
+    /// valer só pelo nome do processo (ProcessWatcher já suporta isso).
+    /// </summary>
+    public void SetProcessNameOnly(GameViewModel gameViewModel, string processName)
+    {
+        _gameRepository.SetProcessNameOnly(gameViewModel.Game.Id, processName);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(WatchableGames());
+
+        StatusMessage = Loc.Instance.Format("Status_ProcessNameOnlyUpdatedFormat", gameViewModel.Name);
+    }
+
+    /// <summary>
     /// Corrige manualmente a subpasta de Vídeos\NVIDIA\ usada pela captura
     /// via NVIDIA Overlay pra esse jogo -- necessário quando nenhum dos
     /// candidatos automáticos (nome do jogo, nome do executável) bate com

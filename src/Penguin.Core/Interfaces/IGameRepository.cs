@@ -44,6 +44,19 @@ public interface IGameRepository
     /// </summary>
     void SetExecutablePath(Guid id, string executablePath);
 
+    /// <summary>
+    /// Mesma ideia de SetExecutablePath (marca ExecutablePathOverridden,
+    /// protegido de rescan), mas sem caminho nenhum -- fallback pra quando
+    /// o usuário identificou o processo certo (ver SelectProcessWindow),
+    /// mas não dá pra confirmar o caminho do executável (processo rodando
+    /// elevado/como administrador nega acesso ao MainModule pra um Penguin
+    /// não-elevado). ProcessWatcher já sabe detectar sessão só pelo nome
+    /// quando ExecutablePath é null -- menos preciso (pode confundir com
+    /// outro processo de mesmo nome), mas é a única opção quando o caminho
+    /// não é legível.
+    /// </summary>
+    void SetProcessNameOnly(Guid id, string processName);
+
     /// <summary>Liga/desliga a captura automática de um jogo e registra o motivo (null quando enabled=true) — ver Game.AutoScreenshotEnabled/AutoScreenshotDisabledReason.</summary>
     void SetAutoScreenshotEnabled(Guid id, bool enabled, string? reason);
 

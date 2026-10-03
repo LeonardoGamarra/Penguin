@@ -123,10 +123,13 @@ public partial class LibraryView : UserControl
         var owner = Window.GetWindow(this);
         var dialog = new SelectProcessWindow { Owner = owner };
 
-        if (dialog.ShowDialog() != true || dialog.SelectedExecutablePath is null)
+        if (dialog.ShowDialog() != true)
             return;
 
-        ViewModel.EditExecutablePath(gameViewModel, dialog.SelectedExecutablePath);
+        if (dialog.SelectedExecutablePath is not null)
+            ViewModel.EditExecutablePath(gameViewModel, dialog.SelectedExecutablePath);
+        else if (dialog.SelectedProcessNameOnly is not null)
+            ViewModel.SetProcessNameOnly(gameViewModel, dialog.SelectedProcessNameOnly);
     }
 
     /// <summary>
