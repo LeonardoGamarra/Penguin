@@ -354,6 +354,14 @@ Na ordem sugerida:
    anterior ao tracking local, sem substituí-lo.
 6. **Status do jogo:** jogando, backlog, zerado, abandonado, com nota e
    anotações. Serve de filtro no popup do item 1.
+7. **Favoritar jogos.** Marcar um jogo como favorito (clique direito e/ou
+   um ícone no card), com selo visível na capa e um filtro "só favoritos"
+   no popup de filtros do item 1. Pode ser a base pra ordenar favoritos
+   primeiro.
+8. **Ordenação por "jogados recentemente".** Nova opção no seletor de
+   ordenação da biblioteca, usando a data da sessão mais recente de cada
+   jogo (já existe nas sessões gravadas, não precisa de dado novo); jogos
+   nunca jogados vão pro fim da lista.
 
 Avaliados e deixados de fora por ora: aviso de nova versão (o app não é
 público), não contar tempo parado (polêmico) e "Executar como
