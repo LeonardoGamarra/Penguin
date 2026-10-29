@@ -3,10 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Penguin.App.ViewModels"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
-             Width="360">
+             Width="300">
     <UserControl.Resources>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
         </Style>
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{StaticResource Brush.Bg}"/>
@@ -17,14 +17,13 @@
             <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
         </Style>
 
-        <!-- Bolinha de cor das opções da paleta de nova tag. -->
+        <!-- Bolinha de cor das opções da paleta. -->
         <DataTemplate x:Key="SwatchTemplate" DataType="{x:Type vm:TagSwatch}">
             <Ellipse Width="20" Height="20" Fill="{Binding Brush}"/>
         </DataTemplate>
 
-        <!-- Paleta de escolha única (nova tag): sem ScrollViewer no template
-             (a roda do mouse precisa passar, ver ChipListBox) e a escolhida
-             ganha um anel. -->
+        <!-- Paleta de escolha única: sem ScrollViewer no template (a roda do
+             mouse precisa passar, ver ChipListBox) e a escolhida ganha um anel. -->
         <Style x:Key="SwatchListBox" TargetType="ListBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -65,57 +64,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <!-- Botão pequeno e redondo (apagar tag). -->
-        <Style x:Key="TinyRoundButton" TargetType="Button">
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="14" Background="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3A2A2C"/>
-                                <Setter Property="Foreground" Value="#FF8A8E"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Caixinha redonda de "esta tag está nas screenshots escolhidas". -->
-        <Style x:Key="AssignToggle" TargetType="ToggleButton">
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" CornerRadius="14" Background="{StaticResource Brush.Bg}"
-                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                            <TextBlock x:Name="Mark" Text="✓" FontSize="14" FontWeight="Bold" Visibility="Collapsed"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Accent}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
-                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.35"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </UserControl.Resources>
 
     <Border Background="{StaticResource Brush.Surface2}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
@@ -124,94 +72,20 @@
             <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.5"/>
         </Border.Effect>
         <StackPanel>
-            <TextBlock x:Name="HintText" Foreground="{StaticResource Brush.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"
-                       Text="{Binding Path=[Tags_ApplyHint], Source={x:Static loc:Loc.Instance}}"/>
-
-            <TextBlock Text="{Binding Path=[Tags_Empty], Source={x:Static loc:Loc.Instance}}" x:Name="EmptyText"
-                       Foreground="{StaticResource Brush.Muted}" FontStyle="Italic" TextWrapping="Wrap" Margin="0,0,0,8"/>
-
-            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="260">
-                <ItemsControl x:Name="RowsList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:TagAssignRow}">
-                            <Grid Margin="0,0,6,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-
-                                <ToggleButton Style="{StaticResource AssignToggle}" IsChecked="{Binding IsAssigned, Mode=OneWay}"
-                                              IsEnabled="{Binding CanAssign}" Click="OnAssignClick"/>
-
-                                <!-- Clicar na bolinha abre a paleta (popup) pra trocar a cor. -->
-                                <ToggleButton x:Name="ColorButton" Grid.Column="1" Width="28" Height="28" Margin="8,0,0,0" Cursor="Hand"
-                                              IsChecked="{Binding IsOpen, ElementName=PalettePopup, Mode=TwoWay}">
-                                    <ToggleButton.Template>
-                                        <ControlTemplate TargetType="ToggleButton">
-                                            <Border CornerRadius="14" Background="{StaticResource Brush.Bg}"
-                                                    BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                                <Ellipse Width="14" Height="14" Fill="{Binding Tag.Brush}"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </ToggleButton.Template>
-                                </ToggleButton>
-                                <Popup x:Name="PalettePopup" PlacementTarget="{Binding ElementName=ColorButton}" Placement="Bottom"
-                                       VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
-                                    <Border Width="210" Margin="10" Padding="10" CornerRadius="14"
-                                            Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                        <Border.Effect>
-                                            <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.5"/>
-                                        </Border.Effect>
-                                        <ItemsControl ItemsSource="{x:Static vm:TagPalette.Swatches}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <WrapPanel Orientation="Horizontal"/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type vm:TagSwatch}">
-                                                    <Button Margin="0,0,6,6" Padding="0" Cursor="Hand" Click="OnRowSwatchClick" Background="Transparent" BorderThickness="0">
-                                                        <Ellipse Width="26" Height="26" Fill="{Binding Brush}"/>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Border>
-                                </Popup>
-
-                                <TextBox Grid.Column="2" Margin="8,0,4,0" Text="{Binding Tag.Name, Mode=OneWay}" MaxLength="24"
-                                         VerticalContentAlignment="Center" Height="28"
-                                         LostFocus="OnNameLostFocus" KeyDown="OnNameKeyDown"/>
-
-                                <Button Grid.Column="3" Style="{StaticResource TinyRoundButton}" Content="✕" Click="OnDeleteTagClick"
-                                        ToolTip="{Binding Path=[Tags_Delete], Source={x:Static loc:Loc.Instance}}"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-
-            <!-- Nova tag: nome + cor + Criar. -->
-            <Border Margin="0,6,0,0" Padding="12" CornerRadius="12" Background="{StaticResource Brush.Surface}">
-                <StackPanel>
-                    <TextBlock Text="{Binding Path=[Tags_NewTagLabel], Source={x:Static loc:Loc.Instance}}"
-                               Foreground="{StaticResource Brush.Muted}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="NewNameTextBox" MaxLength="24" Height="30" VerticalContentAlignment="Center" KeyDown="OnNewNameKeyDown"/>
-                        <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="8,0,0,0" Height="30"
-                                Content="{Binding Path=[Tags_Create], Source={x:Static loc:Loc.Instance}}" Click="OnCreateClick"/>
-                    </Grid>
-                    <ListBox x:Name="NewColorListBox" Style="{StaticResource SwatchListBox}" Margin="0,8,0,0"
-                             ItemsSource="{x:Static vm:TagPalette.Swatches}" ItemTemplate="{StaticResource SwatchTemplate}"
-                             SelectedIndex="0"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding Path=[Tags_NewTagLabel], Source={x:Static loc:Loc.Instance}}"
+                       FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="NewNameTextBox" MaxLength="24" Height="30" VerticalContentAlignment="Center" KeyDown="OnNewNameKeyDown"/>
+                <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="8,0,0,0" Height="30"
+                        Content="{Binding Path=[Tags_Create], Source={x:Static loc:Loc.Instance}}" Click="OnCreateClick"/>
+            </Grid>
+            <ListBox x:Name="NewColorListBox" Style="{StaticResource SwatchListBox}" Margin="0,8,0,0"
+                     ItemsSource="{x:Static vm:TagPalette.Swatches}" ItemTemplate="{StaticResource SwatchTemplate}"
+                     SelectedIndex="0"/>
         </StackPanel>
     </Border>
 </UserControl>

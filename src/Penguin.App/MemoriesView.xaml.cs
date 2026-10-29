@@ -122,16 +122,48 @@ public partial class MemoriesView : UserControl
         e.Handled = true;
     }
 
-    private void OnDeleteSelectionClick(object sender, RoutedEventArgs e) => DeleteSelectionWithConfirmation();
-
-    private void OnClearSelectionClick(object sender, RoutedEventArgs e) => ViewModel.ClearSelection();
-
     private void OnAllTagsClick(object sender, RoutedEventArgs e) => ViewModel.ClearTagFilters();
 
-    /// <summary>"+ Adicionar tag" da barra de seleção: abre o painel de tags (ver TagsPanel) com as screenshots marcadas como alvo.</summary>
-    private void OnAddTagToSelectionClick(object sender, RoutedEventArgs e)
+    /// <summary>"+ Tag": abre o popup de nova tag.</summary>
+    private void OnNewTagClick(object sender, RoutedEventArgs e) =>
+        TagsPanel.ShowPopup((FrameworkElement)sender, ViewModel.TagCatalog);
+
+    /// <summary>
+    /// Chip de tag com screenshots selecionadas: a tag é APLICADA ao grupo (ou
+    /// tirada, se todas já a têm) em vez de virar filtro -- o clique é tratado
+    /// aqui, antes de o botão alternar o filtro. Sem seleção, segue como filtro.
+    /// </summary>
+    private void OnTagChipMouseDown(object sender, MouseButtonEventArgs e)
     {
-        TagsPanel.ShowPopup((FrameworkElement)sender, ViewModel.TagCatalog, () => ViewModel.GetSelectedIds());
+        if (!ViewModel.HasSelection || ((FrameworkElement)sender).DataContext is not TagFilterItem item)
+            return;
+
+        var targets = ViewModel.GetSelectedIds();
+        ViewModel.TagCatalog.SetTag(item.Tag, targets, assigned: !ViewModel.TagCatalog.AllHave(item.Tag, targets));
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Clique em qualquer lugar que não seja uma miniatura, um botão (chips, "+ Tag"...),
+    /// campo de texto, barra de rolagem ou o visualizador desfaz a seleção. É Preview
+    /// (túnel) porque o ScrollViewer pode engolir o clique na subida.
+    /// </summary>
+    private void OnBackgroundMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!ViewModel.HasSelection || ViewModel.IsViewerOpen)
+            return;
+
+        var context = (e.OriginalSource as FrameworkElement)?.DataContext ?? (e.OriginalSource as FrameworkContentElement)?.DataContext;
+        if (context is MemoryScreenshotViewModel)
+            return;
+
+        for (var node = e.OriginalSource as DependencyObject; node is not null; node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Primitives.TextBoxBase or System.Windows.Controls.Primitives.ScrollBar)
+                return;
+        }
+
+        ViewModel.ClearSelection();
     }
 
     private void DeleteSelectionWithConfirmation()

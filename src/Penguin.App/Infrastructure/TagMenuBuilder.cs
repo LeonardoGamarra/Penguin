@@ -11,7 +11,7 @@ namespace Penguin.App.Infrastructure;
 /// Calendário e página do jogo usam o mesmo): uma linha por tag, com um
 /// check quando TODAS as screenshots-alvo já têm aquela tag; clicar liga
 /// (se alguma ainda não tem) ou desliga (se todas já têm) em todas de
-/// uma vez. Termina com "Gerenciar tags..." que abre a janela de edição.
+/// uma vez. Só lista as tags já criadas (criar é pelo botão "+ Tag" das Memórias).
 /// Os itens são refeitos a cada abertura do submenu (SubmenuOpened), então
 /// sempre refletem as tags e as ligações atuais.
 /// </summary>
@@ -46,12 +46,6 @@ public static class TagMenuBuilder
             item.Click += (_, _) => catalog.SetTag(capturedTag, targetScreenshotIds, assigned: !allHave);
             items.Add(item);
         }
-
-        if (catalog.Tags.Count > 0)
-            items.Add(new Separator());
-
-        var manage = new MenuItem { Header = Loc.Instance["Tags_Manage"] };
-        manage.Click += (_, _) => TagsPanel.ShowPopup(null, catalog, () => targetScreenshotIds);
-        items.Add(manage);
     }
+
 }
