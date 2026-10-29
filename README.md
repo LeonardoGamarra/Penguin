@@ -305,7 +305,7 @@ dois. Isso é o que permite trocar/adicionar peças (ex.: um novo
 
 ## Pré-requisitos
 
-0. **.NET 10 SDK**: https://dotnet.microsoft.com/download/dotnet/10.0
+1. **.NET 10 SDK**: https://dotnet.microsoft.com/download/dotnet/10.0
    (escolha o instalador "SDK", não "Runtime").
 2. Confirme a instalação:
 
