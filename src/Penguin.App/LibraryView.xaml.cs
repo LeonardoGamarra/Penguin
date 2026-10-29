@@ -34,6 +34,15 @@ public partial class LibraryView : UserControl
             new CollectionContainer { Collection = viewModel.GamesView },
             AddGameTileViewModel.Instance,
         };
+
+        viewModel.UpdateLibraryViewportWidth(LibraryScrollViewer.ActualWidth);
+    }
+
+    /// <summary>Largura 0 acontece quando a grade está escondida (página de detalhes aberta) — ignora, senão os cards voltariam ao tamanho padrão por um instante ao voltar pra biblioteca.</summary>
+    private void OnLibraryScrollViewerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel && e.NewSize.Width > 0)
+            viewModel.UpdateLibraryViewportWidth(e.NewSize.Width);
     }
 
     private void OnAddManualGame()
