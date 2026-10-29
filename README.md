@@ -218,6 +218,11 @@ da sua jornada pelos jogos.
   "Atualizar" como ícone cuja setinha gira enquanto a biblioteca é
   reescaneada em segundo plano. Memórias, Calendário e Configurações ainda
   estão no visual antigo por dentro (ver próximos passos).
+- ✅ **Favoritar jogos**: estrela no canto do card (aparece com o mouse
+  sobre o card e fica dourada, sempre visível, quando o jogo é favorito),
+  também pelo menu de contexto ("Favoritar"/"Remover dos favoritos"), e
+  filtro "Só favoritos" no popup de filtros. Como ocultar, é preferência
+  sua: um rescan das plataformas não desfaz.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -327,25 +332,21 @@ dotnet test
 Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
 prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Favoritar jogos.** Marcar um jogo como favorito (clique direito e/ou
-   uma estrela no card), com selo de estrela visível na capa e um filtro
-   "só favoritos" no popup de filtros. Pode ser a base pra
-   ordenar favoritos primeiro.
-2. **Ordenação por "jogados recentemente".** Nova opção no seletor de
+1. **Ordenação por "jogados recentemente".** Nova opção no seletor de
    ordenação da biblioteca, usando a data da sessão mais recente de cada
    jogo (já existe nas sessões gravadas, não precisa de dado novo); jogos
    nunca jogados vão pro fim da lista.
-3. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
+2. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
    começou), zerado, abandonado e "com os amigos" (só joga em grupo), mais
    nota e anotações. Serve de filtro no popup do item 1.
-4. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
+3. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
    sem precisar escrever nada, e tags (com cor própria) pra
    organizar/filtrar por tema (ex.: "boss fight", "paisagem", "bug
    engraçado") tanto na galeria de Memórias quanto em "Lembranças do
    dia(s)/mês(es)" no Calendário. O Ctrl+clique que já existe serve pra
    associar várias de uma vez.
-5. **Exportar/importar o histórico + backup automático do `penguin.db`.**
+4. **Exportar/importar o histórico + backup automático do `penguin.db`.**
    Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
    marcações (oculto/desinstalado), sem as screenshots; importa pra levar
    o histórico entre máquinas. O `Game.Id` é gerado por máquina, então o
@@ -353,12 +354,12 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
    manuais, por nome), e importar duas vezes não pode duplicar sessões
    (desduplicar por jogo + início + fim). Backup automático: poucas
    cópias rotativas do banco, na mesma etapa.
-6. **Importar horas antigas da Steam**, pra história não começar do zero:
+5. **Importar horas antigas da Steam**, pra história não começar do zero:
    ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-7. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
+6. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
    página de cada jogo, uma imagem do jogo bem borrada. A imagem deve ser
    pré-borrada uma vez e guardada em cache (como as miniaturas), não
    `BlurEffect` ao vivo, que é pesado em áreas grandes e o app fica o dia

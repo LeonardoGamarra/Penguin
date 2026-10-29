@@ -60,6 +60,13 @@ public class Game
     public bool IsUninstalled { get; set; }
 
     /// <summary>
+    /// Marcado pelo usuário como favorito -- selo de estrela no card e
+    /// filtro "só favoritos". Preferência pura, igual IsHidden: um rescan
+    /// das plataformas (Upsert) nunca desfaz.
+    /// </summary>
+    public bool IsFavorite { get; set; }
+
+    /// <summary>
     /// Descrição da Steam Store, cacheada localmente na primeira busca —
     /// null quando nunca foi buscada OU quando foi buscada e não achou
     /// nada (ver DescriptionFetchedAt pra diferenciar os dois casos).

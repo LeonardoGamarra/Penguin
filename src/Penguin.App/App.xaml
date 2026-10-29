@@ -133,6 +133,8 @@
         <SolidColorBrush x:Key="Brush.AccentSoft" Color="#2E3B82F6"/>
         <CornerRadius x:Key="Radius.Card">14</CornerRadius>
         <CornerRadius x:Key="Radius.Control">12</CornerRadius>
+        <SolidColorBrush x:Key="Brush.Star" Color="#FFC94D"/>
+        <Geometry x:Key="Geo.Star">M12,3 L14.8,8.7 L21,9.6 L16.5,14 L17.6,20.2 L12,17.2 L6.4,20.2 L7.5,14 L3,9.6 L9.2,8.7 Z</Geometry>
         <app:HalfCornerRadiusConverter x:Key="HalfRadius"/>
 
         <!-- Ícones: todos desenhados numa área de 24x24 (o retângulo

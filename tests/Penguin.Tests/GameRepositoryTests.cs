@@ -320,6 +320,28 @@ public class GameRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void SetFavorite_PersistsTogglesBackAndSurvivesRescan()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" };
+        repo.Upsert(game);
+        Assert.False(repo.GetById(game.Id)!.IsFavorite);
+
+        repo.SetFavorite(game.Id, isFavorite: true);
+        Assert.True(repo.GetById(game.Id)!.IsFavorite);
+        Assert.True(repo.GetAll().Single().IsFavorite);
+
+        // Preferência do usuário (como IsHidden): um rescan não desfaz.
+        repo.Upsert(new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1234" });
+        Assert.True(repo.GetAll().Single().IsFavorite);
+
+        repo.SetFavorite(game.Id, isFavorite: false);
+        Assert.False(repo.GetById(game.Id)!.IsFavorite);
+    }
+
+    [Fact]
     public void SetUninstalled_PersistsAndTogglesBack()
     {
         DatabaseInitializer.Initialize(ConnectionString);

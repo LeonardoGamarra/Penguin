@@ -39,7 +39,15 @@ public class GameViewModel : ObservableObject
     {
         RaisePropertyChanged(nameof(ToggleHiddenMenuText));
         RaisePropertyChanged(nameof(ToggleUninstalledMenuText));
+        RaisePropertyChanged(nameof(ToggleFavoriteMenuText));
         RaisePropertyChanged(nameof(AutoScreenshotToggleText));
+    }
+
+    /// <summary>Notifica IsFavorite/ToggleFavoriteMenuText depois que MainViewModel.ToggleFavorite muda Game.IsFavorite por fora (Game não é INotifyPropertyChanged).</summary>
+    public void RefreshFavoriteState()
+    {
+        RaisePropertyChanged(nameof(IsFavorite));
+        RaisePropertyChanged(nameof(ToggleFavoriteMenuText));
     }
 
     /// <summary>
@@ -83,6 +91,11 @@ public class GameViewModel : ObservableObject
 
     /// <summary>Texto do item de menu que alterna "desinstalado" — muda de sentido conforme o estado atual.</summary>
     public string ToggleUninstalledMenuText => Loc.Instance[IsUninstalled ? "Game_MarkInstalled" : "Game_MarkUninstalled"];
+
+    public bool IsFavorite => Game.IsFavorite;
+
+    /// <summary>Texto do item de menu que alterna favorito — muda de sentido conforme o estado atual.</summary>
+    public string ToggleFavoriteMenuText => Loc.Instance[IsFavorite ? "Game_RemoveFavorite" : "Game_AddFavorite"];
 
     public bool AutoScreenshotEnabled => Game.AutoScreenshotEnabled;
     public string? AutoScreenshotDisabledReason => Game.AutoScreenshotDisabledReason;
