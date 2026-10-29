@@ -80,7 +80,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name, is_uninstalled, is_favorite FROM games ORDER BY name;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name, is_uninstalled, is_favorite, status FROM games ORDER BY name;";
 
         using var reader = command.ExecuteReader();
         var games = new List<Game>();
@@ -96,7 +96,7 @@ public class GameRepository : IGameRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name, is_uninstalled, is_favorite FROM games WHERE id = $id;";
+        command.CommandText = "SELECT id, name, platform, platform_game_id, executable_path, process_name, cover_image_path, installed_at, is_hidden, description, description_fetched_at, cover_art_checked_at, description_language, auto_screenshot_enabled, auto_screenshot_disabled_reason, auto_screenshot_stale_warning, executable_path_overridden, nvidia_screenshot_folder_name, is_uninstalled, is_favorite, status FROM games WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString());
 
         using var reader = command.ExecuteReader();
@@ -210,6 +210,19 @@ public class GameRepository : IGameRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetStatus(Guid id, GameStatus status)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE games SET status = $status WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$status", (int)status);
+
+        command.ExecuteNonQuery();
+    }
+
     public void SetFavorite(Guid id, bool isFavorite)
     {
         using var connection = new SqliteConnection(_connectionString);
@@ -271,5 +284,6 @@ public class GameRepository : IGameRepository
         NvidiaScreenshotFolderName = reader.IsDBNull(17) ? null : reader.GetString(17),
         IsUninstalled = reader.GetInt64(18) != 0,
         IsFavorite = reader.GetInt64(19) != 0,
+        Status = (GameStatus)reader.GetInt64(20),
     };
 }

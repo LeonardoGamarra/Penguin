@@ -117,6 +117,34 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
     public string PlatformLabel => Loc.Instance.Format("Detail_PlatformFormat", Game.Platform);
 
+    private readonly Action<GameStatus> _setStatus;
+    private IReadOnlyList<GameStatusItem> _statusOptions;
+
+    /// <summary>Opções dos chips de status da página (a primeira, "sem status", limpa) -- refeitas na troca de idioma, pra os rótulos acompanharem.</summary>
+    public IReadOnlyList<GameStatusItem> StatusOptions
+    {
+        get => _statusOptions;
+        private set => SetField(ref _statusOptions, value);
+    }
+
+    /// <summary>
+    /// Status atual do jogo como item da lista. O setter é só um
+    /// repasse pro MainViewModel (que grava e atualiza o mesmo
+    /// GameViewModel); quando o status muda por fora (ex.: pelo menu de
+    /// contexto da grade), _gamePropertyChangedHandler avisa a lista.
+    /// Ignora nulo: o ListBox empurra nulo quando a lista de opções é
+    /// trocada (idioma), e isso não é uma escolha do usuário.
+    /// </summary>
+    public GameStatusItem? SelectedStatus
+    {
+        get => StatusOptions.FirstOrDefault(o => o.Status == Game.Status);
+        set
+        {
+            if (value is not null)
+                _setStatus(value.Status);
+        }
+    }
+
     /// <summary>
     /// Texto do botão que liga/desliga "modo desinstalado" -- substitui o
     /// antigo botão "Remover" nesta página (remover de verdade só fica
@@ -234,6 +262,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         IGameRepository gameRepository,
         Action launch,
         Action toggleUninstalled,
+        Action<GameStatus> setStatus,
         Action back)
     {
         Game = game;
@@ -251,6 +280,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
                 RaisePropertyChanged(nameof(AutoScreenshotStatusText));
             else if (e.PropertyName == nameof(GameViewModel.IsUninstalled))
                 RaisePropertyChanged(nameof(ToggleUninstalledButtonText));
+            else if (e.PropertyName == nameof(GameViewModel.Status))
+                RaisePropertyChanged(nameof(SelectedStatus));
         };
         Game.PropertyChanged += _gamePropertyChangedHandler;
 
@@ -275,6 +306,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
         LaunchCommand = new RelayCommand(launch);
         ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
+        _setStatus = setStatus;
+        _statusOptions = GameStatusDisplay.BuildOptions();
         BackCommand = new RelayCommand(back);
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());
         ToggleAutoScreenshotCommand = new RelayCommand(ToggleAutoScreenshot);
@@ -315,6 +348,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             RaisePropertyChanged(nameof(CampaignButtonText));
             RaisePropertyChanged(nameof(PlatformLabel));
             PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
+            StatusOptions = GameStatusDisplay.BuildOptions();
+            RaisePropertyChanged(nameof(SelectedStatus));
         };
         Loc.Instance.LanguageChanged += _languageChangedHandler;
     }

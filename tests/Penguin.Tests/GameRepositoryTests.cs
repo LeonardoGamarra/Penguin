@@ -320,6 +320,29 @@ public class GameRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void SetStatus_PersistsEveryValue_DefaultsToNone_AndSurvivesRescan()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var repo = new GameRepository(ConnectionString);
+
+        var game = new Game { Name = "Golf With Your Friends", Platform = Platform.Steam, PlatformGameId = "431240" };
+        repo.Upsert(game);
+        Assert.Equal(GameStatus.None, repo.GetById(game.Id)!.Status);
+
+        foreach (var status in Enum.GetValues<GameStatus>())
+        {
+            repo.SetStatus(game.Id, status);
+            Assert.Equal(status, repo.GetById(game.Id)!.Status);
+            Assert.Equal(status, repo.GetAll().Single().Status);
+        }
+
+        // Preferência do usuário (como IsHidden/IsFavorite): um rescan não desfaz.
+        repo.SetStatus(game.Id, GameStatus.WithFriends);
+        repo.Upsert(new Game { Name = "Golf With Your Friends", Platform = Platform.Steam, PlatformGameId = "431240" });
+        Assert.Equal(GameStatus.WithFriends, repo.GetAll().Single().Status);
+    }
+
+    [Fact]
     public void SetFavorite_PersistsTogglesBackAndSurvivesRescan()
     {
         DatabaseInitializer.Initialize(ConnectionString);

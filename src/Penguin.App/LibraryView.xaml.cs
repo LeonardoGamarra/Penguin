@@ -202,6 +202,22 @@ public partial class LibraryView : UserControl
             ViewModel.ToggleFavoriteCommand.Execute(gameViewModel);
     }
 
+    /// <summary>Marca com check o item do status atual do jogo cada vez que o submenu abre.</summary>
+    private void OnStatusMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem parent || parent.DataContext is not GameViewModel gameViewModel)
+            return;
+
+        foreach (var item in parent.Items.OfType<MenuItem>())
+            item.IsChecked = item.Tag is Penguin.Core.Entities.GameStatus status && status == gameViewModel.Status;
+    }
+
+    private void OnSetStatusClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: Penguin.Core.Entities.GameStatus status } item && item.DataContext is GameViewModel gameViewModel)
+            ViewModel.SetStatus(gameViewModel, status);
+    }
+
     private void OnToggleUninstalledClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is GameViewModel gameViewModel)

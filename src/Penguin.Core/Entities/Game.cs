@@ -67,6 +67,12 @@ public class Game
     public bool IsFavorite { get; set; }
 
     /// <summary>
+    /// Status marcado pelo usuário (jogando, backlog, zerado...) --
+    /// preferência pura, como IsFavorite: um rescan nunca desfaz.
+    /// </summary>
+    public GameStatus Status { get; set; }
+
+    /// <summary>
     /// Descrição da Steam Store, cacheada localmente na primeira busca —
     /// null quando nunca foi buscada OU quando foi buscada e não achou
     /// nada (ver DescriptionFetchedAt pra diferenciar os dois casos).
