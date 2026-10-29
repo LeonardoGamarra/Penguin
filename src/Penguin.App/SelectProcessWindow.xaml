@@ -46,7 +46,12 @@
                    Text="{Binding Path=[SelectProcess_NoneFound], Source={x:Static loc:Loc.Instance}}"
                    Opacity="0.6" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed"/>
 
+        <!-- Scroll horizontal desligado e itens esticados na largura: sem
+             isso o item mede só o tamanho do conteúdo, o corte com
+             reticências do caminho nunca dispara e aparece uma barra
+             horizontal. -->
         <ListBox Grid.Row="3" x:Name="ProcessListBox" Background="#2D2D30" BorderThickness="1" BorderBrush="#444"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                   MouseDoubleClick="OnListBoxDoubleClick">
             <!-- Sem isso, o estilo padrão do ListBoxItem pinta o texto de
                  preto ao passar o mouse/selecionar (SystemColors.*), o que
@@ -56,6 +61,7 @@
                 <Style TargetType="ListBoxItem">
                     <Setter Property="Foreground" Value="#DDDDDD"/>
                     <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Style.Triggers>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Background" Value="#3D3D40"/>

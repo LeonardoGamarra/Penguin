@@ -214,7 +214,7 @@
                           Margin="12,0,0,0" VerticalAlignment="Center" Foreground="#DDDDDD"/>
             </StackPanel>
 
-            <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto" SizeChanged="OnLibraryScrollViewerSizeChanged">
                 <!-- ItemsSource é montado no code-behind (ver LibraryView.xaml.cs)
                      em vez de aqui via CompositeCollection/CollectionContainer:
                      CollectionContainer não é FrameworkElement, então não herda

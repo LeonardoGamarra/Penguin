@@ -231,7 +231,7 @@ public class MainViewModel : ObservableObject
         set
         {
             SetField(ref _selectedGamesPerRow, value);
-            TileWidth = value.TileWidth;
+            RecalculateTileWidth();
         }
     }
 
@@ -241,6 +241,18 @@ public class MainViewModel : ObservableObject
         get => _tileWidth;
         private set => SetField(ref _tileWidth, value);
     }
+
+    private double _libraryViewportWidth;
+
+    /// <summary>Chamado pela LibraryView sempre que a área da grade muda de largura (janela redimensionada, maximizada, outra resolução) — a largura do card acompanha.</summary>
+    public void UpdateLibraryViewportWidth(double width)
+    {
+        _libraryViewportWidth = width;
+        RecalculateTileWidth();
+    }
+
+    private void RecalculateTileWidth() =>
+        TileWidth = GamesPerRowOption.CalculateTileWidth(_libraryViewportWidth, SelectedGamesPerRow.Columns);
 
     private string _statusMessage = Loc.Instance["Status_Ready"];
     public string StatusMessage
@@ -548,7 +560,7 @@ public class MainViewModel : ObservableObject
         }
         _selectedPlatformFilter = PlatformFilterOptions[0];
         _selectedSortOption = SortOptions[0];
-        _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha, 228px
+        _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha
         // Sem valor salvo (nunca configurado) ou opção que não existe mais
         // (ex.: settings.json de uma versão anterior) cai no padrão de
         // sempre, 10 min -- direto no campo (não pelo setter público) pra
@@ -630,16 +642,16 @@ public class MainViewModel : ObservableObject
         };
         _selectedPlatformFilter = PlatformFilterOptions.First(o => o.Value == previousPlatform);
 
-        var previousTileWidth = _selectedGamesPerRow?.TileWidth;
+        var previousColumns = _selectedGamesPerRow?.Columns;
         GamesPerRowOptions = new[]
         {
-            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 4), 350),
-            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 5), 275),
-            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 6), 228),
-            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 7), 193),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 4), 4),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 5), 5),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 6), 6),
+            new GamesPerRowOption(Loc.Instance.Format("PerRowFormat", 7), 7),
         };
-        if (previousTileWidth is { } tileWidth)
-            _selectedGamesPerRow = GamesPerRowOptions.First(o => o.TileWidth == tileWidth);
+        if (previousColumns is { } columns)
+            _selectedGamesPerRow = GamesPerRowOptions.First(o => o.Columns == columns);
 
         var previousCaptureMode = _selectedScreenshotCaptureMode?.Mode;
         ScreenshotCaptureModeOptions = new[]
