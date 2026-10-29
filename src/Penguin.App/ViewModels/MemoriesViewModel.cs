@@ -253,6 +253,30 @@ public class MemoriesViewModel : ObservableObject
             screenshot.IsSelected = false;
     }
 
+    private bool _isDeleteMode;
+    /// <summary>Modo "apagar tag": enquanto ligado, clicar numa tag a apaga (em vez de filtrar/aplicar). Esc, clicar de novo no botão ou fora cancela.</summary>
+    public bool IsDeleteMode
+    {
+        get => _isDeleteMode;
+        set
+        {
+            if (_isDeleteMode == value)
+                return;
+
+            SetField(ref _isDeleteMode, value);
+            RaisePropertyChanged(nameof(DeleteModeLabel));
+        }
+    }
+
+    public string DeleteModeLabel => Loc.Instance[IsDeleteMode ? "Memories_DeleteTagCancel" : "Memories_DeleteTag"];
+
+    /// <summary>Apaga a tag (e as ligações dela) e sai do modo apagar.</summary>
+    public void DeleteTag(TagFilterItem item)
+    {
+        IsDeleteMode = false;
+        _tagCatalog.Delete(item.Tag);
+    }
+
     /// <summary>True enquanto nenhum filtro de tag está ligado -- é o chip "Todas" aceso.</summary>
     public bool AllTagsActive => !HasActiveTagFilter;
 

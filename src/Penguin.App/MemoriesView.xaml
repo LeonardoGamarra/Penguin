@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Penguin.App.ViewModels"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
-             KeyDown="OnMemoriesViewKeyDown">
+             Focusable="True" KeyDown="OnMemoriesViewKeyDown">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 
@@ -155,6 +155,8 @@
             <!-- Filtro por tags: "Todas" + um chip por tag (ligar mostra só as
                  screenshots que têm alguma das tags ligadas) + "+ Tag" (nova tag) na ponta direita. Com screenshots marcadas, clicar numa tag aplica nelas em vez de filtrar. -->
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Button x:Name="DeleteTagButton" DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource DangerPillButton}" Margin="8,0,0,6"
+                        Content="{Binding DeleteModeLabel}" Click="OnDeleteTagModeClick"/>
                 <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource PillButton}" Margin="12,0,0,6"
                         Content="{Binding Path=[Memories_AddTag], Source={x:Static loc:Loc.Instance}}" Click="OnNewTagClick"/>
                 <Button DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource AllChip}"
@@ -168,10 +170,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:TagFilterItem}">
-                            <ToggleButton Style="{StaticResource TagFilterChip}" IsChecked="{Binding IsActive}" PreviewMouseLeftButtonDown="OnTagChipMouseDown">
+                            <ToggleButton Style="{StaticResource TagFilterChip}" IsChecked="{Binding IsActive}" PreviewMouseLeftButtonDown="OnTagChipMouseDown" PreviewMouseDown="OnTagChipAnyMouseDown">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="8" Height="8" Fill="{Binding Tag.Brush}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding Tag.Name}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="✕" Margin="8,0,0,0" FontSize="11" FontWeight="Bold" Foreground="#FF8A8E" VerticalAlignment="Center"
+                                               Visibility="{Binding DataContext.IsDeleteMode, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}"/>
                                 </StackPanel>
                             </ToggleButton>
                         </DataTemplate>
