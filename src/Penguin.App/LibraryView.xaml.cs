@@ -196,6 +196,12 @@ public partial class LibraryView : UserControl
             ViewModel.ToggleHiddenCommand.Execute(gameViewModel);
     }
 
+    private void OnToggleFavoriteClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is GameViewModel gameViewModel)
+            ViewModel.ToggleFavoriteCommand.Execute(gameViewModel);
+    }
+
     private void OnToggleUninstalledClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is GameViewModel gameViewModel)

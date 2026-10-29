@@ -96,6 +96,7 @@
                         <MenuItem Header="{Binding Path=[Menu_EditNvidiaScreenshotFolder], Source={x:Static loc:Loc.Instance}}" Click="OnEditNvidiaScreenshotFolderClick"/>
                         <MenuItem Header="{Binding Path=[Menu_Rename], Source={x:Static loc:Loc.Instance}}" Click="OnRenameGameClick"
                                   Visibility="{Binding IsManual, Converter={StaticResource BoolToVisibility}}"/>
+                        <MenuItem Header="{Binding ToggleFavoriteMenuText}" Click="OnToggleFavoriteClick"/>
                         <MenuItem Header="{Binding ToggleHiddenMenuText}" Click="OnToggleHiddenClick"/>
                         <MenuItem Header="{Binding ToggleUninstalledMenuText}" Click="OnToggleUninstalledClick"/>
                         <Separator/>
@@ -123,18 +124,18 @@
                                    VerticalAlignment="Bottom" Margin="8" TextTrimming="CharacterEllipsis"/>
                     </Border>
 
-                    <Border Background="#DD2ECC71" CornerRadius="4" Padding="6,2" Margin="6"
-                            HorizontalAlignment="Right" VerticalAlignment="Top"
-                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding Path=[Library_Running], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="White" FontWeight="Bold"/>
-                    </Border>
-
-                    <!-- Só aparecem quando "Mostrar ocultos"/"Mostrar
-                         desinstalados" está ligado (senão o jogo nem chega
-                         a entrar na grade filtrada). Empilhados (não dois
-                         Border independentes) pro raro caso de um jogo
-                         estar oculto E desinstalado ao mesmo tempo. -->
+                    <!-- Selos do canto esquerdo, empilhados (não Border
+                         independentes) pro raro caso de mais de um ao
+                         mesmo tempo: "Rodando" sempre que o jogo está
+                         aberto; "Oculto"/"Desinstalado" só aparecem quando
+                         "Mostrar ocultos"/"Mostrar desinstalados" está
+                         ligado (senão o jogo nem chega a entrar na grade
+                         filtrada). -->
                     <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                        <Border Background="#DD2ECC71" CornerRadius="4" Padding="6,2" Margin="0,0,0,4"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding Path=[Library_Running], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="White" FontWeight="Bold"/>
+                        </Border>
                         <Border Background="#CC000000" CornerRadius="4" Padding="6,2" Margin="0,0,0,4"
                                 Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="{Binding Path=[Library_Hidden], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="#CCCCCC" FontWeight="Bold"/>
@@ -144,6 +145,46 @@
                             <TextBlock Text="{Binding Path=[Library_UninstalledBadge], Source={x:Static loc:Loc.Instance}}" FontSize="10" Foreground="White" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
+
+                    <!-- Estrela de favorito, canto superior direito: sempre
+                         visível (dourada) quando o jogo é favorito; senão
+                         só aparece, só o contorno, com o mouse sobre o
+                         card. É um Button de verdade pra o clique nele não
+                         abrir a página do jogo (o clique do card é um
+                         MouseBinding no Border). -->
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="28" Height="28"
+                            Cursor="Hand" Click="OnToggleFavoriteClick"
+                            ToolTip="{Binding ToggleFavoriteMenuText}">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Opacity" Value="0"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border CornerRadius="14" Background="#99000000">
+                                                <Path x:Name="Star" Data="{StaticResource Geo.Star}" Width="15" Height="15" Stretch="Uniform"
+                                                      Stroke="{StaticResource Brush.Star}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                                      Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                    <Setter TargetName="Star" Property="Fill" Value="{StaticResource Brush.Star}"/>
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                        <Setter Property="Opacity" Value="1"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                        <Setter Property="Opacity" Value="1"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </Grid>
 
                 <Border.Triggers>
@@ -278,6 +319,9 @@
 
                                 <TextBlock Text="{Binding Path=[Filter_Show], Source={x:Static loc:Loc.Instance}}"
                                            Style="{StaticResource FilterSectionTitle}"/>
+                                <CheckBox Style="{StaticResource SwitchCheckBox}"
+                                          Content="{Binding Path=[Filter_OnlyFavorites], Source={x:Static loc:Loc.Instance}}"
+                                          IsChecked="{Binding ShowOnlyFavorites}"/>
                                 <CheckBox Style="{StaticResource SwitchCheckBox}"
                                           Content="{Binding Path=[Filter_ShowHidden], Source={x:Static loc:Loc.Instance}}"
                                           IsChecked="{Binding ShowHiddenGames}"/>

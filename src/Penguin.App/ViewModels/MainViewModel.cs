@@ -59,6 +59,7 @@ public class MainViewModel : ObservableObject
     public RelayCommand FetchMissingCoverArtCommand { get; }
     public RelayCommand<GameViewModel> ToggleHiddenCommand { get; }
     public RelayCommand<GameViewModel> ToggleUninstalledCommand { get; }
+    public RelayCommand<GameViewModel> ToggleFavoriteCommand { get; }
 
     /// <summary>
     /// Repassado do GameDetailViewModel aberto no momento — o Calendário
@@ -211,6 +212,20 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    private bool _showOnlyFavorites;
+
+    /// <summary>Filtro "só favoritos" -- ao contrário de ocultos/desinstalados (que ACRESCENTAM jogos à lista), este ESCONDE os que não são favoritos.</summary>
+    public bool ShowOnlyFavorites
+    {
+        get => _showOnlyFavorites;
+        set
+        {
+            SetField(ref _showOnlyFavorites, value);
+            NotifyFilterCountChanged();
+            GamesView.Refresh();
+        }
+    }
+
     /// <summary>
     /// Quantos filtros que realmente escondem jogos estão ligados --
     /// plataforma diferente de "Todas", mostrar ocultos, mostrar
@@ -220,7 +235,8 @@ public class MainViewModel : ObservableObject
     public int ActiveFilterCount =>
         (SelectedPlatformFilter?.Value is not null ? 1 : 0)
         + (ShowHiddenGames ? 1 : 0)
-        + (ShowUninstalledGames ? 1 : 0);
+        + (ShowUninstalledGames ? 1 : 0)
+        + (ShowOnlyFavorites ? 1 : 0);
 
     public bool HasActiveFilters => ActiveFilterCount > 0;
 
@@ -238,12 +254,13 @@ public class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(ActiveFilterSummary));
     }
 
-    /// <summary>Volta plataforma/ocultos/desinstalados ao padrão -- não mexe na busca, na ordenação nem nos jogos por linha.</summary>
+    /// <summary>Volta plataforma/ocultos/desinstalados/favoritos ao padrão -- não mexe na busca, na ordenação nem nos jogos por linha.</summary>
     private void ClearFilters()
     {
         SelectedPlatformFilter = PlatformFilterOptions[0];
         ShowHiddenGames = false;
         ShowUninstalledGames = false;
+        ShowOnlyFavorites = false;
     }
 
     private bool _isRefreshingLibrary;
@@ -581,6 +598,7 @@ public class MainViewModel : ObservableObject
         FetchMissingCoverArtCommand = new RelayCommand(() => FetchMissingCoverArt(forceRetry: true));
         ToggleHiddenCommand = new RelayCommand<GameViewModel>(ToggleHidden);
         ToggleUninstalledCommand = new RelayCommand<GameViewModel>(ToggleUninstalled);
+        ToggleFavoriteCommand = new RelayCommand<GameViewModel>(ToggleFavorite);
 
         var loadedSettings = _settingsStore.Load();
         _steamGridDbApiKey = loadedSettings.SteamGridDbApiKey ?? string.Empty;
@@ -733,6 +751,9 @@ public class MainViewModel : ObservableObject
             return false;
 
         if (game.IsUninstalled && !ShowUninstalledGames)
+            return false;
+
+        if (ShowOnlyFavorites && !game.IsFavorite)
             return false;
 
         if (_selectedPlatformFilter?.Value is { } platform && game.Game.Platform != platform)
@@ -1222,6 +1243,28 @@ public class MainViewModel : ObservableObject
     /// remover. Um rescan que reencontra o jogo instalado desmarca isso
     /// sozinho (ver GameRepository.Upsert).
     /// </summary>
+    /// <summary>
+    /// Favorita/desfavorita um jogo. Atualiza o mesmo objeto (não
+    /// LoadFromDatabase) pelo mesmo motivo de ToggleUninstalled; sem
+    /// confirmação nem mensagem de status longa -- é reversível com um
+    /// clique, e a própria estrela no card já mostra o resultado.
+    /// </summary>
+    public void ToggleFavorite(GameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null) return;
+
+        var favorite = !gameViewModel.IsFavorite;
+        _gameRepository.SetFavorite(gameViewModel.Game.Id, favorite);
+
+        gameViewModel.Game.IsFavorite = favorite;
+        gameViewModel.RefreshFavoriteState();
+        GamesView.Refresh();
+
+        StatusMessage = favorite
+            ? Loc.Instance.Format("Status_GameFavoritedFormat", gameViewModel.Name)
+            : Loc.Instance.Format("Status_GameUnfavoritedFormat", gameViewModel.Name);
+    }
+
     public void ToggleUninstalled(GameViewModel? gameViewModel)
     {
         if (gameViewModel is null) return;
