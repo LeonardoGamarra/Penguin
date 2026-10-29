@@ -209,6 +209,15 @@ da sua jornada pelos jogos.
   do executável encontrado é salvo como correção manual (mesmo mecanismo
   de "Alterar executável...") e passa a ser usado pra detectar sessões
   daquele jogo dali em diante.
+- ✅ **Base visual nova e barra superior da biblioteca**: paleta, raios e
+  estilos centralizados no `App.xaml` (botões e busca em pílula, chips,
+  interruptores, ícones); barra lateral com ícones e item ativo em pílula;
+  busca com "Buscar..." dentro, botão de filtros (com selo da quantidade de
+  filtros ativos) que abre um popup com plataforma, ordenação, jogos por
+  linha (a largura do card se adapta à janela) e ocultos/desinstalados, e
+  "Atualizar" como ícone cuja setinha gira enquanto a biblioteca é
+  reescaneada em segundo plano. Memórias, Calendário e Configurações ainda
+  estão no visual antigo por dentro (ver próximos passos).
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -315,37 +324,28 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-Na ordem sugerida (base visual primeiro, pra as funcionalidades com tela já
-nascerem no visual novo; o acabamento pesado fica por último):
+Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
+prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Base visual + barra superior da biblioteca.** Centralizar cores, raio
-   das bordas e estilos de botão/caixa de texto/combo em um só lugar
-   (`App.xaml`) e, já no estilo novo: "Atualizar biblioteca" vira um ícone
-   (setinha girando enquanto atualiza) no canto superior direito; a busca
-   vira uma caixa só com "Buscar..." dentro (hoje o rótulo fica ao lado e
-   a caixa é pequena); e todos os filtros além da busca (plataforma,
-   ordenação, jogos por linha, mostrar ocultos/desinstalados) vão pra um
-   popup aberto por um botão à esquerda do atualizar, com um indicador no
-   botão quando houver filtro ativo.
-2. **Favoritar jogos.** Marcar um jogo como favorito (clique direito e/ou
+1. **Favoritar jogos.** Marcar um jogo como favorito (clique direito e/ou
    uma estrela no card), com selo de estrela visível na capa e um filtro
-   "só favoritos" no popup de filtros do item 1. Pode ser a base pra
+   "só favoritos" no popup de filtros. Pode ser a base pra
    ordenar favoritos primeiro.
-3. **Ordenação por "jogados recentemente".** Nova opção no seletor de
+2. **Ordenação por "jogados recentemente".** Nova opção no seletor de
    ordenação da biblioteca, usando a data da sessão mais recente de cada
    jogo (já existe nas sessões gravadas, não precisa de dado novo); jogos
    nunca jogados vão pro fim da lista.
-4. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
+3. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
    começou), zerado, abandonado e "com os amigos" (só joga em grupo), mais
    nota e anotações. Serve de filtro no popup do item 1.
-5. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
+4. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
    sem precisar escrever nada, e tags (com cor própria) pra
    organizar/filtrar por tema (ex.: "boss fight", "paisagem", "bug
    engraçado") tanto na galeria de Memórias quanto em "Lembranças do
    dia(s)/mês(es)" no Calendário. O Ctrl+clique que já existe serve pra
    associar várias de uma vez.
-6. **Exportar/importar o histórico + backup automático do `penguin.db`.**
+5. **Exportar/importar o histórico + backup automático do `penguin.db`.**
    Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
    marcações (oculto/desinstalado), sem as screenshots; importa pra levar
    o histórico entre máquinas. O `Game.Id` é gerado por máquina, então o
@@ -353,12 +353,12 @@ nascerem no visual novo; o acabamento pesado fica por último):
    manuais, por nome), e importar duas vezes não pode duplicar sessões
    (desduplicar por jogo + início + fim). Backup automático: poucas
    cópias rotativas do banco, na mesma etapa.
-7. **Importar horas antigas da Steam**, pra história não começar do zero:
+6. **Importar horas antigas da Steam**, pra história não começar do zero:
    ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-8. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
+7. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
    página de cada jogo, uma imagem do jogo bem borrada. A imagem deve ser
    pré-borrada uma vez e guardada em cache (como as miniaturas), não
    `BlurEffect` ao vivo, que é pesado em áreas grandes e o app fica o dia
