@@ -473,19 +473,53 @@
                                         <TextBlock Text="{Binding PlaytimeLabel}"
                                                     FontSize="17" Margin="0,6,0,0" Foreground="#CCCCCC"/>
 
-                                        <!-- Status do jogo: chips de escolha única; o primeiro
-                                             ("sem status") limpa. Mesmo estilo dos chips do popup
-                                             de filtros da biblioteca. -->
-                                        <TextBlock Text="{Binding Path=[Detail_Status], Source={x:Static loc:Loc.Instance}}"
-                                                   Foreground="{StaticResource Brush.Muted}" FontSize="11" FontWeight="SemiBold" Margin="0,18,0,8"/>
-                                        <ListBox Style="{StaticResource ChipListBox}" ItemsSource="{Binding StatusOptions}"
-                                                 SelectedItem="{Binding SelectedStatus}">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Label}"/>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
+                                        <!-- Status do jogo: uma pílula com o status atual (ponto
+                                             colorido + texto, ou "Definir status") que abre um
+                                             popup com as opções. Ocupa uma linha só, em vez de
+                                             empurrar o Jogar pra baixo com uma fileira de chips.
+                                             Com o popup aberto o botão fica sem hit-test: o clique
+                                             nele vira um clique "fora" e fecha o popup, em vez de
+                                             fechar e reabrir na hora (StaysOpen=False). -->
+                                        <Grid HorizontalAlignment="Left" Margin="0,18,0,0">
+                                            <ToggleButton x:Name="DetailStatusButton"
+                                                          IsChecked="{Binding IsOpen, ElementName=DetailStatusPopup, Mode=TwoWay}">
+                                                <ToggleButton.Style>
+                                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource PillToggleButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOpen, ElementName=DetailStatusPopup}" Value="True">
+                                                                <Setter Property="IsHitTestVisible" Value="False"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ToggleButton.Style>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="10" Height="10" Fill="{Binding Game.StatusBrush}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding StatusPillText}" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                                    <Path Data="M0,0 L4,4 L8,0" Stroke="#AAAAAA" StrokeThickness="1.6" Margin="10,2,0,0"
+                                                          VerticalAlignment="Center" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <Popup x:Name="DetailStatusPopup" PlacementTarget="{Binding ElementName=DetailStatusButton}"
+                                                   Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                                                <Border Width="230" Margin="12" Padding="8" CornerRadius="16"
+                                                        Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                                    <Border.Effect>
+                                                        <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
+                                                    </Border.Effect>
+                                                    <ListBox Style="{StaticResource MenuListBox}" ItemsSource="{Binding StatusOptions}"
+                                                             SelectedItem="{Binding SelectedStatus}" SelectionChanged="OnDetailStatusSelectionChanged">
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Ellipse Width="10" Height="10" Fill="{Binding Brush}" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="{Binding Label}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </Border>
+                                            </Popup>
+                                        </Grid>
 
                                         <!-- Aviso vem ANTES do botão que ele descreve ("clique abaixo
                                              pra jogar de novo" só faz sentido apontando pra baixo). -->

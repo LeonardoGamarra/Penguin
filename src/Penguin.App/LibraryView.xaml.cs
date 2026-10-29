@@ -202,6 +202,23 @@ public partial class LibraryView : UserControl
             ViewModel.ToggleFavoriteCommand.Execute(gameViewModel);
     }
 
+    /// <summary>Fecha o popup de status da página do jogo assim que o usuário escolhe uma opção -- sobe a árvore lógica até achar o Popup (o filho de um Popup tem ele como Parent).</summary>
+    private void OnDetailStatusSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Só reage a escolha do usuário (clique); mudanças vindas do código
+        // (ex.: status trocado pelo menu de contexto da grade) acontecem
+        // com o popup fechado.
+        if (e.AddedItems.Count == 0)
+            return;
+
+        DependencyObject? current = sender as DependencyObject;
+        while (current is not null and not System.Windows.Controls.Primitives.Popup)
+            current = LogicalTreeHelper.GetParent(current);
+
+        if (current is System.Windows.Controls.Primitives.Popup popup)
+            popup.IsOpen = false;
+    }
+
     /// <summary>Marca com check o item do status atual do jogo cada vez que o submenu abre.</summary>
     private void OnStatusMenuOpened(object sender, RoutedEventArgs e)
     {

@@ -52,6 +52,9 @@ public static class GameStatusDisplay
 public record GameStatusItem(string Label, GameStatus Status)
 {
     public override string ToString() => Label;
+
+    /// <summary>Cor do ponto ao lado do rótulo nas listas (a mesma do selo no card).</summary>
+    public Brush Brush => GameStatusDisplay.GetBrush(Status);
 }
 
 /// <summary>Opção do filtro de status do popup -- Value nulo é "Todos".</summary>

@@ -117,6 +117,9 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
     public string PlatformLabel => Loc.Instance.Format("Detail_PlatformFormat", Game.Platform);
 
+    /// <summary>Texto do botão de status da página: o status atual, ou o convite "Definir status" quando não há nenhum.</summary>
+    public string StatusPillText => Game.HasStatus ? Game.StatusLabel : Loc.Instance["Detail_SetStatus"];
+
     private readonly Action<GameStatus> _setStatus;
     private IReadOnlyList<GameStatusItem> _statusOptions;
 
@@ -281,7 +284,10 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             else if (e.PropertyName == nameof(GameViewModel.IsUninstalled))
                 RaisePropertyChanged(nameof(ToggleUninstalledButtonText));
             else if (e.PropertyName == nameof(GameViewModel.Status))
+            {
+                RaisePropertyChanged(nameof(StatusPillText));
                 RaisePropertyChanged(nameof(SelectedStatus));
+            }
         };
         Game.PropertyChanged += _gamePropertyChangedHandler;
 
@@ -350,6 +356,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
             StatusOptions = GameStatusDisplay.BuildOptions();
             RaisePropertyChanged(nameof(SelectedStatus));
+            RaisePropertyChanged(nameof(StatusPillText));
         };
         Loc.Instance.LanguageChanged += _languageChangedHandler;
     }

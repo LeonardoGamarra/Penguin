@@ -230,11 +230,12 @@ da sua jornada pelos jogos.
 - ✅ **Status do jogo**: jogando, backlog (comprado/instalado mas ainda não
   começou), zerado, abandonado e "com os amigos" (só joga em grupo).
   Marcado à mão (nada é inferido sozinho, nem de campanha concluída): pelo
-  menu de contexto do card (submenu "Status") ou pelos chips da página do
-  jogo, que mostram o status atual. Aparece como selo colorido no card e
-  vira filtro no popup de filtros. Preferência sua, como favoritar: um
-  rescan não desfaz. O popup agora rola por dentro quando tem conteúdo
-  demais, com "Limpar filtros" fixo embaixo.
+  menu de contexto do card (submenu "Status") ou pelo botão de status da
+  página do jogo (uma pílula com o status atual que abre um popup com as
+  opções). Aparece como selo colorido no card e vira filtro no popup de
+  filtros. Preferência sua, como favoritar: um rescan não desfaz. O popup
+  de filtros rola por dentro quando tem conteúdo demais, com "Limpar
+  filtros" fixo embaixo.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
