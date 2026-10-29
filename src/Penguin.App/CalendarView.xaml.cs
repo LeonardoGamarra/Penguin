@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Penguin.App.Infrastructure;
 using Penguin.App.ViewModels;
 using Penguin.Infrastructure.Diagnostics;
 
@@ -97,5 +98,12 @@ public partial class CalendarView : UserControl
         var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
             viewModel.SetMemoryCaption(screenshot, dialog.Caption);
+    }
+
+    /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; mesma ideia do menu das Memórias.</summary>
+    private void OnMemoryTagsMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: MemoryScreenshotViewModel screenshot } menu && DataContext is CalendarViewModel viewModel)
+            TagMenuBuilder.Populate(menu, viewModel.TagCatalog, viewModel.GetTagTargets(screenshot), Window.GetWindow(this));
     }
 }

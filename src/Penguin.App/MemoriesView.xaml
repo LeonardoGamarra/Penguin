@@ -10,13 +10,6 @@
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#DDDDDD"/>
         </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Padding" Value="6,4"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#444"/>
-        </Style>
         <Style TargetType="Button">
             <Setter Property="Background" Value="#2D2D30"/>
             <Setter Property="Foreground" Value="White"/>
@@ -25,59 +18,111 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
-        <!-- Miniatura de uma screenshot: clique esquerdo abre no
-             visualizador dentro do próprio app, clique direito oferece
-             abrir por fora, abrir o local de armazenamento ou legendar.
-             Borda branca no hover (indica que é clicável); legenda (se
-             tiver) aparece numa faixa escura no rodapé, cortada com "..."
-             se não couber inteira. -->
-        <DataTemplate x:Key="ScreenshotThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
-            <Border Width="220" Height="124" Margin="0,0,10,10" ClipToBounds="True"
-                    BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
-                    ToolTip="{Binding TakenAtFormatted}"
-                    MouseLeftButtonUp="OnThumbnailClick">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="BorderBrush" Value="Transparent"/>
-                        <Style.Triggers>
+        <!-- Chip "Todas": aceso quando nenhum filtro de tag está ligado (o
+             Tag recebe AllTagsActive). Botão comum, não ToggleButton, porque
+             quem decide se está aceso é o filtro, não o clique. -->
+        <Style x:Key="AllChip" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Padding="12,6" Background="{StaticResource Brush.Surface2}"
+                                BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="BorderBrush" Value="White"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#303036"/>
                             </Trigger>
-                            <!-- Selecionada via Ctrl+clique (ver
-                                 OnThumbnailClick), com prioridade sobre o
-                                 branco do hover. -->
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter Property="BorderBrush" Value="#3B82F6"/>
-                                <Setter Property="BorderThickness" Value="3"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Border.ContextMenu>
+                            <Trigger Property="Selector.IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Miniatura de uma screenshot: clique esquerdo abre no visualizador
+             dentro do próprio app, Ctrl+clique marca (anel azul + check),
+             clique direito oferece abrir por fora, abrir o local, legendar,
+             tags ou apagar. Cantos arredondados (a imagem é o fundo de uma
+             Border, que recorta nos cantos). Tags viram etiquetas coloridas
+             no rodapé; a legenda, se houver, fica numa faixa escura embaixo. -->
+        <DataTemplate x:Key="ScreenshotThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
+            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
+                  ToolTip="{Binding TakenAtFormatted}"
+                  MouseLeftButtonUp="OnThumbnailClick">
+                <Grid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnOpenContainingFolderClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnAddCaptionClick"/>
+                        <!-- Os itens reais são montados em OnTagsMenuOpened (as tags e os checks mudam); este é só o placeholder que faz o submenu existir. -->
+                        <MenuItem Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnTagsMenuOpened">
+                            <MenuItem Header="..."/>
+                        </MenuItem>
                         <Separator/>
                         <MenuItem Header="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}" Click="OnDeleteClick"/>
                     </ContextMenu>
-                </Border.ContextMenu>
-                <Grid>
-                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
-                    <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="6,4"
+                </Grid.ContextMenu>
+
+                <Border CornerRadius="14" Background="{StaticResource Brush.Surface}">
+                    <Border CornerRadius="14">
+                        <Border.Background>
+                            <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                        </Border.Background>
+                    </Border>
+                </Border>
+
+                <StackPanel VerticalAlignment="Bottom" IsHitTestVisible="False">
+                    <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagChipTemplate}" Margin="8,0,8,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <Border Background="#B0000000" CornerRadius="0,0,14,14" Padding="10,5"
                             Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding Caption}" Foreground="White" FontSize="11"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </Border>
-                </Grid>
-            </Border>
+                </StackPanel>
+
+                <Border x:Name="Ring" CornerRadius="14" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
+                <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{StaticResource Brush.Accent}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
+                    <TextBlock Text="✓" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Ring" Property="BorderBrush" Value="#80FFFFFF"/>
+                </Trigger>
+                <!-- Selecionada via Ctrl+clique (ver OnThumbnailClick), com
+                     prioridade sobre o branco do hover (vem depois). -->
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                    <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <!-- Um jogo e as screenshots dele, em fileira -->
         <DataTemplate x:Key="GameGroupTemplate" DataType="{x:Type vm:GameMemoryGroupViewModel}">
-            <StackPanel Margin="0,0,0,28">
-                <TextBlock Text="{Binding GameName}" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,0,0,12"/>
-                <ItemsControl ItemsSource="{Binding Screenshots}" ItemTemplate="{StaticResource ScreenshotThumbnailTemplate}">
+            <StackPanel Margin="0,0,0,18">
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,10">
+                    <TextBlock Text="{Binding GameName}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text}" VerticalAlignment="Bottom"/>
+                    <TextBlock Text="{Binding Screenshots.Count, StringFormat='{}{0} screenshots'}" FontSize="12"
+                               Foreground="{StaticResource Brush.Muted}" Margin="10,0,0,2" VerticalAlignment="Bottom"/>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding VisibleScreenshots}" ItemTemplate="{StaticResource ScreenshotThumbnailTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal"/>
@@ -88,15 +133,70 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="16">
+    <Grid Margin="22,18,22,0">
         <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,20">
-                <TextBlock Text="{Binding Path=[Memories_SearchLabel], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
-                <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
-                <Button Content="{Binding Path=[Memories_Refresh], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshCommand}" Margin="12,0,0,0"/>
-                <TextBlock Text="{Binding Path=[Screenshot_MultiSelectHint], Source={x:Static loc:Loc.Instance}}" FontSize="11" Opacity="0.5"
-                           VerticalAlignment="Center" Margin="20,0,0,0"/>
-            </StackPanel>
+            <!-- Topo: busca em pílula + atualizar como ícone redondo. A dica de
+                 Ctrl+clique saiu daqui: a barra de seleção (abaixo) aparece
+                 quando há screenshots marcadas. -->
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox Style="{StaticResource PillSearchBox}"
+                         Tag="{Binding Path=[Memories_SearchPlaceholder], Source={x:Static loc:Loc.Instance}}"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Grid.Column="1" Style="{StaticResource IconButton}" Margin="10,0,0,0" Command="{Binding RefreshCommand}"
+                        ToolTip="{Binding Path=[Memories_Refresh], Source={x:Static loc:Loc.Instance}}">
+                    <Image Source="{StaticResource Icon.Refresh}" Width="20" Height="20"/>
+                </Button>
+            </Grid>
+
+            <!-- Filtro por tags: "Todas" + um chip por tag (ligar mostra só as
+                 screenshots que têm alguma das tags ligadas) + atalho pra gerenciar. -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource PillButton}" Margin="12,0,0,6"
+                        Content="{Binding Path=[Tags_Manage], Source={x:Static loc:Loc.Instance}}" Click="OnManageTagsClick"/>
+                <Button DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource AllChip}"
+                        Selector.IsSelected="{Binding AllTagsActive, Mode=OneWay}" Content="{Binding Path=[Memories_AllChip], Source={x:Static loc:Loc.Instance}}"
+                        Click="OnAllTagsClick"/>
+                <ItemsControl ItemsSource="{Binding TagFilters}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TagFilterItem}">
+                            <ToggleButton Style="{StaticResource TagFilterChip}" IsChecked="{Binding IsActive}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Fill="{Binding Tag.Brush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Tag.Name}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </ToggleButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+
+            <!-- Barra de seleção: só existe com screenshots marcadas (Ctrl+clique). -->
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="18,6,8,6" Background="{StaticResource Brush.Surface2}"
+                    BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1"
+                    CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}"
+                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="OnClearSelectionClick"
+                                Content="{Binding Path=[Memories_ClearSelection], Source={x:Static loc:Loc.Instance}}"/>
+                        <Button x:Name="AddTagButton" Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="OnAddTagToSelectionClick"
+                                Content="{Binding Path=[Memories_AddTag], Source={x:Static loc:Loc.Instance}}"/>
+                        <Button Style="{StaticResource DangerPillButton}" Click="OnDeleteSelectionClick"
+                                Content="{Binding Path=[Memories_DeleteSelected], Source={x:Static loc:Loc.Instance}}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedLabel}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.Text}"/>
+                </DockPanel>
+            </Border>
 
             <TextBlock DockPanel.Dock="Top" Text="{Binding Path=[Memories_NoScreenshotsYet], Source={x:Static loc:Loc.Instance}}"
                        Opacity="0.6" FontStyle="Italic" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Left"
@@ -106,15 +206,15 @@
                        Visibility="{Binding HasNoSearchResults, Converter={StaticResource BoolToVisibility}}"/>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource GameGroupTemplate}"/>
+                <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource GameGroupTemplate}" Margin="0,0,0,12"/>
             </ScrollViewer>
         </DockPanel>
 
         <!-- Visualizador em tela cheia: clique numa miniatura abre aqui
              dentro do app; clique direito na miniatura oferece "Abrir por
              fora" pro visualizador de imagens do Windows. -->
-        <Grid Background="#DD000000" Visibility="{Binding IsViewerOpen, Converter={StaticResource BoolToVisibility}}">
-            <Image Source="{Binding SelectedScreenshot.FullImage}" Stretch="Uniform" Margin="60,60,60,90"/>
+        <Grid Margin="-22,-18,-22,0" Background="#DD000000" Visibility="{Binding IsViewerOpen, Converter={StaticResource BoolToVisibility}}">
+            <Image Source="{Binding SelectedScreenshot.FullImage}" Stretch="Uniform" Margin="60,60,60,110"/>
 
             <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
@@ -136,11 +236,19 @@
                 <TextBlock Text="{Binding SelectedScreenshot.Caption}" Foreground="White" FontSize="16"
                            TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
                            Visibility="{Binding SelectedScreenshot.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <ItemsControl ItemsSource="{Binding SelectedScreenshot.Tags}" ItemTemplate="{StaticResource TagChipTemplate}"
+                              HorizontalAlignment="Center" Margin="0,0,0,6">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <TextBlock Text="{Binding SelectedScreenshot.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
                     <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
                     <TextBlock Text="{Binding SelectedScreenshot.Resolution, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#AAAAAA" FontSize="15"/>
-                </StackPanel>
+                </WrapPanel>
             </StackPanel>
         </Grid>
     </Grid>

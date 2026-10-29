@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Penguin.App.Infrastructure;
 using Penguin.App.Localization;
 using Penguin.App.ViewModels;
 
@@ -56,6 +57,16 @@ public partial class MemoriesView : UserControl
             ViewModel.SetCaption(screenshot, dialog.Caption);
     }
 
+    /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>
+    private void OnTagsMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: MemoryScreenshotViewModel screenshot } menu)
+            TagMenuBuilder.Populate(menu, ViewModel.TagCatalog, ViewModel.GetTagTargets(screenshot), Window.GetWindow(this));
+    }
+
+    private void OnManageTagsClick(object sender, RoutedEventArgs e) =>
+        new TagsWindow(ViewModel.TagCatalog) { Owner = Window.GetWindow(this) }.ShowDialog();
+
     /// <summary>Apaga a screenshot clicada no menu de contexto da grade -- pede confirmação primeiro (irreversível, apaga o arquivo do disco).</summary>
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
@@ -107,13 +118,31 @@ public partial class MemoriesView : UserControl
     /// <summary>Delete apaga todas as screenshots marcadas via Ctrl+clique -- não faz nada se nenhuma estiver selecionada, pra não atrapalhar Delete usado em outro lugar (ex.: editando texto na busca).</summary>
     private void OnMemoriesViewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Delete)
+        if (e.Key != Key.Delete || !ViewModel.HasSelection)
             return;
 
-        var selectedCount = ViewModel.Groups.SelectMany(g => g.Screenshots).Count(s => s.IsSelected);
-        if (selectedCount == 0)
-            return;
+        DeleteSelectionWithConfirmation();
+        e.Handled = true;
+    }
 
+    private void OnDeleteSelectionClick(object sender, RoutedEventArgs e) => DeleteSelectionWithConfirmation();
+
+    private void OnClearSelectionClick(object sender, RoutedEventArgs e) => ViewModel.ClearSelection();
+
+    private void OnAllTagsClick(object sender, RoutedEventArgs e) => ViewModel.ClearTagFilters();
+
+    /// <summary>"+ Adicionar tag" da barra de seleção: abre o mesmo menu de tags do clique direito (ver TagMenuBuilder), com as screenshots marcadas como alvo.</summary>
+    private void OnAddTagToSelectionClick(object sender, RoutedEventArgs e)
+    {
+        var button = (FrameworkElement)sender;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        TagMenuBuilder.Populate(menu.Items, ViewModel.TagCatalog, ViewModel.GetSelectedIds(), Window.GetWindow(this));
+        menu.IsOpen = true;
+    }
+
+    private void DeleteSelectionWithConfirmation()
+    {
+        var selectedCount = ViewModel.SelectedCount;
         var owner = Window.GetWindow(this);
         var result = MessageBox.Show(
             owner,
@@ -124,7 +153,5 @@ public partial class MemoriesView : UserControl
 
         if (result == MessageBoxResult.Yes)
             ViewModel.DeleteSelectedScreenshots();
-
-        e.Handled = true;
     }
 }

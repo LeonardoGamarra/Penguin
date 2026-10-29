@@ -39,6 +39,10 @@ public class MainViewModel : ObservableObject
     private readonly ICoverArtService _coverArtService;
     private readonly ICoverArtService _steamCdnCoverArtService;
     private readonly IAppSettingsStore _settingsStore;
+    private readonly TagCatalog _tagCatalog;
+
+    /// <summary>Catálogo de tags compartilhado -- a página do jogo e o menu de contexto das miniaturas dela usam o mesmo das outras telas.</summary>
+    public TagCatalog TagCatalog => _tagCatalog;
 
     public ObservableCollection<GameViewModel> Games { get; } = new();
 
@@ -596,7 +600,8 @@ public class MainViewModel : ObservableObject
         ISteamDescriptionService descriptionService,
         ICoverArtService coverArtService,
         ICoverArtService steamCdnCoverArtService,
-        IAppSettingsStore settingsStore)
+        IAppSettingsStore settingsStore,
+        TagCatalog tagCatalog)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
@@ -612,6 +617,7 @@ public class MainViewModel : ObservableObject
         _coverArtService = coverArtService;
         _steamCdnCoverArtService = steamCdnCoverArtService;
         _settingsStore = settingsStore;
+        _tagCatalog = tagCatalog;
 
         RefreshLibraryCommand = new RelayCommand(RefreshLibraryInBackground);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
@@ -1006,6 +1012,7 @@ public class MainViewModel : ObservableObject
             _descriptionService,
             _campaignRepository,
             _gameRepository,
+            _tagCatalog,
             launch: () => LaunchGame(gameViewModel),
             toggleUninstalled: () => ToggleUninstalled(gameViewModel),
             setStatus: status => SetStatus(gameViewModel, status),

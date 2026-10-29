@@ -74,6 +74,17 @@ public class CalendarViewModel : ObservableObject
     private readonly ISessionRepository _sessionRepository;
     private readonly ICampaignRepository _campaignRepository;
     private readonly IScreenshotRepository _screenshotRepository;
+    private readonly TagCatalog _tagCatalog;
+
+    public TagCatalog TagCatalog => _tagCatalog;
+
+    /// <summary>Quais screenshots um clique direito atinge: todas as marcadas (Ctrl+clique) se a clicada faz parte da seleção; senão só a clicada.</summary>
+    public IReadOnlyList<Guid> GetTagTargets(MemoryScreenshotViewModel clicked)
+    {
+        var selected = _allMemoriesInPeriod.Where(s => s.IsSelected).ToList();
+        var targets = clicked.IsSelected && selected.Count > 0 ? selected : new List<MemoryScreenshotViewModel> { clicked };
+        return targets.Select(s => s.ScreenshotId).ToList();
+    }
 
     /// <summary>
     /// Dias selecionados na visão Mês — sobrevive à troca de mês exibido de
@@ -320,12 +331,18 @@ public class CalendarViewModel : ObservableObject
     public bool HasFinishedGames => FinishedGamesInPeriod.Count > 0;
     public bool HasYearFinishedGames => YearFinishedGames.Count > 0;
 
-    public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository, ICampaignRepository campaignRepository, IScreenshotRepository screenshotRepository)
+    public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository, ICampaignRepository campaignRepository, IScreenshotRepository screenshotRepository, TagCatalog tagCatalog)
     {
         _gameRepository = gameRepository;
         _sessionRepository = sessionRepository;
         _campaignRepository = campaignRepository;
         _screenshotRepository = screenshotRepository;
+        _tagCatalog = tagCatalog;
+        _tagCatalog.Changed += (_, _) =>
+        {
+            foreach (var memory in _allMemoriesInPeriod)
+                _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
+        };
 
         ReloadLocalizedOptions();
         _selectedViewModeOption = ViewModeOptions[0];
@@ -805,7 +822,12 @@ public class CalendarViewModel : ObservableObject
         var games = _gameRepository.GetAll().ToDictionary(g => g.Id);
         return _screenshotRepository.GetAll()
             .Where(s => daySet.Contains(s.TakenAt.Date))
-            .Select(s => new MemoryScreenshotViewModel(s, GameName(games, s.GameId)))
+            .Select(s =>
+            {
+                var memory = new MemoryScreenshotViewModel(s, GameName(games, s.GameId));
+                _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
+                return memory;
+            })
             .ToList();
     }
 

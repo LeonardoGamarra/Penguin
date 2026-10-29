@@ -73,6 +73,20 @@ public static class DatabaseInitializer
 
             CREATE INDEX IF NOT EXISTS idx_campaign_runs_game_id ON campaign_runs(game_id);
             CREATE INDEX IF NOT EXISTS idx_campaign_runs_ended_at ON campaign_runs(ended_at);
+
+            CREATE TABLE IF NOT EXISTS tags (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                color TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS screenshot_tags (
+                screenshot_id TEXT NOT NULL,
+                tag_id TEXT NOT NULL,
+                PRIMARY KEY (screenshot_id, tag_id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_screenshot_tags_tag_id ON screenshot_tags(tag_id);
             """;
         command.ExecuteNonQuery();
 
