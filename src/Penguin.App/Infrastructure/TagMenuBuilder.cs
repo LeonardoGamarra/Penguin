@@ -51,7 +51,7 @@ public static class TagMenuBuilder
             items.Add(new Separator());
 
         var manage = new MenuItem { Header = Loc.Instance["Tags_Manage"] };
-        manage.Click += (_, _) => new TagsWindow(catalog) { Owner = owner }.ShowDialog();
+        manage.Click += (_, _) => TagsPanel.ShowPopup(null, catalog, () => targetScreenshotIds);
         items.Add(manage);
     }
 }

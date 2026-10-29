@@ -64,9 +64,6 @@ public partial class MemoriesView : UserControl
             TagMenuBuilder.Populate(menu, ViewModel.TagCatalog, ViewModel.GetTagTargets(screenshot), Window.GetWindow(this));
     }
 
-    private void OnManageTagsClick(object sender, RoutedEventArgs e) =>
-        new TagsWindow(ViewModel.TagCatalog) { Owner = Window.GetWindow(this) }.ShowDialog();
-
     /// <summary>Apaga a screenshot clicada no menu de contexto da grade -- pede confirmação primeiro (irreversível, apaga o arquivo do disco).</summary>
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
@@ -131,13 +128,10 @@ public partial class MemoriesView : UserControl
 
     private void OnAllTagsClick(object sender, RoutedEventArgs e) => ViewModel.ClearTagFilters();
 
-    /// <summary>"+ Adicionar tag" da barra de seleção: abre o mesmo menu de tags do clique direito (ver TagMenuBuilder), com as screenshots marcadas como alvo.</summary>
+    /// <summary>"+ Adicionar tag" da barra de seleção: abre o painel de tags (ver TagsPanel) com as screenshots marcadas como alvo.</summary>
     private void OnAddTagToSelectionClick(object sender, RoutedEventArgs e)
     {
-        var button = (FrameworkElement)sender;
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        TagMenuBuilder.Populate(menu.Items, ViewModel.TagCatalog, ViewModel.GetSelectedIds(), Window.GetWindow(this));
-        menu.IsOpen = true;
+        TagsPanel.ShowPopup((FrameworkElement)sender, ViewModel.TagCatalog, () => ViewModel.GetSelectedIds());
     }
 
     private void DeleteSelectionWithConfirmation()

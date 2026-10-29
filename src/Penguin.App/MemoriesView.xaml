@@ -155,8 +155,6 @@
             <!-- Filtro por tags: "Todas" + um chip por tag (ligar mostra só as
                  screenshots que têm alguma das tags ligadas) + atalho pra gerenciar. -->
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource PillButton}" Margin="12,0,0,6"
-                        Content="{Binding Path=[Tags_Manage], Source={x:Static loc:Loc.Instance}}" Click="OnManageTagsClick"/>
                 <Button DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource AllChip}"
                         Selector.IsSelected="{Binding AllTagsActive, Mode=OneWay}" Content="{Binding Path=[Memories_AllChip], Source={x:Static loc:Loc.Instance}}"
                         Click="OnAllTagsClick"/>
@@ -179,18 +177,31 @@
                 </ItemsControl>
             </DockPanel>
 
-            <!-- Barra de seleção: só existe com screenshots marcadas (Ctrl+clique). -->
+            <!-- Barra de tags e seleção: sempre visível (o "+ Tags" abre o painel de
+                 tags, que também cria/edita); com screenshots marcadas (Ctrl+clique)
+                 ganha borda azul e os botões Limpar seleção e Apagar. -->
             <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="18,6,8,6" Background="{StaticResource Brush.Surface2}"
-                    BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1"
-                    CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}"
-                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                    BorderThickness="1"
+                    CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="OnClearSelectionClick"
+                                Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}"
                                 Content="{Binding Path=[Memories_ClearSelection], Source={x:Static loc:Loc.Instance}}"/>
                         <Button x:Name="AddTagButton" Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="OnAddTagToSelectionClick"
                                 Content="{Binding Path=[Memories_AddTag], Source={x:Static loc:Loc.Instance}}"/>
-                        <Button Style="{StaticResource DangerPillButton}" Click="OnDeleteSelectionClick"
+                        <Button Style="{StaticResource DangerPillButton}" Click="OnDeleteSelectionClick" Margin="0,0,0,0"
+                                Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}"
                                 Content="{Binding Path=[Memories_DeleteSelected], Source={x:Static loc:Loc.Instance}}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding SelectedLabel}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"

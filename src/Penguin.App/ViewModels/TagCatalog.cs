@@ -326,3 +326,6 @@ public class TagFilterItem : ObservableObject
         _isActive = isActive;
     }
 }
+
+/// <summary>Uma linha do painel de tags: a tag + se TODAS as screenshots-alvo já a têm (IsAssigned) + se há alvo pra aplicar (CanAssign).</summary>
+public record TagAssignRow(TagViewModel Tag, bool CanAssign, bool IsAssigned);

@@ -424,7 +424,7 @@
                             <DataTemplate DataType="{x:Type vm:GameMemoryGroupViewModel}">
                                 <StackPanel Margin="0,0,0,20">
                                     <TextBlock Text="{Binding GameName}" FontSize="14" FontWeight="Bold" Foreground="#CCCCCC" Margin="0,0,0,10"/>
-                                    <ItemsControl ItemsSource="{Binding Screenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
+                                    <ItemsControl ItemsSource="{Binding VisibleScreenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel Orientation="Horizontal"/>
@@ -443,7 +443,7 @@
                             <DataTemplate DataType="{x:Type vm:CalendarMemoryDayGroupViewModel}">
                                 <StackPanel Margin="0,0,0,20">
                                     <TextBlock Text="{Binding DayLabel}" FontSize="14" FontWeight="Bold" Foreground="#CCCCCC" Margin="0,0,0,10"/>
-                                    <ItemsControl ItemsSource="{Binding Screenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
+                                    <ItemsControl ItemsSource="{Binding VisibleScreenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel Orientation="Horizontal"/>

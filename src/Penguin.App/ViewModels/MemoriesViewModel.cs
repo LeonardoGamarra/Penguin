@@ -143,7 +143,7 @@ public class MemoriesViewModel : ObservableObject
             }).ToList();
 
             if (!_groupsByGame.TryGetValue(byGame.Key, out var group))
-                _groupsByGame[byGame.Key] = group = new GameMemoryGroupViewModel(byGame.Key, name, PassesTagFilterObject);
+                _groupsByGame[byGame.Key] = group = new GameMemoryGroupViewModel(byGame.Key, name, PassesTagFilter);
 
             group.GameName = name;
             group.Sync(list);
@@ -190,7 +190,7 @@ public class MemoriesViewModel : ObservableObject
             foreach (var group in _allGroups.ToList())
             {
                 foreach (var screenshot in group.Screenshots.Where(s => orphanIds.Contains(s.ScreenshotId)).ToList())
-                    group.Screenshots.Remove(screenshot);
+                    group.Remove(screenshot);
 
                 if (group.Screenshots.Count == 0)
                 {
@@ -211,6 +211,7 @@ public class MemoriesViewModel : ObservableObject
     public ObservableCollection<TagFilterItem> TagFilters { get; } = new();
 
     private readonly HashSet<Guid> _activeTagFilterIds = new();
+    private bool _clearingFilters;
     private bool HasActiveTagFilter => _activeTagFilterIds.Count > 0;
 
     /// <summary>True se a screenshot passa no filtro de tags atual (sem filtro ligado, todas passam).</summary>
@@ -229,7 +230,9 @@ public class MemoriesViewModel : ObservableObject
     public int SelectedCount => _memoryById.Values.Count(s => s.IsSelected);
     public bool HasSelection => SelectedCount > 0;
 
-    public string SelectedLabel => SelectedCount == 1
+    public string SelectedLabel => SelectedCount == 0
+        ? Loc.Instance["Memories_SelectedNone"]
+        : SelectedCount == 1
         ? Loc.Instance["Memories_SelectedOne"]
         : Loc.Instance.Format("Memories_SelectedManyFormat", SelectedCount);
 
@@ -256,8 +259,18 @@ public class MemoriesViewModel : ObservableObject
     /// <summary>Chip "Todas": desliga todos os filtros de tag.</summary>
     public void ClearTagFilters()
     {
-        foreach (var item in TagFilters.Where(f => f.IsActive).ToList())
-            item.IsActive = false;
+        _clearingFilters = true;
+        try
+        {
+            foreach (var item in TagFilters.Where(f => f.IsActive).ToList())
+                item.IsActive = false;
+        }
+        finally
+        {
+            _clearingFilters = false;
+        }
+
+        ApplyFilter(refreshViews: true);
     }
 
     /// <summary>Tag criada/renomeada/recolorida/apagada, ou ligada/desligada de screenshots: atualiza as tags de cada miniatura, os chips de filtro e a lista visível.</summary>
@@ -295,7 +308,8 @@ public class MemoriesViewModel : ObservableObject
                     if (created.IsActive) _activeTagFilterIds.Add(created.Tag.Id);
                     else _activeTagFilterIds.Remove(created.Tag.Id);
 
-                    ApplyFilter(refreshViews: true);
+                    if (!_clearingFilters)
+                        ApplyFilter(refreshViews: true);
                 };
                 _filterItems[tag.Id] = item;
             }
@@ -306,8 +320,6 @@ public class MemoriesViewModel : ObservableObject
         return droppedActive;
     }
 
-    /// <summary>Filtro de tags de cada fileira (ver GameMemoryGroupViewModel): sem filtro ligado, tudo passa.</summary>
-    private bool PassesTagFilterObject(object item) => PassesTagFilter((MemoryScreenshotViewModel)item);
 
     /// <summary>Quais screenshots um clique direito atinge: todas as marcadas (Ctrl+clique) se a clicada faz parte da seleção; senão só a clicada.</summary>
     public IReadOnlyList<Guid> GetTagTargets(MemoryScreenshotViewModel clicked)
@@ -410,7 +422,7 @@ public class MemoriesViewModel : ObservableObject
         _memoryById.Remove(screenshot.ScreenshotId);
         RaiseSelectionChanged();
         var group = _allGroups.FirstOrDefault(g => g.Screenshots.Contains(screenshot));
-        group?.Screenshots.Remove(screenshot);
+        group?.Remove(screenshot);
         if (group is not null && group.Screenshots.Count == 0)
         {
             _allGroups.Remove(group);
@@ -466,8 +478,8 @@ public class MemoriesViewModel : ObservableObject
 /// <summary>Todas as screenshots de um mesmo jogo, exibidas juntas na galeria.</summary>
 public class GameMemoryGroupViewModel : ObservableObject
 {
-    private int _syncVersion;
-    private List<MemoryScreenshotViewModel> _lastVisible = new();
+    private readonly Func<MemoryScreenshotViewModel, bool>? _tagFilter;
+    private int _visibleVersion;
 
     /// <summary>Grupo "solto" (Calendário): já nasce com as screenshots, sem filtro de tags.</summary>
     public GameMemoryGroupViewModel(string gameName, IEnumerable<MemoryScreenshotViewModel> screenshots)
@@ -477,13 +489,11 @@ public class GameMemoryGroupViewModel : ObservableObject
     }
 
     /// <summary>Grupo de Memórias: vive entre recargas e é atualizado por Sync; tagFilter esconde (só na tela) as que não passam.</summary>
-    public GameMemoryGroupViewModel(Guid gameId, string gameName, Predicate<object>? tagFilter)
+    public GameMemoryGroupViewModel(Guid gameId, string gameName, Func<MemoryScreenshotViewModel, bool>? tagFilter)
     {
         GameId = gameId;
         _gameName = gameName;
-        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>();
-        VisibleScreenshots = CollectionViewSource.GetDefaultView(Screenshots);
-        VisibleScreenshots.Filter = tagFilter;
+        _tagFilter = tagFilter;
     }
 
     public Guid GameId { get; }
@@ -495,59 +505,45 @@ public class GameMemoryGroupViewModel : ObservableObject
         set => SetField(ref _gameName, value);
     }
 
-    /// <summary>
-    /// Reavalia o filtro de tags, mas só redesenha a fileira se o conjunto
-    /// visível mudou de fato (Refresh da visão refaz todos os elementos).
-    /// </summary>
-    public void RefreshTagFilter()
-    {
-        var visible = VisibleNow();
-        if (visible.SequenceEqual(_lastVisible))
-            return;
-
-        _lastVisible = visible;
-        VisibleScreenshots.Refresh();
-    }
-
-    private List<MemoryScreenshotViewModel> VisibleNow() =>
-        VisibleScreenshots.Filter is { } filter ? Screenshots.Where(s => filter(s)).ToList() : Screenshots.ToList();
+    /// <summary>Todas as screenshots do jogo (fonte da verdade: apagar, órfãs e contagem mexem aqui).</summary>
+    public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; } = new();
 
     /// <summary>
-    /// Deixa a fileira com exatamente estas screenshots, na ordem dada
-    /// (mais recente primeiro), mexendo só no que mudou. A primeira carga de
-    /// um jogo grande entra em lotes (a grade usa WrapPanel, que não
-    /// virtualiza -- tudo de uma vez travava a UI numa única passada).
+    /// O que a fileira de fato desenha: Screenshots depois do filtro de tags.
+    /// Coleção própria, ajustada em lotes (a grade usa WrapPanel, que não
+    /// virtualiza -- mostrar centenas de miniaturas de uma vez, como ao
+    /// voltar pra "Todas", travava a UI numa única passada de layout).
     /// </summary>
-    public void Sync(IReadOnlyList<MemoryScreenshotViewModel> desired)
-    {
-        // Guardado à parte (não derivado de Screenshots) porque a fileira
-        // pode estar sendo populada em lotes -- a ordenação dos grupos
-        // entre si não pode depender do primeiro item já estar na coleção.
-        LatestTakenAt = desired.Count > 0 ? desired[0].TakenAtUtc : DateTime.MinValue;
-
-        var version = ++_syncVersion;
-        if (Screenshots.Count == 0 && desired.Count > 20)
-            _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, desired, shouldStop: () => version != _syncVersion);
-        else
-            ObservableCollectionBatcher.SyncOrdered(Screenshots, desired);
-
-        _lastVisible = VisibleNow();
-    }
-
-
-    /// <summary>
-    /// O que a fileira do jogo de fato desenha: Screenshots passada por um
-    /// filtro opcional (hoje, o de tags -- ver MemoriesViewModel.PassesTagFilterObject). Separado de
-    /// Screenshots pra apagar/limpar órfãs/adicionar em lotes continuarem
-    /// mexendo na coleção "de verdade", e o filtro só esconder na tela.
-    /// </summary>
-    public ICollectionView VisibleScreenshots { get; }
-
-    /// <summary>ObservableCollection (não IReadOnlyList) pra DeleteScreenshot poder remover um item e a fileira refletir na hora.</summary>
-    public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; }
+    public ObservableCollection<MemoryScreenshotViewModel> VisibleScreenshots { get; } = new();
 
     /// <summary>Screenshots já vêm ordenadas mais recente primeiro (ver MemoriesViewModel.Load) -- a mais recente do grupo decide a ordem dos grupos entre si.</summary>
     public DateTime LatestTakenAt { get; private set; }
+
+    /// <summary>Deixa o grupo com exatamente estas screenshots, na ordem dada (mais recente primeiro), mexendo só no que mudou.</summary>
+    public void Sync(IReadOnlyList<MemoryScreenshotViewModel> desired)
+    {
+        LatestTakenAt = desired.Count > 0 ? desired[0].TakenAtUtc : DateTime.MinValue;
+        ObservableCollectionBatcher.SyncOrdered(Screenshots, desired);
+        RefreshTagFilter();
+    }
+
+    /// <summary>Tira a screenshot do grupo e da fileira na hora (apagar, órfã).</summary>
+    public void Remove(MemoryScreenshotViewModel screenshot)
+    {
+        Screenshots.Remove(screenshot);
+        VisibleScreenshots.Remove(screenshot);
+    }
+
+    /// <summary>Reavalia o filtro de tags e ajusta a fileira (o que sai, sai na hora; o que entra, em lotes).</summary>
+    public void RefreshTagFilter()
+    {
+        var desired = _tagFilter is null ? Screenshots.ToList() : Screenshots.Where(_tagFilter).ToList();
+        if (desired.SequenceEqual(VisibleScreenshots))
+            return;
+
+        var version = ++_visibleVersion;
+        _ = ObservableCollectionBatcher.SyncOrderedStaggered(VisibleScreenshots, desired, () => version != _visibleVersion);
+    }
 }
 
 /// <summary>Uma screenshot na galeria de Memórias -- miniatura pra grade, imagem em resolução maior (carregada só quando aberta) pro visualizador.</summary>
