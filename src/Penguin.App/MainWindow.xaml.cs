@@ -60,13 +60,13 @@ public partial class MainWindow : Window
         _viewModel.Library.ScreenshotShortcutChanged += (_, _) => RegisterScreenshotHotkey();
     }
 
-    private void OnLibraryTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
+    private void OnLibraryTabClick(object sender, RoutedEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
 
-    private void OnMemoriesTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Memories;
+    private void OnMemoriesTabClick(object sender, RoutedEventArgs e) => _viewModel.ActiveTab = AppTab.Memories;
 
-    private void OnCalendarTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Calendar;
+    private void OnCalendarTabClick(object sender, RoutedEventArgs e) => _viewModel.ActiveTab = AppTab.Calendar;
 
-    private void OnSettingsTabClick(object sender, MouseButtonEventArgs e) => _viewModel.ActiveTab = AppTab.Settings;
+    private void OnSettingsTabClick(object sender, RoutedEventArgs e) => _viewModel.ActiveTab = AppTab.Settings;
 
     /// <summary>
     /// O atalho global só pode ser registrado depois que a janela já tem

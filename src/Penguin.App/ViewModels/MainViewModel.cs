@@ -51,6 +51,7 @@ public class MainViewModel : ObservableObject
     public ICollectionView GamesView { get; }
 
     public RelayCommand RefreshLibraryCommand { get; }
+    public RelayCommand ClearFiltersCommand { get; }
     public RelayCommand<GameViewModel> LaunchGameCommand { get; }
     public RelayCommand<GameViewModel> OpenScreenshotsFolderCommand { get; }
     public RelayCommand<GameViewModel> ShowGameDetailCommand { get; }
@@ -179,7 +180,9 @@ public class MainViewModel : ObservableObject
         get => _selectedPlatformFilter;
         set
         {
+            if (value is null) return;
             SetField(ref _selectedPlatformFilter, value);
+            NotifyFilterCountChanged();
             GamesView.Refresh();
         }
     }
@@ -191,6 +194,7 @@ public class MainViewModel : ObservableObject
         set
         {
             SetField(ref _showHiddenGames, value);
+            NotifyFilterCountChanged();
             GamesView.Refresh();
         }
     }
@@ -202,8 +206,53 @@ public class MainViewModel : ObservableObject
         set
         {
             SetField(ref _showUninstalledGames, value);
+            NotifyFilterCountChanged();
             GamesView.Refresh();
         }
+    }
+
+    /// <summary>
+    /// Quantos filtros que realmente escondem jogos estão ligados --
+    /// plataforma diferente de "Todas", mostrar ocultos, mostrar
+    /// desinstalados. Ordenação e jogos por linha não contam (não filtram
+    /// nada). Alimenta o selo do botão de filtros.
+    /// </summary>
+    public int ActiveFilterCount =>
+        (SelectedPlatformFilter?.Value is not null ? 1 : 0)
+        + (ShowHiddenGames ? 1 : 0)
+        + (ShowUninstalledGames ? 1 : 0);
+
+    public bool HasActiveFilters => ActiveFilterCount > 0;
+
+    public string ActiveFilterSummary => ActiveFilterCount switch
+    {
+        0 => Loc.Instance["Filter_NoneActive"],
+        1 => Loc.Instance["Filter_OneActive"],
+        var count => Loc.Instance.Format("Filter_ManyActiveFormat", count),
+    };
+
+    private void NotifyFilterCountChanged()
+    {
+        RaisePropertyChanged(nameof(ActiveFilterCount));
+        RaisePropertyChanged(nameof(HasActiveFilters));
+        RaisePropertyChanged(nameof(ActiveFilterSummary));
+    }
+
+    /// <summary>Volta plataforma/ocultos/desinstalados ao padrão -- não mexe na busca, na ordenação nem nos jogos por linha.</summary>
+    private void ClearFilters()
+    {
+        SelectedPlatformFilter = PlatformFilterOptions[0];
+        ShowHiddenGames = false;
+        ShowUninstalledGames = false;
+    }
+
+    private bool _isRefreshingLibrary;
+
+    /// <summary>True enquanto a biblioteca está sendo reescaneada em segundo plano -- a setinha de atualizar gira.</summary>
+    public bool IsRefreshingLibrary
+    {
+        get => _isRefreshingLibrary;
+        private set => SetField(ref _isRefreshingLibrary, value);
     }
 
     private SortOptionItem _selectedSortOption = null!;
@@ -212,6 +261,7 @@ public class MainViewModel : ObservableObject
         get => _selectedSortOption;
         set
         {
+            if (value is null) return;
             SetField(ref _selectedSortOption, value);
             ApplySort();
         }
@@ -230,6 +280,7 @@ public class MainViewModel : ObservableObject
         get => _selectedGamesPerRow;
         set
         {
+            if (value is null) return;
             SetField(ref _selectedGamesPerRow, value);
             RecalculateTileWidth();
         }
@@ -521,7 +572,8 @@ public class MainViewModel : ObservableObject
         _steamCdnCoverArtService = steamCdnCoverArtService;
         _settingsStore = settingsStore;
 
-        RefreshLibraryCommand = new RelayCommand(RefreshLibrary);
+        RefreshLibraryCommand = new RelayCommand(RefreshLibraryInBackground);
+        ClearFiltersCommand = new RelayCommand(ClearFilters);
         LaunchGameCommand = new RelayCommand<GameViewModel>(LaunchGame);
         OpenScreenshotsFolderCommand = new RelayCommand<GameViewModel>(OpenScreenshotsFolder);
         ShowGameDetailCommand = new RelayCommand<GameViewModel>(ShowGameDetail);
@@ -670,6 +722,7 @@ public class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(SelectedPlatformFilter));
         RaisePropertyChanged(nameof(SelectedGamesPerRow));
         RaisePropertyChanged(nameof(SelectedScreenshotCaptureMode));
+        RaisePropertyChanged(nameof(ActiveFilterSummary));
     }
 
     private bool FilterGame(object item)
@@ -902,6 +955,65 @@ public class MainViewModel : ObservableObject
         var folder = _screenshotService.GetGameScreenshotsDirectory(gameViewModel.Game);
         Directory.CreateDirectory(folder);
         Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// Versão do clique manual: o scan roda em segundo plano (a janela não
+    /// trava e a setinha de atualizar pode girar) e só o recarregamento da
+    /// lista volta pra thread da UI. Ignora cliques enquanto um scan já
+    /// está em andamento. A inicialização continua usando RefreshLibrary()
+    /// síncrono, porque o resto do construtor espera a lista já carregada.
+    /// </summary>
+    private void RefreshLibraryInBackground()
+    {
+        if (IsRefreshingLibrary)
+            return;
+
+        IsRefreshingLibrary = true;
+        StatusMessage = Loc.Instance["Status_ScanningGames"];
+
+        Task.Run(() =>
+        {
+            var totalDiscovered = 0;
+            var succeeded = false;
+            try
+            {
+                foreach (var scanner in _scanners)
+                {
+                    var discoveredGames = scanner.ScanInstalledGames();
+                    foreach (var game in discoveredGames)
+                        _gameRepository.Upsert(game);
+
+                    totalDiscovered += discoveredGames.Count;
+                }
+
+                succeeded = true;
+            }
+            catch (Exception ex)
+            {
+                FileLogger.LogException("[MainViewModel] Falha ao reescanear a biblioteca", ex);
+            }
+
+            RunOnUiThread(() =>
+            {
+                try
+                {
+                    LoadFromDatabase();
+                    _processWatcher.SetWatchedLibrary(WatchableGames());
+
+                    StatusMessage = succeeded
+                        ? Loc.Instance.Format("Status_GamesFoundFormat", totalDiscovered)
+                        : Loc.Instance["Status_Ready"];
+
+                    if (succeeded)
+                        FetchMissingCoverArt(announceWhenNothingToDo: false);
+                }
+                finally
+                {
+                    IsRefreshingLibrary = false;
+                }
+            });
+        });
     }
 
     private void RefreshLibrary()

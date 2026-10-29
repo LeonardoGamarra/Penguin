@@ -5,21 +5,15 @@
         xmlns:loc="clr-namespace:Penguin.App.Localization"
         Title="Penguin" Height="640" Width="1040"
         Icon="pack://application:,,,/Assets/penguin_icon.png"
-        Background="#1E1E1E">
+        Background="{StaticResource Brush.Bg}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 
-        <Style x:Key="NavItemStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#888888"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="20,10"/>
-        </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="180"/>
+            <ColumnDefinition Width="200"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -28,68 +22,27 @@
         </Grid.RowDefinitions>
 
         <!-- Barra lateral -->
-        <StackPanel Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Background="#181818">
-            <StackPanel Orientation="Horizontal" Margin="16,20,16,28">
+        <StackPanel Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Background="{StaticResource Brush.Sidebar}">
+            <StackPanel Orientation="Horizontal" Margin="20,20,16,26">
                 <Image Source="pack://application:,,,/Assets/penguin_icon.png" Width="28" Height="28"/>
                 <TextBlock Text="Penguin" FontSize="16" FontWeight="Bold" Foreground="White"
                            VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
 
-            <TextBlock Text="{Binding Path=[Nav_Library], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnLibraryTabClick">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsLibraryTabActive}" Value="True">
-                                <Setter Property="Foreground" Value="White"/>
-                                <Setter Property="FontSize" Value="18"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-
-            <TextBlock Text="{Binding Path=[Nav_Memories], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnMemoriesTabClick">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsMemoriesTabActive}" Value="True">
-                                <Setter Property="Foreground" Value="White"/>
-                                <Setter Property="FontSize" Value="18"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-
-            <TextBlock Text="{Binding Path=[Nav_Calendar], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnCalendarTabClick">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsCalendarTabActive}" Value="True">
-                                <Setter Property="Foreground" Value="White"/>
-                                <Setter Property="FontSize" Value="18"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-
-            <TextBlock Text="{Binding Path=[Nav_Settings], Source={x:Static loc:Loc.Instance}}" MouseLeftButtonUp="OnSettingsTabClick">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource NavItemStyle}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsSettingsTabActive}" Value="True">
-                                <Setter Property="Foreground" Value="White"/>
-                                <Setter Property="FontSize" Value="18"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <StackPanel Margin="12,0">
+                <RadioButton Style="{StaticResource NavButton}" Tag="{StaticResource Icon.Library}"
+                             Content="{Binding Path=[Nav_Library], Source={x:Static loc:Loc.Instance}}"
+                             IsChecked="{Binding IsLibraryTabActive, Mode=OneWay}" Click="OnLibraryTabClick"/>
+                <RadioButton Style="{StaticResource NavButton}" Tag="{StaticResource Icon.Memories}"
+                             Content="{Binding Path=[Nav_Memories], Source={x:Static loc:Loc.Instance}}"
+                             IsChecked="{Binding IsMemoriesTabActive, Mode=OneWay}" Click="OnMemoriesTabClick"/>
+                <RadioButton Style="{StaticResource NavButton}" Tag="{StaticResource Icon.Calendar}"
+                             Content="{Binding Path=[Nav_Calendar], Source={x:Static loc:Loc.Instance}}"
+                             IsChecked="{Binding IsCalendarTabActive, Mode=OneWay}" Click="OnCalendarTabClick"/>
+                <RadioButton Style="{StaticResource NavButton}" Tag="{StaticResource Icon.Settings}"
+                             Content="{Binding Path=[Nav_Settings], Source={x:Static loc:Loc.Instance}}"
+                             IsChecked="{Binding IsSettingsTabActive, Mode=OneWay}" Click="OnSettingsTabClick"/>
+            </StackPanel>
         </StackPanel>
 
         <!-- Conteúdo: as duas views ficam sobrepostas no mesmo Grid, só uma
