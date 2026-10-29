@@ -39,7 +39,7 @@
             <Border x:Name="Card"
                     Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                     Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
-                    Margin="8" CornerRadius="8"
+                    Margin="8" CornerRadius="14"
                     Background="#1A1A1A" RenderTransformOrigin="0.5,0.5"
                     Cursor="Hand"
                     ToolTip="{Binding Name}">
@@ -59,7 +59,7 @@
                 <Border.OpacityMask>
                     <VisualBrush>
                         <VisualBrush.Visual>
-                            <Rectangle Fill="White" RadiusX="8" RadiusY="8"
+                            <Rectangle Fill="White" RadiusX="14" RadiusY="14"
                                        Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                        Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"/>
                         </VisualBrush.Visual>
@@ -175,7 +175,7 @@
             <Border x:Name="AddCard"
                     Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                     Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
-                    Margin="8" CornerRadius="8" Cursor="Hand"
+                    Margin="8" CornerRadius="14" Cursor="Hand"
                     BorderThickness="2" BorderBrush="#444" Background="Transparent"
                     MouseLeftButtonUp="OnAddGameCardClick">
                 <Border.Style>
@@ -199,20 +199,136 @@
     <Grid Margin="16,16,16,4">
         <!-- Grade da biblioteca -->
         <DockPanel Visibility="{Binding IsShowingDetail, Converter={StaticResource InverseBoolToVisibility}}">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
-                <TextBlock Text="{Binding Path=[Library_SearchLabel], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
-                <TextBox Width="180" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
-                <ComboBox Width="160" Margin="8,0,0,0" ItemsSource="{Binding PlatformFilterOptions}" SelectedItem="{Binding SelectedPlatformFilter}"/>
-                <ComboBox Width="180" Margin="8,0,0,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}"/>
+            <!-- Barra superior: busca em pílula + botão de filtros (abre o
+                 popup logo abaixo) + atualizar (a setinha gira enquanto
+                 a biblioteca está sendo escaneada). -->
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-                <TextBlock Text="{Binding Path=[Library_GamesPerRow], Source={x:Static loc:Loc.Instance}}" Margin="20,0,6,0" VerticalAlignment="Center" Opacity="0.7"/>
-                <ComboBox Width="140" ItemsSource="{Binding GamesPerRowOptions}" SelectedItem="{Binding SelectedGamesPerRow}"/>
+                <TextBox Style="{StaticResource PillSearchBox}"
+                         Tag="{Binding Path=[Library_SearchPlaceholder], Source={x:Static loc:Loc.Instance}}"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
 
-                <CheckBox Content="{Binding Path=[Library_ShowHidden], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding ShowHiddenGames}"
-                          Margin="20,0,0,0" VerticalAlignment="Center" Foreground="#DDDDDD"/>
-                <CheckBox Content="{Binding Path=[Library_ShowUninstalled], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding ShowUninstalledGames}"
-                          Margin="12,0,0,0" VerticalAlignment="Center" Foreground="#DDDDDD"/>
-            </StackPanel>
+                <Grid Grid.Column="1" Margin="10,0,0,0">
+                    <Button x:Name="FilterButton" Style="{StaticResource IconButton}" Click="OnFilterButtonClick"
+                            ToolTip="{Binding Path=[Library_FiltersTooltip], Source={x:Static loc:Loc.Instance}}">
+                        <Image Source="{StaticResource Icon.Filter}" Width="20" Height="20"/>
+                    </Button>
+                    <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource Brush.Accent}"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0" IsHitTestVisible="False"
+                            Visibility="{Binding HasActiveFilters, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding ActiveFilterCount}" Foreground="White" FontSize="10" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=FilterButton}" Placement="Bottom"
+                           HorizontalOffset="-298" VerticalOffset="8" StaysOpen="False" AllowsTransparency="True"
+                           Closed="OnFilterPopupClosed">
+                        <Border Width="340" Margin="12" Padding="16" CornerRadius="18"
+                                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
+                            </Border.Effect>
+                            <StackPanel>
+                                <StackPanel.Resources>
+                                    <Style x:Key="FilterSectionTitle" TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+                                        <Setter Property="FontSize" Value="11"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="Margin" Value="0,14,0,8"/>
+                                    </Style>
+                                </StackPanel.Resources>
+
+                                <TextBlock Text="{Binding Path=[Filter_Platform], Source={x:Static loc:Loc.Instance}}"
+                                           Style="{StaticResource FilterSectionTitle}" Margin="0,0,0,8"/>
+                                <ListBox Style="{StaticResource ChipListBox}" ItemsSource="{Binding PlatformFilterOptions}"
+                                         SelectedItem="{Binding SelectedPlatformFilter}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Label}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock Text="{Binding Path=[Filter_SortBy], Source={x:Static loc:Loc.Instance}}"
+                                           Style="{StaticResource FilterSectionTitle}"/>
+                                <ListBox Style="{StaticResource ChipListBox}" ItemsSource="{Binding SortOptions}"
+                                         SelectedItem="{Binding SelectedSortOption}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Label}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock Text="{Binding Path=[Filter_GamesPerRow], Source={x:Static loc:Loc.Instance}}"
+                                           Style="{StaticResource FilterSectionTitle}"/>
+                                <ListBox Style="{StaticResource SegmentedListBox}" ItemsSource="{Binding GamesPerRowOptions}"
+                                         SelectedItem="{Binding SelectedGamesPerRow}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Columns}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock Text="{Binding Path=[Filter_Show], Source={x:Static loc:Loc.Instance}}"
+                                           Style="{StaticResource FilterSectionTitle}"/>
+                                <CheckBox Style="{StaticResource SwitchCheckBox}"
+                                          Content="{Binding Path=[Filter_ShowHidden], Source={x:Static loc:Loc.Instance}}"
+                                          IsChecked="{Binding ShowHiddenGames}"/>
+                                <CheckBox Style="{StaticResource SwitchCheckBox}"
+                                          Content="{Binding Path=[Filter_ShowUninstalled], Source={x:Static loc:Loc.Instance}}"
+                                          IsChecked="{Binding ShowUninstalledGames}"/>
+
+                                <Grid Margin="0,14,0,0">
+                                    <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" VerticalAlignment="Top"/>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}"
+                                                Content="{Binding Path=[Filter_ClearAll], Source={x:Static loc:Loc.Instance}}"
+                                                Command="{Binding ClearFiltersCommand}"/>
+                                        <TextBlock Text="{Binding ActiveFilterSummary}" Foreground="{StaticResource Brush.Muted}"
+                                                   FontSize="12" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
+
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="10,0,0,0"
+                        Command="{Binding RefreshLibraryCommand}"
+                        ToolTip="{Binding Path=[Library_RefreshTooltip], Source={x:Static loc:Loc.Instance}}">
+                    <Image Source="{StaticResource Icon.Refresh}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5">
+                        <Image.RenderTransform>
+                            <RotateTransform Angle="0"/>
+                        </Image.RenderTransform>
+                        <Image.Style>
+                            <Style TargetType="Image">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRefreshingLibrary}" Value="True">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="RefreshSpin">
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="0" To="360" Duration="0:0:1.1" RepeatBehavior="Forever"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <StopStoryboard BeginStoryboardName="RefreshSpin"/>
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Image.Style>
+                    </Image>
+                </Button>
+            </Grid>
 
             <ScrollViewer x:Name="LibraryScrollViewer" VerticalScrollBarVisibility="Auto" SizeChanged="OnLibraryScrollViewerSizeChanged">
                 <!-- ItemsSource é montado no code-behind (ver LibraryView.xaml.cs)

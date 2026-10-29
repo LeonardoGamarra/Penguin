@@ -69,6 +69,25 @@ public partial class LibraryView : UserControl
 
     private void OnAddGameCardClick(object sender, RoutedEventArgs e) => OnAddManualGame();
 
+    private long _filterPopupClosedAtTicks;
+
+    /// <summary>
+    /// Com StaysOpen=False, clicar no botão com o popup aberto primeiro
+    /// FECHA o popup (clique "fora" dele) e só depois dispara o Click, que
+    /// reabriria na hora -- o botão nunca conseguiria fechar. Ignora o
+    /// Click que vem logo depois de um fechamento, pra o segundo clique
+    /// funcionar como "fechar".
+    /// </summary>
+    private void OnFilterButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (Environment.TickCount64 - _filterPopupClosedAtTicks < 250)
+            return;
+
+        FilterPopup.IsOpen = true;
+    }
+
+    private void OnFilterPopupClosed(object? sender, EventArgs e) => _filterPopupClosedAtTicks = Environment.TickCount64;
+
     private void OnPlayGameClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is GameViewModel gameViewModel)
