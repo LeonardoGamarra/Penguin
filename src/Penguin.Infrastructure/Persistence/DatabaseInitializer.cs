@@ -89,6 +89,7 @@ public static class DatabaseInitializer
         AddColumnIfMissing(connection, table: "games", column: "nvidia_screenshot_folder_name", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "is_uninstalled", definition: "INTEGER NOT NULL DEFAULT 0");
         AddColumnIfMissing(connection, table: "games", column: "is_favorite", definition: "INTEGER NOT NULL DEFAULT 0");
+        AddColumnIfMissing(connection, table: "games", column: "status", definition: "INTEGER NOT NULL DEFAULT 0");
     }
 
     /// <summary>

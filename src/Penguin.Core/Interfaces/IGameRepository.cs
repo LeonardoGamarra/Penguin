@@ -33,6 +33,9 @@ public interface IGameRepository
     /// <summary>Marca/desmarca o jogo como favorito — diferente de SetUninstalled, Upsert nunca toca em IsFavorite (preferência do usuário, como IsHidden).</summary>
     void SetFavorite(Guid id, bool isFavorite);
 
+    /// <summary>Define o status do jogo (GameStatus.None limpa) — Upsert nunca toca em Status (preferência do usuário).</summary>
+    void SetStatus(Guid id, GameStatus status);
+
     /// <summary>Salva a descrição buscada da Steam (ou null, se a busca não achou nada), em que idioma e quando foi buscada — cache local, ver Game.DescriptionFetchedAt/DescriptionLanguage.</summary>
     void SaveDescription(Guid id, string? description, string language, DateTime fetchedAtUtc);
 

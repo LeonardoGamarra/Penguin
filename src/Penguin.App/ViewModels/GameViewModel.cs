@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows.Media;
+using Brush = System.Windows.Media.Brush;
 using System.Windows.Media.Imaging;
 using Penguin.App.Infrastructure;
 using Penguin.App.Localization;
@@ -41,6 +42,7 @@ public class GameViewModel : ObservableObject
         RaisePropertyChanged(nameof(ToggleHiddenMenuText));
         RaisePropertyChanged(nameof(ToggleUninstalledMenuText));
         RaisePropertyChanged(nameof(ToggleFavoriteMenuText));
+        RaisePropertyChanged(nameof(StatusLabel));
         RaisePropertyChanged(nameof(AutoScreenshotToggleText));
     }
 
@@ -92,6 +94,20 @@ public class GameViewModel : ObservableObject
 
     /// <summary>Texto do item de menu que alterna "desinstalado" — muda de sentido conforme o estado atual.</summary>
     public string ToggleUninstalledMenuText => Loc.Instance[IsUninstalled ? "Game_MarkInstalled" : "Game_MarkUninstalled"];
+
+    public GameStatus Status => Game.Status;
+    public bool HasStatus => Game.Status != GameStatus.None;
+    public string StatusLabel => GameStatusDisplay.GetLabel(Game.Status);
+    public Brush StatusBrush => GameStatusDisplay.GetBrush(Game.Status);
+
+    /// <summary>Notifica os campos de status depois que MainViewModel.SetStatus muda Game.Status por fora (Game não é INotifyPropertyChanged).</summary>
+    public void RefreshStatusState()
+    {
+        RaisePropertyChanged(nameof(Status));
+        RaisePropertyChanged(nameof(HasStatus));
+        RaisePropertyChanged(nameof(StatusLabel));
+        RaisePropertyChanged(nameof(StatusBrush));
+    }
 
     public bool IsFavorite => Game.IsFavorite;
 

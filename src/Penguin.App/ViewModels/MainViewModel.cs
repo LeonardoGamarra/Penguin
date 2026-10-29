@@ -212,6 +212,28 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    private IReadOnlyList<GameStatusFilterItem> _statusFilterOptions = null!;
+    public IReadOnlyList<GameStatusFilterItem> StatusFilterOptions
+    {
+        get => _statusFilterOptions;
+        private set => SetField(ref _statusFilterOptions, value);
+    }
+
+    private GameStatusFilterItem _selectedStatusFilter = null!;
+
+    /// <summary>Filtro por status do jogo -- Value nulo é "Todos" (sem filtro). Esconde os jogos de outro status, como "só favoritos".</summary>
+    public GameStatusFilterItem SelectedStatusFilter
+    {
+        get => _selectedStatusFilter;
+        set
+        {
+            if (value is null) return;
+            SetField(ref _selectedStatusFilter, value);
+            NotifyFilterCountChanged();
+            GamesView.Refresh();
+        }
+    }
+
     private bool _showOnlyFavorites;
 
     /// <summary>Filtro "só favoritos" -- ao contrário de ocultos/desinstalados (que ACRESCENTAM jogos à lista), este ESCONDE os que não são favoritos.</summary>
@@ -236,7 +258,8 @@ public class MainViewModel : ObservableObject
         (SelectedPlatformFilter?.Value is not null ? 1 : 0)
         + (ShowHiddenGames ? 1 : 0)
         + (ShowUninstalledGames ? 1 : 0)
-        + (ShowOnlyFavorites ? 1 : 0);
+        + (ShowOnlyFavorites ? 1 : 0)
+        + (SelectedStatusFilter?.Value is not null ? 1 : 0);
 
     public bool HasActiveFilters => ActiveFilterCount > 0;
 
@@ -261,6 +284,7 @@ public class MainViewModel : ObservableObject
         ShowHiddenGames = false;
         ShowUninstalledGames = false;
         ShowOnlyFavorites = false;
+        SelectedStatusFilter = StatusFilterOptions[0];
     }
 
     private bool _isRefreshingLibrary;
@@ -630,6 +654,7 @@ public class MainViewModel : ObservableObject
             liveView.LiveSortingProperties.Add(nameof(GameViewModel.LastPlayedAt));
         }
         _selectedPlatformFilter = PlatformFilterOptions[0];
+        _selectedStatusFilter = StatusFilterOptions[0];
         _selectedSortOption = SortOptions[0];
         _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha
         // Sem valor salvo (nunca configurado) ou opção que não existe mais
@@ -702,6 +727,18 @@ public class MainViewModel : ObservableObject
         if (previousSort is { } sortValue)
             _selectedSortOption = SortOptions.First(o => o.Value == sortValue);
 
+        var previousStatus = _selectedStatusFilter?.Value;
+        StatusFilterOptions = new[]
+        {
+            new GameStatusFilterItem(Loc.Instance["Filter_StatusAll"], null),
+            new GameStatusFilterItem(GameStatusDisplay.GetLabel(GameStatus.Playing), GameStatus.Playing),
+            new GameStatusFilterItem(GameStatusDisplay.GetLabel(GameStatus.Backlog), GameStatus.Backlog),
+            new GameStatusFilterItem(GameStatusDisplay.GetLabel(GameStatus.Completed), GameStatus.Completed),
+            new GameStatusFilterItem(GameStatusDisplay.GetLabel(GameStatus.Dropped), GameStatus.Dropped),
+            new GameStatusFilterItem(GameStatusDisplay.GetLabel(GameStatus.WithFriends), GameStatus.WithFriends),
+        };
+        _selectedStatusFilter = StatusFilterOptions.First(o => o.Value == previousStatus);
+
         var previousPlatform = _selectedPlatformFilter?.Value;
         PlatformFilterOptions = new[]
         {
@@ -740,6 +777,7 @@ public class MainViewModel : ObservableObject
         // antigo (objeto que não existe mais na lista recriada).
         RaisePropertyChanged(nameof(SelectedSortOption));
         RaisePropertyChanged(nameof(SelectedPlatformFilter));
+        RaisePropertyChanged(nameof(SelectedStatusFilter));
         RaisePropertyChanged(nameof(SelectedGamesPerRow));
         RaisePropertyChanged(nameof(SelectedScreenshotCaptureMode));
         RaisePropertyChanged(nameof(ActiveFilterSummary));
@@ -756,6 +794,9 @@ public class MainViewModel : ObservableObject
             return false;
 
         if (ShowOnlyFavorites && !game.IsFavorite)
+            return false;
+
+        if (SelectedStatusFilter?.Value is { } status && game.Status != status)
             return false;
 
         if (_selectedPlatformFilter?.Value is { } platform && game.Game.Platform != platform)
@@ -967,6 +1008,7 @@ public class MainViewModel : ObservableObject
             _gameRepository,
             launch: () => LaunchGame(gameViewModel),
             toggleUninstalled: () => ToggleUninstalled(gameViewModel),
+            setStatus: status => SetStatus(gameViewModel, status),
             back: CloseGameDetail);
 
         SelectedGameDetail.CampaignChanged += (_, _) => CampaignChanged?.Invoke(this, EventArgs.Empty);
@@ -1272,6 +1314,28 @@ public class MainViewModel : ObservableObject
         StatusMessage = favorite
             ? Loc.Instance.Format("Status_GameFavoritedFormat", gameViewModel.Name)
             : Loc.Instance.Format("Status_GameUnfavoritedFormat", gameViewModel.Name);
+    }
+
+    /// <summary>
+    /// Define o status do jogo (GameStatus.None limpa). Atualiza o mesmo
+    /// objeto (não LoadFromDatabase) pelo mesmo motivo de ToggleUninstalled
+    /// -- é acionável pela página de detalhes, que guarda referência a
+    /// este GameViewModel. Acionado tanto pelo menu de contexto da grade
+    /// quanto pelos chips da página do jogo.
+    /// </summary>
+    public void SetStatus(GameViewModel? gameViewModel, GameStatus status)
+    {
+        if (gameViewModel is null || gameViewModel.Game.Status == status) return;
+
+        _gameRepository.SetStatus(gameViewModel.Game.Id, status);
+
+        gameViewModel.Game.Status = status;
+        gameViewModel.RefreshStatusState();
+        GamesView.Refresh();
+
+        StatusMessage = status == GameStatus.None
+            ? Loc.Instance.Format("Status_GameStatusClearedFormat", gameViewModel.Name)
+            : Loc.Instance.Format("Status_GameStatusChangedFormat", gameViewModel.Name, GameStatusDisplay.GetLabel(status));
     }
 
     public void ToggleUninstalled(GameViewModel? gameViewModel)

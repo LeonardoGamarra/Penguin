@@ -227,6 +227,15 @@ da sua jornada pelos jogos.
   usando o fim da sessão mais recente de cada jogo (um jogo aberto agora
   conta como jogado agora e sobe pro topo na hora); jogos nunca jogados
   ficam no fim, em ordem alfabética.
+- ✅ **Status do jogo**: jogando, backlog (comprado/instalado mas ainda não
+  começou), zerado, abandonado e "com os amigos" (só joga em grupo).
+  Marcado à mão (nada é inferido sozinho, nem de campanha concluída): pelo
+  menu de contexto do card (submenu "Status") ou pelo botão de status da
+  página do jogo (uma pílula com o status atual que abre um popup com as
+  opções). Aparece como selo colorido no card e vira filtro no popup de
+  filtros. Preferência sua, como favoritar: um rescan não desfaz. O popup
+  de filtros rola por dentro quando tem conteúdo demais, com "Limpar
+  filtros" fixo embaixo.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -336,9 +345,10 @@ dotnet test
 Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
 prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
-   começou), zerado, abandonado e "com os amigos" (só joga em grupo), mais
-   nota e anotações. Serve de filtro no popup do item 1.
+1. **Nota e anotações por jogo.** Faltou da ideia original de "status do
+   jogo" (o status em si já está pronto, ver Status atual): uma nota (ex.:
+   0 a 10 ou estrelas) e um campo de anotações livres, na página do jogo.
+   A nota pode virar critério de ordenação/filtro no popup de filtros.
 2. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
    sem precisar escrever nada, e tags (com cor própria) pra
