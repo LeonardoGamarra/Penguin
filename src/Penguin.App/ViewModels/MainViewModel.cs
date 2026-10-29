@@ -627,6 +627,7 @@ public class MainViewModel : ObservableObject
             // reordena sozinha assim que o tempo total de um jogo muda.
             liveView.IsLiveSorting = true;
             liveView.LiveSortingProperties.Add(nameof(GameViewModel.TotalPlaytime));
+            liveView.LiveSortingProperties.Add(nameof(GameViewModel.LastPlayedAt));
         }
         _selectedPlatformFilter = PlatformFilterOptions[0];
         _selectedSortOption = SortOptions[0];
@@ -695,6 +696,7 @@ public class MainViewModel : ObservableObject
         {
             new SortOptionItem(Loc.Instance["Sort_NameAscending"], LibrarySortOption.NameAscending),
             new SortOptionItem(Loc.Instance["Sort_PlaytimeDescending"], LibrarySortOption.PlaytimeDescending),
+            new SortOptionItem(Loc.Instance["Sort_RecentlyPlayed"], LibrarySortOption.RecentlyPlayed),
             new SortOptionItem(Loc.Instance["Sort_RecentlyAdded"], LibrarySortOption.RecentlyAdded),
         };
         if (previousSort is { } sortValue)
@@ -770,6 +772,13 @@ public class MainViewModel : ObservableObject
         {
             case LibrarySortOption.PlaytimeDescending:
                 GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.TotalPlaytime), ListSortDirection.Descending));
+                break;
+            case LibrarySortOption.RecentlyPlayed:
+                // Nulo (nunca jogado) é "menor" que qualquer data, então em
+                // ordem decrescente vai pro fim; empate (inclusive entre os
+                // nunca jogados) desempata por nome.
+                GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.LastPlayedAt), ListSortDirection.Descending));
+                GamesView.SortDescriptions.Add(new SortDescription(nameof(GameViewModel.Name), ListSortDirection.Ascending));
                 break;
             case LibrarySortOption.RecentlyAdded:
                 GamesView.SortDescriptions.Add(new SortDescription($"{nameof(GameViewModel.Game)}.{nameof(Game.InstalledAt)}", ListSortDirection.Descending));
@@ -1291,10 +1300,11 @@ public class MainViewModel : ObservableObject
     private void LoadFromDatabase()
     {
         Games.Clear();
+        var lastPlayed = _sessionRepository.GetLastPlayedByGame();
         foreach (var game in _gameRepository.GetAll())
         {
             var totalPlaytime = _sessionRepository.GetTotalPlaytime(game.Id);
-            Games.Add(new GameViewModel(game, totalPlaytime));
+            Games.Add(new GameViewModel(game, totalPlaytime, lastPlayed.TryGetValue(game.Id, out var lastPlayedAt) ? lastPlayedAt : null));
         }
     }
 
@@ -1345,6 +1355,7 @@ public class MainViewModel : ObservableObject
             if (vm is not null)
             {
                 vm.IsRunning = true;
+                vm.LastPlayedAt = DateTime.UtcNow;
                 StatusMessage = Loc.Instance.Format("Status_GameRunningFormat", vm.Name);
                 StatusBarState = StatusBarState.Running;
             }
@@ -1361,6 +1372,7 @@ public class MainViewModel : ObservableObject
             if (vm is not null)
             {
                 vm.IsRunning = false;
+                vm.LastPlayedAt = session.EndedAt ?? DateTime.UtcNow;
                 vm.TotalPlaytime = _sessionRepository.GetTotalPlaytime(session.GameId);
                 StatusMessage = Loc.Instance.Format("Status_SessionRecordedFormat", vm.Name, session.Duration.ToString(@"hh\:mm\:ss"));
             }

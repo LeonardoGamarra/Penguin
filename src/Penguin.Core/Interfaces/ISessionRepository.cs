@@ -16,6 +16,14 @@ public interface ISessionRepository
     /// <summary>Tempo total (somado) já jogado de um jogo específico.</summary>
     TimeSpan GetTotalPlaytime(Guid gameId);
 
+    /// <summary>
+    /// Quando cada jogo foi jogado pela última vez (UTC): o fim da sessão
+    /// mais recente (ou o início, se a sessão ficou sem fim). Jogos que
+    /// nunca tiveram sessão não aparecem no resultado. Base da ordenação
+    /// "Jogados recentemente".
+    /// </summary>
+    IReadOnlyDictionary<Guid, DateTime> GetLastPlayedByGame();
+
     /// <summary>Remove todas as sessões de um jogo (usado ao remover o jogo da biblioteca).</summary>
     void DeleteByGame(Guid gameId);
 

@@ -18,10 +18,11 @@ public class GameViewModel : ObservableObject
 {
     public Game Game { get; }
 
-    public GameViewModel(Game game, TimeSpan totalPlaytime)
+    public GameViewModel(Game game, TimeSpan totalPlaytime, DateTime? lastPlayedAt = null)
     {
         Game = game;
         _totalPlaytime = totalPlaytime;
+        _lastPlayedAt = lastPlayedAt;
         CoverImage = ResolveCoverImage(game);
     }
 
@@ -124,6 +125,21 @@ public class GameViewModel : ObservableObject
     }
 
     public string TotalPlaytimeFormatted => FormatDuration(TotalPlaytime);
+
+    private DateTime? _lastPlayedAt;
+
+    /// <summary>
+    /// Quando foi jogado pela última vez (UTC) -- null se nunca. Chave da
+    /// ordenação "Jogados recentemente" (ver MainViewModel.ApplySort);
+    /// com ordenação ao vivo, mudar isso reposiciona o card sozinho. Um
+    /// jogo aberto agora conta como jogado agora, mesmo a sessão só sendo
+    /// gravada quando ele fecha.
+    /// </summary>
+    public DateTime? LastPlayedAt
+    {
+        get => _lastPlayedAt;
+        set => SetField(ref _lastPlayedAt, value);
+    }
 
     private bool _isRunning;
     public bool IsRunning

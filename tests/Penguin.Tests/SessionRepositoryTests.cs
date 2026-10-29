@@ -218,4 +218,28 @@ public class SessionRepositoryTests : IDisposable
 
         Assert.Empty(result);
     }
+
+    [Fact]
+    public void GetLastPlayedByGame_ReturnsMostRecentEndPerGame_AndOmitsNeverPlayed()
+    {
+        var repo = new SessionRepository(ConnectionString);
+        DatabaseInitializer.Initialize(ConnectionString);
+        SeedGame(repo: null, connectionString: ConnectionString, out var playedTwice);
+        SeedGame(repo: null, connectionString: ConnectionString, out var playedOnce);
+        SeedGame(repo: null, connectionString: ConnectionString, out var neverPlayed);
+
+        var older = new DateTime(2026, 8, 10, 20, 0, 0, DateTimeKind.Utc);
+        var newer = new DateTime(2026, 8, 14, 3, 0, 0, DateTimeKind.Utc);
+        repo.Add(new GameSession { GameId = playedTwice, StartedAt = older, EndedAt = older.AddHours(1) });
+        repo.Add(new GameSession { GameId = playedTwice, StartedAt = newer, EndedAt = newer.AddHours(2) });
+        // Sessão sem fim (ex.: app fechou com o jogo aberto): conta o início.
+        repo.Add(new GameSession { GameId = playedOnce, StartedAt = older, EndedAt = null });
+
+        var lastPlayed = repo.GetLastPlayedByGame();
+
+        Assert.Equal(newer.AddHours(2), lastPlayed[playedTwice]);
+        Assert.Equal(DateTimeKind.Utc, lastPlayed[playedTwice].Kind);
+        Assert.Equal(older, lastPlayed[playedOnce]);
+        Assert.False(lastPlayed.ContainsKey(neverPlayed));
+    }
 }

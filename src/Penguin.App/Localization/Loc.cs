@@ -240,6 +240,7 @@ public sealed class Loc : INotifyPropertyChanged
         // Opções (sort/filtro/jogos por linha)
         ["Sort_NameAscending"] = "Nome (A-Z)",
         ["Sort_PlaytimeDescending"] = "Mais jogado",
+        ["Sort_RecentlyPlayed"] = "Jogados recentemente",
         ["Sort_RecentlyAdded"] = "Adicionado recentemente",
         ["Platform_All"] = "Todas as plataformas",
         ["Platform_Manual"] = "Manual",
@@ -522,6 +523,7 @@ public sealed class Loc : INotifyPropertyChanged
         // Options (sort/filter/games per row)
         ["Sort_NameAscending"] = "Name (A-Z)",
         ["Sort_PlaytimeDescending"] = "Most played",
+        ["Sort_RecentlyPlayed"] = "Recently played",
         ["Sort_RecentlyAdded"] = "Recently added",
         ["Platform_All"] = "All platforms",
         ["Platform_Manual"] = "Manual",
