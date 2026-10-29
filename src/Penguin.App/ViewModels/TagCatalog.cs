@@ -21,6 +21,10 @@ public static class TagPalette
 
     public static string DefaultHex => Swatches[0].Hex;
 
+    /// <summary>Opção extra no fim da paleta: abre o seletor de cor livre (Hex "custom" não é uma cor de verdade).</summary>
+    public const string CustomHex = "custom";
+    public static TagSwatch CustomSwatch { get; } = new(CustomHex, System.Windows.Media.Brushes.Transparent);
+
     public static Brush ToBrush(string hex)
     {
         var brush = new SolidColorBrush(TryParse(hex));

@@ -106,8 +106,10 @@ public partial class MemoriesView : UserControl
         if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
             return;
 
-        if (Keyboard.Modifiers == ModifierKeys.Control)
-            screenshot.IsSelected = !screenshot.IsSelected;
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            ViewModel.SelectRange(screenshot);
+        else if (Keyboard.Modifiers == ModifierKeys.Control)
+            ViewModel.ToggleSelection(screenshot);
         else
             ViewModel.OpenViewerCommand.Execute(screenshot);
     }

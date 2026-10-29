@@ -247,6 +247,31 @@ public class MemoriesViewModel : ObservableObject
     public IReadOnlyList<Guid> GetSelectedIds() =>
         _memoryById.Values.Where(s => s.IsSelected).Select(s => s.ScreenshotId).ToList();
 
+    private MemoryScreenshotViewModel? _selectionAnchor;
+
+    /// <summary>Ctrl+clique: liga/desliga a screenshot e a torna o ponto de partida de um Ctrl+Shift+clique.</summary>
+    public void ToggleSelection(MemoryScreenshotViewModel screenshot)
+    {
+        screenshot.IsSelected = !screenshot.IsSelected;
+        _selectionAnchor = screenshot;
+    }
+
+    /// <summary>Ctrl+Shift+clique: marca todas as screenshots visíveis entre o último ponto de clique e esta (na ordem da tela, inclusive as duas). Sem ponto anterior, só marca esta.</summary>
+    public void SelectRange(MemoryScreenshotViewModel screenshot)
+    {
+        var flat = FlatVisibleScreenshots;
+        var from = _selectionAnchor is null ? -1 : flat.ToList().IndexOf(_selectionAnchor);
+        var to = flat.ToList().IndexOf(screenshot);
+        if (from < 0 || to < 0)
+        {
+            ToggleSelection(screenshot);
+            return;
+        }
+
+        for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+            flat[i].IsSelected = true;
+    }
+
     public void ClearSelection()
     {
         foreach (var screenshot in _memoryById.Values.Where(s => s.IsSelected).ToList())
@@ -270,10 +295,9 @@ public class MemoriesViewModel : ObservableObject
 
     public string DeleteModeLabel => Loc.Instance[IsDeleteMode ? "Memories_DeleteTagCancel" : "Memories_DeleteTag"];
 
-    /// <summary>Apaga a tag (e as ligações dela) e sai do modo apagar.</summary>
+    /// <summary>Apaga a tag (e as ligações dela); o modo apagar continua ligado pra apagar outras em sequência.</summary>
     public void DeleteTag(TagFilterItem item)
     {
-        IsDeleteMode = false;
         _tagCatalog.Delete(item.Tag);
     }
 
