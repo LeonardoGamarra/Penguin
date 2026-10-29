@@ -21,6 +21,13 @@ public static class TagPalette
 
     public static string DefaultHex => Swatches[0].Hex;
 
+    /// <summary>True se a cor é clara o bastante pra o texto branco perder contraste.</summary>
+    public static bool IsLight(string hex)
+    {
+        var c = TryParse(hex);
+        return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255 > 0.62;
+    }
+
     /// <summary>Opção extra no fim da paleta: abre o seletor de cor livre (Hex "custom" não é uma cor de verdade).</summary>
     public const string CustomHex = "custom";
     public static TagSwatch CustomSwatch { get; } = new(CustomHex, System.Windows.Media.Brushes.Transparent);
@@ -66,8 +73,13 @@ public class TagViewModel : ObservableObject
         {
             SetField(ref _colorHex, value);
             Brush = TagPalette.ToBrush(value);
+            TextBrush = TagPalette.IsLight(value) ? System.Windows.Media.Brushes.Black : System.Windows.Media.Brushes.White;
+            RaisePropertyChanged(nameof(TextBrush));
         }
     }
+
+    /// <summary>Cor do texto sobre a etiqueta: preto se a cor da tag é clara, branco senão.</summary>
+    public Brush TextBrush { get; private set; } = System.Windows.Media.Brushes.White;
 
     private Brush _brush;
     public Brush Brush
@@ -82,6 +94,7 @@ public class TagViewModel : ObservableObject
         _name = tag.Name;
         _colorHex = tag.Color;
         _brush = TagPalette.ToBrush(tag.Color);
+        TextBrush = TagPalette.IsLight(tag.Color) ? System.Windows.Media.Brushes.Black : System.Windows.Media.Brushes.White;
     }
 
     internal void Update(Tag tag)

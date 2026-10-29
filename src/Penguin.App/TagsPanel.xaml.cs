@@ -23,8 +23,9 @@ public partial class TagsPanel : UserControl
     {
         InitializeComponent();
         _catalog = catalog;
-        NewColorListBox.ItemsSource = TagPalette.Swatches.Append(TagPalette.CustomSwatch)
-            .Concat(_catalog.RecentCustomColors.Select(hex => new TagSwatch(hex, TagPalette.ToBrush(hex)))).ToList();
+        NewColorListBox.ItemsSource = TagPalette.Swatches
+            .Concat(_catalog.RecentCustomColors.Select(hex => new TagSwatch(hex, TagPalette.ToBrush(hex))))
+            .Append(TagPalette.CustomSwatch).ToList();
         NewColorListBox.SelectedIndex = 0;
         Loaded += (_, _) => NewNameTextBox.Focus();
     }
@@ -133,7 +134,7 @@ public partial class TagsPanel : UserControl
         RefreshPicker();
     }
 
-    /// <summary>Hex da cor atual do seletor. Cores muito claras escurecem (o texto da etiqueta é branco e sumiria).</summary>
+    /// <summary>Hex da cor atual do seletor (cores claras ficam com texto preto na etiqueta, ver TagPalette.IsLight).</summary>
     private string CurrentHex()
     {
         HsvToRgb(_hue, _sat, _val, out var r, out var g, out var b);
@@ -144,15 +145,6 @@ public partial class TagsPanel : UserControl
     {
         if (CustomPicker.Visibility != Visibility.Visible)
             return;
-
-        // Limita a luminosidade: baixa o brilho até o branco do texto ter contraste.
-        for (var i = 0; i < 40; i++)
-        {
-            HsvToRgb(_hue, _sat, _val, out var r0, out var g0, out var b0);
-            if ((0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0) / 255 <= 0.68)
-                break;
-            _val -= 0.02;
-        }
 
         HsvToRgb(_hue, 1, 1, out var hr, out var hg, out var hb);
         SvHueBrush.Color = System.Windows.Media.Color.FromRgb(hr, hg, hb);
