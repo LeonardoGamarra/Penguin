@@ -5,6 +5,9 @@ public class AppSettings
 {
     public string? SteamGridDbApiKey { get; set; }
 
+    /// <summary>Últimas cores livres (hex "#RRGGBB") escolhidas ao criar tags, mais recente primeiro, no máximo 3 -- reaparecem na paleta de nova tag.</summary>
+    public List<string>? RecentCustomTagColors { get; set; }
+
     /// <summary>
     /// Código do idioma da interface ("pt-BR" ou "en-US") — controla tanto
     /// os textos da UI (ver Penguin.App.Localization.Loc) quanto o

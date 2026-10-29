@@ -312,7 +312,7 @@ public partial class MainWindow : Window
         ICoverArtService coverArtService = new SteamGridDbCoverArtService(settingsStore, coversCacheDirectory);
         ICoverArtService steamCdnCoverArtService = new SteamCdnCoverArtService(coversCacheDirectory);
 
-        var tagCatalog = new TagCatalog(new TagRepository(connectionString));
+        var tagCatalog = new TagCatalog(new TagRepository(connectionString), settingsStore);
 
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,

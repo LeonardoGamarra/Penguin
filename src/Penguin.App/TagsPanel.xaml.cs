@@ -23,7 +23,8 @@ public partial class TagsPanel : UserControl
     {
         InitializeComponent();
         _catalog = catalog;
-        NewColorListBox.ItemsSource = TagPalette.Swatches.Append(TagPalette.CustomSwatch).ToList();
+        NewColorListBox.ItemsSource = TagPalette.Swatches.Append(TagPalette.CustomSwatch)
+            .Concat(_catalog.RecentCustomColors.Select(hex => new TagSwatch(hex, TagPalette.ToBrush(hex)))).ToList();
         NewColorListBox.SelectedIndex = 0;
         Loaded += (_, _) => NewNameTextBox.Focus();
     }
@@ -50,6 +51,8 @@ public partial class TagsPanel : UserControl
             NewNameTextBox.Focus();
             return;
         }
+
+        _catalog.RememberCustomColor(hex);
 
         if (Host is not null)
             Host.IsOpen = false;

@@ -112,9 +112,16 @@ public class TagCatalog : ObservableObject
     /// <summary>Disparado depois de qualquer mudança: tag criada/renomeada/recolorida/apagada ou tag ligada/desligada de screenshots.</summary>
     public event EventHandler? Changed;
 
-    public TagCatalog(ITagRepository repository)
+    private readonly IAppSettingsStore? _settingsStore;
+
+    /// <summary>Últimas cores livres usadas (mais recente primeiro, máx. 3), oferecidas junto da paleta ao criar uma tag.</summary>
+    public List<string> RecentCustomColors { get; }
+
+    public TagCatalog(ITagRepository repository, IAppSettingsStore? settingsStore = null)
     {
         _repository = repository;
+        _settingsStore = settingsStore;
+        RecentCustomColors = settingsStore?.Load().RecentCustomTagColors?.Take(3).ToList() ?? new List<string>();
         Reload();
     }
 
@@ -211,6 +218,25 @@ public class TagCatalog : ObservableObject
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Guarda uma cor livre usada numa tag nova entre as 3 últimas (ignora as da paleta fixa) e persiste.</summary>
+    public void RememberCustomColor(string hex)
+    {
+        if (TagPalette.Swatches.Any(s => string.Equals(s.Hex, hex, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        RecentCustomColors.RemoveAll(c => string.Equals(c, hex, StringComparison.OrdinalIgnoreCase));
+        RecentCustomColors.Insert(0, hex);
+        if (RecentCustomColors.Count > 3)
+            RecentCustomColors.RemoveRange(3, RecentCustomColors.Count - 3);
+
+        if (_settingsStore is null)
+            return;
+
+        var settings = _settingsStore.Load();
+        settings.RecentCustomTagColors = RecentCustomColors.ToList();
+        _settingsStore.Save(settings);
     }
 
     /// <summary>Valida e cria. Devolve null se deu certo, ou a chave de Loc da mensagem de erro.</summary>

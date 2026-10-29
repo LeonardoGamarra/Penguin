@@ -12,17 +12,33 @@
             <Setter Property="Background" Value="{StaticResource Brush.Bg}"/>
             <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
             <Setter Property="CaretBrush" Value="{StaticResource Brush.Text}"/>
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="8,0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- Bolinha de cor das opções da paleta. -->
         <!-- A última opção (Hex "custom") é o círculo tracejado em arco-íris que abre o seletor de cor livre. -->
         <DataTemplate x:Key="SwatchTemplate" DataType="{x:Type vm:TagSwatch}">
-            <Grid Width="20" Height="20">
+            <Grid Width="20" Height="20" Background="Transparent">
                 <Ellipse x:Name="Solid" Fill="{Binding Brush}"/>
-                <Ellipse x:Name="Dashed" Visibility="Collapsed" StrokeThickness="2.5" StrokeDashArray="1.6 1.2" Margin="1">
+                <Ellipse x:Name="Dashed" Fill="Transparent" Visibility="Collapsed" StrokeThickness="2.5" StrokeDashArray="1.6 1.2" Margin="1">
                     <Ellipse.Stroke>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                             <GradientStop Color="#E5484D" Offset="0"/>
