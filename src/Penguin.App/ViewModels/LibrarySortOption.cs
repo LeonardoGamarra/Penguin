@@ -4,6 +4,7 @@ public enum LibrarySortOption
 {
     NameAscending,
     PlaytimeDescending,
+    RecentlyPlayed,
     RecentlyAdded,
 }
 

@@ -80,6 +80,24 @@ public class SessionRepository : ISessionRepository
         return sessions;
     }
 
+    public IReadOnlyDictionary<Guid, DateTime> GetLastPlayedByGame()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        // MAX sobre texto funciona porque toda data é gravada em ISO 8601
+        // ("O", UTC) de tamanho fixo, que ordena igual cronologicamente.
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT game_id, MAX(COALESCE(ended_at, started_at)) FROM game_sessions GROUP BY game_id;";
+
+        using var reader = command.ExecuteReader();
+        var lastPlayed = new Dictionary<Guid, DateTime>();
+        while (reader.Read())
+            lastPlayed[Guid.Parse(reader.GetString(0))] = SqliteDateTime.ParseUtc(reader.GetString(1));
+
+        return lastPlayed;
+    }
+
     public TimeSpan GetTotalPlaytime(Guid gameId)
     {
         var sessions = GetByGame(gameId);

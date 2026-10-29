@@ -223,6 +223,10 @@ da sua jornada pelos jogos.
   também pelo menu de contexto ("Favoritar"/"Remover dos favoritos"), e
   filtro "Só favoritos" no popup de filtros. Como ocultar, é preferência
   sua: um rescan das plataformas não desfaz.
+- ✅ **Ordenação "Jogados recentemente"**: nova opção no popup de filtros,
+  usando o fim da sessão mais recente de cada jogo (um jogo aberto agora
+  conta como jogado agora e sobe pro topo na hora); jogos nunca jogados
+  ficam no fim, em ordem alfabética.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -301,7 +305,7 @@ dois. Isso é o que permite trocar/adicionar peças (ex.: um novo
 
 ## Pré-requisitos
 
-1. **.NET 10 SDK**: https://dotnet.microsoft.com/download/dotnet/10.0
+0. **.NET 10 SDK**: https://dotnet.microsoft.com/download/dotnet/10.0
    (escolha o instalador "SDK", não "Runtime").
 2. Confirme a instalação:
 
@@ -332,21 +336,17 @@ dotnet test
 Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
 prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Ordenação por "jogados recentemente".** Nova opção no seletor de
-   ordenação da biblioteca, usando a data da sessão mais recente de cada
-   jogo (já existe nas sessões gravadas, não precisa de dado novo); jogos
-   nunca jogados vão pro fim da lista.
-2. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
+1. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
    começou), zerado, abandonado e "com os amigos" (só joga em grupo), mais
    nota e anotações. Serve de filtro no popup do item 1.
-3. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
+2. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
    sem precisar escrever nada, e tags (com cor própria) pra
    organizar/filtrar por tema (ex.: "boss fight", "paisagem", "bug
    engraçado") tanto na galeria de Memórias quanto em "Lembranças do
    dia(s)/mês(es)" no Calendário. O Ctrl+clique que já existe serve pra
    associar várias de uma vez.
-4. **Exportar/importar o histórico + backup automático do `penguin.db`.**
+3. **Exportar/importar o histórico + backup automático do `penguin.db`.**
    Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
    marcações (oculto/desinstalado), sem as screenshots; importa pra levar
    o histórico entre máquinas. O `Game.Id` é gerado por máquina, então o
@@ -354,12 +354,12 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
    manuais, por nome), e importar duas vezes não pode duplicar sessões
    (desduplicar por jogo + início + fim). Backup automático: poucas
    cópias rotativas do banco, na mesma etapa.
-5. **Importar horas antigas da Steam**, pra história não começar do zero:
+4. **Importar horas antigas da Steam**, pra história não começar do zero:
    ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-6. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
+5. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
    página de cada jogo, uma imagem do jogo bem borrada. A imagem deve ser
    pré-borrada uma vez e guardada em cache (como as miniaturas), não
    `BlurEffect` ao vivo, que é pesado em áreas grandes e o app fica o dia
