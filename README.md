@@ -315,15 +315,62 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-1. (Opcional, baixa prioridade) Puxar `playtime_forever` da Steam Web API
-   pra conferir/corrigir o tempo total exibido daquela plataforma — exige
-   API key + SteamID64, e mesmo assim não substitui o tracking local
-   (a API não expõe histórico por dia, só o total acumulado).
-2. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
+Na ordem sugerida:
+
+1. **Corrigir a barra de rolagem horizontal do seletor de processo.** O
+   item da lista não estica na largura, então o corte com reticências do
+   caminho não funciona e aparece o scroll. Defeito pequeno de layout.
+2. **Corrigir "Jogos por linha" pra funcionar em qualquer janela e
+   resolução.** Hoje cada opção (4 a 7) tem uma largura de card fixa
+   (`GamesPerRowOption.TileWidth`, calibrada numa tela 2560x1440 com a
+   janela maximizada) e uma margem fixa, então em outra resolução ou com a
+   janela menor o número de colunas não bate com o escolhido. A opção
+   deveria guardar só a quantidade de colunas, e a largura do card ser
+   calculada a partir da largura real da grade (recalculando quando a
+   janela é redimensionada), descontando a margem e a barra de rolagem.
+3. **Base visual + barra superior da biblioteca.** Centralizar cores, raio
+   das bordas e estilos de botão/caixa de texto/combo em um só lugar
+   (`App.xaml`) e, já no estilo novo: "Atualizar biblioteca" vira um ícone
+   (setinha girando enquanto atualiza) no canto superior direito; a busca
+   vira uma caixa só com "Buscar..." dentro (hoje o rótulo fica ao lado e
+   a caixa é pequena); e todos os filtros além da busca (plataforma,
+   ordenação, jogos por linha, mostrar ocultos/desinstalados) vão pra um
+   popup aberto por um botão à esquerda do atualizar, com um indicador no
+   botão quando houver filtro ativo.
+4. **Exportar/importar o histórico + backup automático do `penguin.db`.**
+   Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
+   marcações (oculto/desinstalado), sem as screenshots; importa pra levar
+   o histórico entre máquinas. O `Game.Id` é gerado por máquina, então o
+   arquivo identifica o jogo por plataforma + id da plataforma (jogos
+   manuais, por nome), e importar duas vezes não pode duplicar sessões
+   (desduplicar por jogo + início + fim). Backup automático: poucas
+   cópias rotativas do banco, na mesma etapa.
+5. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
-   sem precisar escrever nada, e tags pra organizar/filtrar por tema
-   (ex.: "boss fight", "paisagem", "bug engraçado") tanto na galeria de
-   Memórias quanto em "Lembranças do dia(s)/mês(es)" no Calendário.
+   sem precisar escrever nada, e tags (com cor própria) pra
+   organizar/filtrar por tema (ex.: "boss fight", "paisagem", "bug
+   engraçado") tanto na galeria de Memórias quanto em "Lembranças do
+   dia(s)/mês(es)" no Calendário. O Ctrl+clique que já existe serve pra
+   associar várias de uma vez.
+6. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
+   página de cada jogo, uma imagem do jogo bem borrada. A imagem deve ser
+   pré-borrada uma vez e guardada em cache (como as miniaturas), não
+   `BlurEffect` ao vivo, que é pesado em áreas grandes e o app fica o dia
+   todo aberto na bandeja. Fonte: "heroes" da SteamGridDB (já usamos a
+   API pras capas), com a capa borrada como alternativa.
+7. **Importar horas antigas da Steam**, pra história não começar do zero:
+   ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
+   (exige API key + SteamID64). Em qualquer um dos dois só vem o total
+   acumulado, sem histórico por dia, então entraria como um acumulado
+   anterior ao tracking local, sem substituí-lo.
+8. **Status do jogo:** jogando, backlog, zerado, abandonado, com nota e
+   anotações. Serve de filtro no popup do item 3.
+
+Avaliados e deixados de fora por ora: aviso de nova versão (o app não é
+público), não contar tempo parado (polêmico) e "Executar como
+administrador" por jogo (não resolve a detecção de processo de jogos que
+já rodam elevados, só serviria pra jogos que exigem admin pra abrir, e
+só os lançados direto pelo Penguin).
 
 Todos os itens que vieram de duas semanas de uso real (uma campanha de
 +30h em Mafia 3 Definitive Edition, 368 screenshots entre automáticas de
