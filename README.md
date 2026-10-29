@@ -328,15 +328,16 @@ nascerem no visual novo; o acabamento pesado fica por último):
    popup aberto por um botão à esquerda do atualizar, com um indicador no
    botão quando houver filtro ativo.
 2. **Favoritar jogos.** Marcar um jogo como favorito (clique direito e/ou
-   um ícone no card), com selo visível na capa e um filtro "só favoritos"
-   no popup de filtros do item 1. Pode ser a base pra ordenar favoritos
-   primeiro.
+   uma estrela no card), com selo de estrela visível na capa e um filtro
+   "só favoritos" no popup de filtros do item 1. Pode ser a base pra
+   ordenar favoritos primeiro.
 3. **Ordenação por "jogados recentemente".** Nova opção no seletor de
    ordenação da biblioteca, usando a data da sessão mais recente de cada
    jogo (já existe nas sessões gravadas, não precisa de dado novo); jogos
    nunca jogados vão pro fim da lista.
-4. **Status do jogo:** jogando, backlog, zerado, abandonado, com nota e
-   anotações. Serve de filtro no popup do item 1.
+4. **Status do jogo:** jogando, backlog (comprado/instalado mas ainda não
+   começou), zerado, abandonado e "com os amigos" (só joga em grupo), mais
+   nota e anotações. Serve de filtro no popup do item 1.
 5. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
    legenda (já implementada): favoritar pra marcar os melhores momentos
    sem precisar escrever nada, e tags (com cor própria) pra
