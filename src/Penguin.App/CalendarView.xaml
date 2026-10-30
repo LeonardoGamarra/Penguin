@@ -306,13 +306,13 @@
         <StackPanel Margin="16,16,16,16">
             <!-- Cabeçalho: período grande, botões redondos de navegação, "Hoje" em pílula,
                  atualizar, e a troca Mês/Ano como controle segmentado. -->
-            <Grid Margin="0,0,0,8">
+            <Grid Margin="0,0,135,8" MinHeight="42">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding PeriodLabel}" FontSize="28" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0"/>
                     <Button Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding PreviousCommand}"
                             ToolTip="{Binding Path=[Calendar_Previous], Source={x:Static loc:Loc.Instance}}">

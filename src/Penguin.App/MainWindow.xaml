@@ -5,13 +5,21 @@
         xmlns:loc="clr-namespace:Penguin.App.Localization"
         Title="Penguin" Height="640" Width="1040"
         Icon="pack://application:,,,/Assets/penguin_icon.png"
-        Background="{StaticResource Brush.Bg}">
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        MouseLeftButtonDown="OnFrameMouseDown">
+    <!-- Janela sem a barra nativa: cantos arredondados (AllowsTransparency) e os botões de
+         minimizar/maximizar/fechar desenhados aqui (WindowButtons). O WindowChrome mantém a
+         borda de redimensionar, o Aero Snap e o respeito à barra de tarefas ao maximizar. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 
     </Window.Resources>
 
-    <Grid>
+    <Border x:Name="WindowFrame" CornerRadius="12" Background="{StaticResource Brush.Bg}" BorderBrush="#2A2A30" BorderThickness="1">
+    <Grid x:Name="WindowContent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="200"/>
             <ColumnDefinition Width="*"/>
@@ -203,5 +211,22 @@
             <TextBlock Text="{Binding Library.StatusMessage}" HorizontalAlignment="Center"
                        FontSize="13" FontStyle="Italic" Opacity="0.6" Foreground="#DDDDDD"/>
         </StackPanel>
+
+        <!-- Botões da janela, na linha do topo (as telas reservam espaço à direita pra eles). Somem no modo imersivo. -->
+        <local:WindowButtons Grid.Column="1" Grid.Row="0" Margin="0,20,16,0" Panel.ZIndex="50">
+            <local:WindowButtons.Style>
+                <Style TargetType="local:WindowButtons">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSettingsTabActive}" Value="True">
+                            <Setter Property="ShowSeparator" Value="False"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsViewerImmersive}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </local:WindowButtons.Style>
+        </local:WindowButtons>
     </Grid>
+    </Border>
 </Window>

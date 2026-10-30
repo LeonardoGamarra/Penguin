@@ -92,7 +92,7 @@
             </Border>
 
             <!-- Topo: contador à esquerda; tags, abrir por fora, apagar e fechar à direita. -->
-            <Grid VerticalAlignment="Top" Margin="18,16,18,0">
+            <Grid VerticalAlignment="Top" Margin="18,16,143,0">
                 <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,2" Margin="0" CornerRadius="12">
                     <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
                 </Border>

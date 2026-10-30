@@ -298,7 +298,7 @@
             <!-- Barra superior: busca em pílula + botão de filtros (abre o
                  popup logo abaixo) + atualizar (a setinha gira enquanto
                  a biblioteca está sendo escaneada). -->
-            <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+            <Grid DockPanel.Dock="Top" Margin="0,0,135,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -478,7 +478,7 @@
                              automáticas). Com o popup aberto os botões que o abrem ficam sem
                              hit-test: o clique neles vira um clique "fora" e fecha o popup, em vez
                              de fechar e reabrir na hora (StaysOpen=False). -->
-                        <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,135,16">
                             <Button Style="{StaticResource PillButton}" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
                                     HorizontalAlignment="Left"/>
                             <ToggleButton x:Name="DetailStatusButton" HorizontalAlignment="Right" Width="42" Height="42"
