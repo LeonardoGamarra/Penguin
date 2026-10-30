@@ -169,6 +169,36 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     /// _gamePropertyChangedHandler sempre que Game.IsUninstalled muda por
     /// fora (ver MainViewModel.ToggleUninstalled).
     /// </summary>
+    private readonly Action _toggleFavorite;
+    private readonly Action _toggleHidden;
+    private readonly Action _toggleUninstalled;
+
+    // Interruptores do popup de opções: o getter lê o jogo, o setter só dispara a ação
+    // (que muda o jogo e avisa de volta pelo PropertyChanged do GameViewModel).
+    public bool IsFavorite
+    {
+        get => Game.IsFavorite;
+        set { if (value != Game.IsFavorite) _toggleFavorite(); }
+    }
+
+    public bool IsHidden
+    {
+        get => Game.IsHidden;
+        set { if (value != Game.IsHidden) _toggleHidden(); }
+    }
+
+    public bool IsUninstalled
+    {
+        get => Game.IsUninstalled;
+        set { if (value != Game.IsUninstalled) _toggleUninstalled(); }
+    }
+
+    public bool AutoScreenshotsOn
+    {
+        get => Game.AutoScreenshotEnabled;
+        set { if (value != Game.AutoScreenshotEnabled) ToggleAutoScreenshot(); }
+    }
+
     public string ToggleUninstalledButtonText => Loc.Instance[Game.IsUninstalled
         ? "Detail_DeactivateUninstalledMode"
         : "Detail_ActivateUninstalledMode"];
@@ -279,6 +309,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         TagCatalog tagCatalog,
         Action launch,
         Action toggleUninstalled,
+        Action toggleFavorite,
+        Action toggleHidden,
         Action<GameStatus> setStatus,
         Action back)
     {
@@ -291,6 +323,14 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", game.TotalPlaytimeFormatted);
         _gamePropertyChangedHandler = (_, e) =>
         {
+            switch (e.PropertyName)
+            {
+                case nameof(GameViewModel.IsFavorite): RaisePropertyChanged(nameof(IsFavorite)); break;
+                case nameof(GameViewModel.IsHidden): RaisePropertyChanged(nameof(IsHidden)); break;
+                case nameof(GameViewModel.IsUninstalled): RaisePropertyChanged(nameof(IsUninstalled)); break;
+                case nameof(GameViewModel.AutoScreenshotEnabled): RaisePropertyChanged(nameof(AutoScreenshotsOn)); break;
+            }
+
             if (e.PropertyName == nameof(GameViewModel.TotalPlaytimeFormatted))
                 PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
             else if (e.PropertyName is nameof(GameViewModel.AutoScreenshotEnabled) or nameof(GameViewModel.AutoScreenshotDisabledReason) or nameof(GameViewModel.AutoScreenshotStaleWarning))
@@ -340,6 +380,9 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         LaunchCommand = new RelayCommand(launch);
         ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
         _setStatus = setStatus;
+        _toggleFavorite = toggleFavorite;
+        _toggleHidden = toggleHidden;
+        _toggleUninstalled = toggleUninstalled;
         _statusOptions = GameStatusDisplay.BuildOptions();
         BackCommand = new RelayCommand(back);
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());

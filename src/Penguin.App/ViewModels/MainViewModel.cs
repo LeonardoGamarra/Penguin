@@ -1015,6 +1015,14 @@ public class MainViewModel : ObservableObject
             _tagCatalog,
             launch: () => LaunchGame(gameViewModel),
             toggleUninstalled: () => ToggleUninstalled(gameViewModel),
+            toggleFavorite: () => ToggleFavorite(gameViewModel),
+            toggleHidden: () =>
+            {
+                var hide = !gameViewModel.IsHidden;
+                ToggleHidden(gameViewModel);
+                gameViewModel.Game.IsHidden = hide;
+                gameViewModel.RefreshHiddenState();
+            },
             setStatus: status => SetStatus(gameViewModel, status),
             back: CloseGameDetail);
 

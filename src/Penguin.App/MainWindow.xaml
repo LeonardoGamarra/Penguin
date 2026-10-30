@@ -45,6 +45,48 @@
             </StackPanel>
         </StackPanel>
 
+        <!-- Fundo da página do jogo: a capa muito borrada e escurecida atrás de TODO o
+             conteúdo (menos a barra lateral). Só aparece na Biblioteca com a página de
+             detalhes aberta. CacheMode: o blur é calculado uma vez, não a cada rolagem. -->
+        <Grid Grid.Column="1" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsLibraryTabActive}" Value="True"/>
+                                <Condition Binding="{Binding Library.IsShowingDetail}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Border Margin="-80" Opacity="0.6" CacheMode="BitmapCache">
+                <Border.OpacityMask>
+                    <RadialGradientBrush Center="0.4,0.25" RadiusX="1.1" RadiusY="1.1">
+                        <GradientStop Color="#FF000000" Offset="0"/>
+                        <GradientStop Color="#33000000" Offset="1"/>
+                    </RadialGradientBrush>
+                </Border.OpacityMask>
+                <Border.Background>
+                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.Game.CoverImage}" Stretch="UniformToFill"/>
+                </Border.Background>
+                <Border.Effect>
+                    <BlurEffect Radius="70" KernelType="Gaussian"/>
+                </Border.Effect>
+            </Border>
+            <Border>
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#59131315" Offset="0"/>
+                        <GradientStop Color="#EB131315" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+        </Grid>
+
         <!-- Conteúdo: as duas views ficam sobrepostas no mesmo Grid, só uma
              visível por vez; a Visibility usa RelativeSource pra ancorar
              no DataContext da Window (ShellViewModel), já que cada view
