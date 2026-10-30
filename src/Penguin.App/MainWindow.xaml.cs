@@ -44,6 +44,16 @@ public partial class MainWindow : Window
         _viewModel = BuildShellViewModel();
         DataContext = _viewModel;
 
+        // Modo imersivo do visualizador de prints: some a barra lateral e o rodapé (a print vira a janela inteira).
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ViewModels.ShellViewModel.IsViewerImmersive))
+                return;
+
+            SidebarColumn.Width = _viewModel.IsViewerImmersive ? new GridLength(0) : new GridLength(200);
+            FooterRow.Height = _viewModel.IsViewerImmersive ? new GridLength(0) : new GridLength(36);
+        };
+
         SourceInitialized += OnSourceInitialized;
         Closing += OnClosing;
 

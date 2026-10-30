@@ -8,7 +8,9 @@
          página do jogo. O DataContext é o ViewModel da tela (contrato "Viewer*": ViewerCurrent,
          ViewerItems, ViewerCounterText, ViewerGameName, comandos e CanViewerGo*). Visual: fundo é a
          própria print desfocada e escurecida, botões redondos de vidro, legenda editável direto
-         (clique nela), tags e jogo/data/resolução em pílulas, e faixa de miniaturas embaixo. -->
+         (clique nela), tags e jogo/data/resolução em pílulas, e faixa de miniaturas embaixo.
+         Modo imersivo (tecla F / duplo clique): a print ocupa a janela inteira e todos os controles
+         ficam numa camada (Chrome) que só aparece quando o mouse se mexe. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <app:NullToVisibilityConverter x:Key="NullToVisibility"/>
@@ -56,7 +58,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Background="#F2101012" ClipToBounds="True">
+    <Grid x:Name="Root" Background="#F2101012" ClipToBounds="True" MouseMove="OnRootMouseMove">
         <!-- Fundo: a miniatura (leve) bem desfocada, escurecida. -->
         <Image Source="{Binding ViewerCurrent.Thumbnail}" Stretch="UniformToFill" Margin="-60" Opacity="0.6" IsHitTestVisible="False">
             <Image.Effect>
@@ -65,117 +67,140 @@
         </Image>
         <Border Background="#A6000000" IsHitTestVisible="False"/>
 
-        <Image Source="{Binding ViewerCurrent.FullImage}" Stretch="Uniform" Margin="96,76,96,196"
-               RenderOptions.BitmapScalingMode="HighQuality"/>
+        <!-- A print. No modo normal deixa espaço pros controles; no imersivo ocupa tudo (ver ScreenshotViewer.ApplyImmersive). -->
+        <Image x:Name="MainImage" Source="{Binding ViewerCurrent.FullImage}" Stretch="Uniform" Margin="96,76,96,196"
+               RenderOptions.BitmapScalingMode="HighQuality" MouseLeftButtonDown="OnImageMouseDown"/>
 
-        <!-- Topo: contador à esquerda; abrir por fora, apagar e fechar à direita. -->
-        <Grid VerticalAlignment="Top" Margin="18,16,18,0">
-            <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,2" Margin="0" CornerRadius="12">
-                <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
+        <!-- Camada de controles: sempre visível no modo normal; no imersivo só aparece ao mexer o mouse. -->
+        <Grid x:Name="Chrome">
+            <!-- Degradês pra o texto continuar legível sobre a print (só no imersivo). -->
+            <Border x:Name="TopScrim" Height="110" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#B3000000" Offset="0"/>
+                        <GradientStop Color="#00000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
             </Border>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Style="{StaticResource GlassRoundButton}" Click="OnOpenExternallyClick"
-                        ToolTip="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}">
-                    <Path Data="M14,4 h6 v6 M20,4 l-9,9 M18,14 v5 H5 V6 h5" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                </Button>
-                <Button x:Name="DeleteButton" Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Click="OnDeleteClick"
-                        ToolTip="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}">
-                    <Path Data="M4,7 h16 M9,7 V4 h6 v3 M6,7 l1,13 h10 l1,-13" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                </Button>
-                <Button Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Command="{Binding ViewerCloseCommand}">
-                    <Path Data="M6,6 l12,12 M18,6 l-12,12" Stroke="White" StrokeThickness="2" Width="16" Height="16" Stretch="Uniform"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                </Button>
-            </StackPanel>
-        </Grid>
+            <Border x:Name="BottomScrim" Height="240" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#00000000" Offset="0"/>
+                        <GradientStop Color="#CC000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
 
-        <!-- Setas -->
-        <Button Style="{StaticResource GlassRoundButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,100"
-                Command="{Binding ViewerPreviousCommand}" IsEnabled="{Binding CanViewerGoPrevious}">
-            <Image Source="{StaticResource Icon.ChevronLeft}" Width="20" Height="20"/>
-        </Button>
-        <Button Style="{StaticResource GlassRoundButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,100"
-                Command="{Binding ViewerNextCommand}" IsEnabled="{Binding CanViewerGoNext}">
-            <Image Source="{StaticResource Icon.ChevronRight}" Width="20" Height="20"/>
-        </Button>
-
-        <!-- Base: legenda (clique pra editar), tags + jogo/data/resolução, faixa de miniaturas. -->
-        <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,14">
-            <Grid Margin="0,0,0,8" MinHeight="26">
-                <StackPanel x:Name="CaptionView" HorizontalAlignment="Center" Cursor="IBeam" Background="Transparent"
-                            MouseLeftButtonUp="OnCaptionClick" ToolTip="{Binding Path=[ScreenshotViewer_EditCaption], Source={x:Static loc:Loc.Instance}}">
-                    <TextBlock Text="{Binding ViewerCurrent.Caption}" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760"
-                               Visibility="{Binding ViewerCurrent.HasCaption, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock.Effect>
-                            <DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.9"/>
-                        </TextBlock.Effect>
-                    </TextBlock>
-                    <TextBlock Text="{Binding Path=[ScreenshotViewer_AddCaption], Source={x:Static loc:Loc.Instance}}" FontSize="13"
-                               Foreground="{StaticResource Brush.Muted}" HorizontalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Visible"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ViewerCurrent.HasCaption}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
-
-                <Border x:Name="CaptionEditor" Visibility="Collapsed" HorizontalAlignment="Center" Width="520" CornerRadius="16"
-                        Background="#CC000000" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1" Padding="14,7">
-                    <TextBox x:Name="CaptionTextBox" TextWrapping="Wrap" AcceptsReturn="False" MaxLength="200" MaxHeight="90"
-                             VerticalScrollBarVisibility="Auto" TextAlignment="Center" FontSize="14"
-                             Background="Transparent" BorderThickness="0" Padding="0"
-                             Foreground="{StaticResource Brush.Text}" CaretBrush="{StaticResource Brush.Text}"
-                             PreviewKeyDown="OnCaptionKeyDown" LostKeyboardFocus="OnCaptionLostFocus"/>
+            <!-- Topo: contador à esquerda; tags, abrir por fora, apagar e fechar à direita. -->
+            <Grid VerticalAlignment="Top" Margin="18,16,18,0">
+                <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,2" Margin="0" CornerRadius="12">
+                    <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
                 </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <!-- Tags: só existe se o usuário já criou alguma; abre a lista pra ligar/desligar na foto aberta. -->
+                    <Button x:Name="AddTagButton" Style="{StaticResource GlassRoundButton}" Margin="0,0,8,0" Visibility="Collapsed" Click="OnAddTagClick"
+                            ToolTip="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}">
+                        <Path Data="M3,12 L12,3 H20 V11 L11,20 Z M16,8 L16.01,8" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Button>
+                    <Button Style="{StaticResource GlassRoundButton}" Click="OnOpenExternallyClick"
+                            ToolTip="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}">
+                        <Path Data="M14,4 h6 v6 M20,4 l-9,9 M18,14 v5 H5 V6 h5" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Button>
+                    <Button x:Name="DeleteButton" Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Click="OnDeleteClick"
+                            ToolTip="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}">
+                        <Path Data="M4,7 h16 M9,7 V4 h6 v3 M6,7 l1,13 h10 l1,-13" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Button>
+                    <Button Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Command="{Binding ViewerCloseCommand}">
+                        <Path Data="M6,6 l12,12 M18,6 l-12,12" Stroke="White" StrokeThickness="2" Width="16" Height="16" Stretch="Uniform"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Button>
+                </StackPanel>
             </Grid>
 
-            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
-                <ItemsControl ItemsSource="{Binding ViewerCurrent.Tags}" ItemTemplate="{StaticResource TagChipTemplate}" VerticalAlignment="Center">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-                <!-- "+ Tag": só existe se o usuário já criou alguma tag; abre a lista pra ligar/desligar na foto aberta. -->
-                <Border x:Name="AddTagButton" Style="{StaticResource InfoPill}" Cursor="Hand" Visibility="Collapsed"
-                        MouseLeftButtonUp="OnAddTagClick" ToolTip="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}">
-                    <TextBlock Text="+ Tag" FontSize="12" FontWeight="SemiBold" Foreground="#9CC2FF"/>
-                </Border>
-                <Border Style="{StaticResource InfoPill}">
-                    <TextBlock Text="{Binding ViewerGameName}" FontSize="12" FontWeight="SemiBold"/>
-                </Border>
-                <Border Style="{StaticResource InfoPill}">
-                    <TextBlock Text="{Binding ViewerCurrent.TakenAtFormatted}" FontSize="12" Foreground="#CFCFD6"/>
-                </Border>
-                <Border Style="{StaticResource InfoPill}">
-                    <Border.Visibility>
-                        <Binding Path="ViewerCurrent.Resolution" Converter="{StaticResource NullToVisibility}"/>
-                    </Border.Visibility>
-                    <TextBlock Text="{Binding ViewerCurrent.Resolution}" FontSize="12" Foreground="#CFCFD6"/>
-                </Border>
-            </WrapPanel>
+            <!-- Setas -->
+            <Button x:Name="PrevButton" Style="{StaticResource GlassRoundButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,100"
+                    Command="{Binding ViewerPreviousCommand}" IsEnabled="{Binding CanViewerGoPrevious}">
+                <Image Source="{StaticResource Icon.ChevronLeft}" Width="20" Height="20"/>
+            </Button>
+            <Button x:Name="NextButton" Style="{StaticResource GlassRoundButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,100"
+                    Command="{Binding ViewerNextCommand}" IsEnabled="{Binding CanViewerGoNext}">
+                <Image Source="{StaticResource Icon.ChevronRight}" Width="20" Height="20"/>
+            </Button>
 
-            <!-- Faixa de miniaturas: horizontal, virtualizada (centenas de itens); clicar troca a foto. -->
-            <ListBox x:Name="StripList" Height="48" MaxWidth="1100" HorizontalAlignment="Center"
-                     ItemsSource="{Binding ViewerItems}" SelectedItem="{Binding ViewerCurrent, Mode=TwoWay}"
-                     Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource StripItem}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     VirtualizingPanel.IsVirtualizing="True" PreviewMouseWheel="OnStripWheel" SelectionChanged="OnStripSelectionChanged">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-            </ListBox>
-        </StackPanel>
+            <!-- Base: legenda (clique pra editar), tags + jogo/data/resolução, faixa de miniaturas. -->
+            <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,14">
+                <Grid Margin="0,0,0,8" MinHeight="26">
+                    <StackPanel x:Name="CaptionView" HorizontalAlignment="Center" Cursor="IBeam" Background="Transparent"
+                                MouseLeftButtonUp="OnCaptionClick" ToolTip="{Binding Path=[ScreenshotViewer_EditCaption], Source={x:Static loc:Loc.Instance}}">
+                        <TextBlock Text="{Binding ViewerCurrent.Caption}" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760"
+                                   Visibility="{Binding ViewerCurrent.HasCaption, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock.Effect>
+                                <DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.9"/>
+                            </TextBlock.Effect>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Path=[ScreenshotViewer_AddCaption], Source={x:Static loc:Loc.Instance}}" FontSize="13"
+                                   Foreground="{StaticResource Brush.Muted}" HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ViewerCurrent.HasCaption}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <Border x:Name="CaptionEditor" Visibility="Collapsed" HorizontalAlignment="Center" Width="520" CornerRadius="16"
+                            Background="#CC000000" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1" Padding="14,7">
+                        <TextBox x:Name="CaptionTextBox" TextWrapping="Wrap" AcceptsReturn="False" MaxLength="200" MaxHeight="90"
+                                 VerticalScrollBarVisibility="Auto" TextAlignment="Center" FontSize="14"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 Foreground="{StaticResource Brush.Text}" CaretBrush="{StaticResource Brush.Text}"
+                                 PreviewKeyDown="OnCaptionKeyDown" LostKeyboardFocus="OnCaptionLostFocus"/>
+                    </Border>
+                </Grid>
+
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
+                    <ItemsControl ItemsSource="{Binding ViewerCurrent.Tags}" ItemTemplate="{StaticResource TagChipTemplate}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <Border Style="{StaticResource InfoPill}">
+                        <TextBlock Text="{Binding ViewerGameName}" FontSize="12" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border Style="{StaticResource InfoPill}">
+                        <TextBlock Text="{Binding ViewerCurrent.TakenAtFormatted}" FontSize="12" Foreground="#CFCFD6"/>
+                    </Border>
+                    <Border Style="{StaticResource InfoPill}">
+                        <Border.Visibility>
+                            <Binding Path="ViewerCurrent.Resolution" Converter="{StaticResource NullToVisibility}"/>
+                        </Border.Visibility>
+                        <TextBlock Text="{Binding ViewerCurrent.Resolution}" FontSize="12" Foreground="#CFCFD6"/>
+                    </Border>
+                </WrapPanel>
+
+                <!-- Faixa de miniaturas: horizontal, virtualizada (centenas de itens); clicar troca a foto. -->
+                <ListBox x:Name="StripList" Height="48" MaxWidth="1100" HorizontalAlignment="Center"
+                         ItemsSource="{Binding ViewerItems}" SelectedItem="{Binding ViewerCurrent, Mode=TwoWay}"
+                         Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource StripItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True" PreviewMouseWheel="OnStripWheel" SelectionChanged="OnStripSelectionChanged">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

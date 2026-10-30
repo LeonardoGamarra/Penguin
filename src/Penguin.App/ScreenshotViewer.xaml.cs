@@ -35,16 +35,19 @@ public partial class ScreenshotViewer : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Ao aparecer, pega o foco (pra Esc e as setas funcionarem sem clicar antes).</summary>
+    /// <summary>Ao aparecer, pega o foco (pra Esc e as setas funcionarem sem clicar antes); ao sumir, sai do modo imersivo.</summary>
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.NewValue is true)
         {
             Dispatcher.BeginInvoke(new Action(() => Focus()), System.Windows.Threading.DispatcherPriority.Input);
         }
-        else if (_editingCaption)
+        else
         {
-            EndCaptionEdit(commit: false);
+            if (_editingCaption)
+                EndCaptionEdit(commit: false);
+
+            SetImmersive(false);
         }
     }
 
@@ -56,13 +59,26 @@ public partial class ScreenshotViewer : UserControl
         switch (e.Key)
         {
             case Key.Escape:
-                Execute("ViewerCloseCommand");
+                // Esc sai do modo imersivo primeiro; de novo, fecha o visualizador.
+                if (_immersive) SetImmersive(false);
+                else Execute("ViewerCloseCommand");
                 break;
             case Key.Left:
+            case Key.A:
                 Execute("ViewerPreviousCommand");
                 break;
             case Key.Right:
+            case Key.D:
                 Execute("ViewerNextCommand");
+                break;
+            case Key.Home:
+                GoToEdge(first: true);
+                break;
+            case Key.End:
+                GoToEdge(first: false);
+                break;
+            case Key.F:
+                SetImmersive(!_immersive);
                 break;
             case Key.Delete when CanDelete:
                 DeleteRequested?.Invoke(this, EventArgs.Empty);
@@ -72,6 +88,101 @@ public partial class ScreenshotViewer : UserControl
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>Home/End: vai pra primeira/última foto da lista do visualizador (a mesma da faixa de miniaturas).</summary>
+    private void GoToEdge(bool first)
+    {
+        if (DataContext?.GetType().GetProperty("ViewerItems")?.GetValue(DataContext) is not System.Collections.IEnumerable items)
+            return;
+
+        object? target = null;
+        foreach (var item in items)
+        {
+            target = item;
+            if (first)
+                break;
+        }
+
+        if (target is not null)
+            DataContext.GetType().GetProperty("ViewerCurrent")?.SetValue(DataContext, target);
+    }
+
+    // ---- Modo imersivo: a print ocupa a janela; os controles só aparecem ao mexer o mouse ----
+
+    private bool _immersive;
+    private readonly System.Windows.Threading.DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool _timerWired;
+
+    private void SetImmersive(bool on)
+    {
+        if (_immersive == on)
+            return;
+
+        _immersive = on;
+
+        // A janela some com a barra lateral e o rodapé (ver MainWindow) pra a print ocupar tudo.
+        if (Window.GetWindow(this)?.DataContext is ViewModels.ShellViewModel shell)
+            shell.IsViewerImmersive = on;
+
+        MainImage.Margin = on ? new Thickness(0) : new Thickness(96, 76, 96, 196);
+        TopScrim.Visibility = BottomScrim.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!_timerWired)
+        {
+            _hideTimer.Tick += (_, _) =>
+            {
+                _hideTimer.Stop();
+                if (_immersive)
+                    FadeChrome(visible: false);
+            };
+            _timerWired = true;
+        }
+
+        if (on)
+        {
+            ShowChromeTemporarily();
+        }
+        else
+        {
+            _hideTimer.Stop();
+            Cursor = null;
+            FadeChrome(visible: true);
+        }
+
+        Dispatcher.BeginInvoke(new Action(() => Focus()), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    /// <summary>Mexer o mouse no imersivo mostra os controles (contador, ações, setas, legenda, tags, jogo/data/resolução e miniaturas) por 2 s.</summary>
+    private void OnRootMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_immersive)
+            ShowChromeTemporarily();
+    }
+
+    private void ShowChromeTemporarily()
+    {
+        Cursor = null;
+        FadeChrome(visible: true);
+        _hideTimer.Stop();
+        _hideTimer.Start();
+    }
+
+    private void FadeChrome(bool visible)
+    {
+        Chrome.IsHitTestVisible = visible;
+        Cursor = visible || !_immersive ? null : Cursors.None;
+        Chrome.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(visible ? 1 : 0, TimeSpan.FromMilliseconds(visible ? 120 : 350)));
+    }
+
+    /// <summary>Duplo clique na print liga/desliga o modo imersivo.</summary>
+    private void OnImageMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            SetImmersive(!_immersive);
+            e.Handled = true;
+        }
     }
 
     private void Execute(string commandProperty)
@@ -172,7 +283,7 @@ public partial class ScreenshotViewer : UserControl
         AddTagButton.Visibility = _catalog is { Tags.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Menu com as tags existentes (check nas que a foto já tem); clicar liga/desliga na hora (ver TagMenuBuilder).</summary>
-    private void OnAddTagClick(object sender, MouseButtonEventArgs e)
+    private void OnAddTagClick(object sender, RoutedEventArgs e)
     {
         var current = DataContext?.GetType().GetProperty("ViewerCurrent")?.GetValue(DataContext);
         if (_catalog is null || current?.GetType().GetProperty("ScreenshotId")?.GetValue(current) is not Guid id)
@@ -181,7 +292,7 @@ public partial class ScreenshotViewer : UserControl
         var menu = new ContextMenu
         {
             PlacementTarget = (FrameworkElement)sender,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
         Infrastructure.TagMenuBuilder.Populate(menu.Items, _catalog, new[] { id }, Window.GetWindow(this));
         menu.IsOpen = true;

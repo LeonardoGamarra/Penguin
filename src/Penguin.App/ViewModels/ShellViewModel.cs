@@ -21,6 +21,15 @@ public class ShellViewModel : ObservableObject
     public MemoriesViewModel Memories { get; }
     public CalendarViewModel Calendar { get; }
 
+    private bool _isViewerImmersive;
+
+    /// <summary>Modo imersivo do visualizador de prints (tecla F): a barra lateral e o rodapé somem e a print ocupa a janela inteira (ver ScreenshotViewer e MainWindow).</summary>
+    public bool IsViewerImmersive
+    {
+        get => _isViewerImmersive;
+        set => SetField(ref _isViewerImmersive, value);
+    }
+
     private AppTab _activeTab = AppTab.Library;
     public AppTab ActiveTab
     {

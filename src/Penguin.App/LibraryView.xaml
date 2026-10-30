@@ -742,7 +742,7 @@
                     </DockPanel>
 
                     <!-- Visualizador em tela cheia (controle compartilhado, ver ScreenshotViewer). -->
-                    <local:ScreenshotViewer Visibility="{Binding IsScreenshotViewerOpen, Converter={StaticResource BoolToVisibility}}"
+                    <local:ScreenshotViewer Margin="-16,-16,-16,-4" Visibility="{Binding IsScreenshotViewerOpen, Converter={StaticResource BoolToVisibility}}"
                                             DeleteRequested="OnViewerDeleteRequested" CaptionCommitted="OnViewerCaptionCommitted"/>
                     </Grid>
                 </DataTemplate>
