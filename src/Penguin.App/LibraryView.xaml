@@ -434,9 +434,33 @@
                          vira o ScreenshotThumbnailViewModel); é assim que
                          elas alcançam de volta os comandos do visualizador,
                          que pertencem a este GameDetailViewModel. -->
-                    <Grid x:Name="GameDetailRoot">
+                    <Grid x:Name="GameDetailRoot" ClipToBounds="True">
+                    <!-- Fundo: a capa muito borrada e escurecida (CacheMode: o blur é
+                         calculado uma vez, não a cada rolagem). -->
+                    <Border IsHitTestVisible="False" Margin="-80" Opacity="0.55" CacheMode="BitmapCache">
+                        <Border.OpacityMask>
+                            <RadialGradientBrush Center="0.4,0.3" RadiusX="0.8" RadiusY="0.8">
+                                <GradientStop Color="#FF000000" Offset="0"/>
+                                <GradientStop Color="#00000000" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Border.OpacityMask>
+                        <Border.Background>
+                            <ImageBrush ImageSource="{Binding Game.CoverImage}" Stretch="UniformToFill"/>
+                        </Border.Background>
+                        <Border.Effect>
+                            <BlurEffect Radius="70" KernelType="Gaussian"/>
+                        </Border.Effect>
+                    </Border>
+                    <Border IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#59131315" Offset="0"/>
+                                <GradientStop Color="#EB131315" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
                     <DockPanel>
-                        <Button DockPanel.Dock="Top" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
+                        <Button DockPanel.Dock="Top" Style="{StaticResource PillButton}" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
                                 HorizontalAlignment="Left" Margin="0,0,0,16"/>
 
                         <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto">
@@ -449,12 +473,15 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Width="320" Height="480" CornerRadius="10"
+                                    <Border Width="320" Height="480" CornerRadius="18"
                                             Background="#1A1A1A" VerticalAlignment="Top">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="34" ShadowDepth="10" Opacity="0.55"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <!-- Capa como Background (ImageBrush), não Image filho; ver
                                                  comentário equivalente no card da grade (LibraryView.xaml). -->
-                                            <Border CornerRadius="10" Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}">
+                                            <Border CornerRadius="18" Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}">
                                                 <Border.Background>
                                                     <ImageBrush ImageSource="{Binding Game.CoverImage}" Stretch="UniformToFill"/>
                                                 </Border.Background>
@@ -537,22 +564,22 @@
                                              Todos os botões da coluna (Jogar/toggle/campanha) com a
                                              mesma largura, pra não ficar um mosaico desalinhado. -->
                                         <StackPanel HorizontalAlignment="Left" Margin="0,26,0,0">
-                                            <Button Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center"
+                                            <Button Style="{StaticResource GlassPillButton}" Content="{Binding Path=[Detail_Play], Source={x:Static loc:Loc.Instance}}" Command="{Binding LaunchCommand}" Background="#2ECC71" Foreground="#07210F"
                                                     Visibility="{Binding Game.IsUninstalled, Converter={StaticResource InverseBoolToVisibility}}"/>
-                                            <Button Content="{Binding ToggleUninstalledButtonText}" Command="{Binding ToggleUninstalledCommand}" Background="#555555" Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center"
+                                            <Button Style="{StaticResource GlassPillButton}" Content="{Binding ToggleUninstalledButtonText}" Command="{Binding ToggleUninstalledCommand}"
                                                     Margin="0,10,0,0"/>
                                         </StackPanel>
 
                                         <!-- Campanha: um botão só, cujo texto/ação muda conforme o estado
                                              (Começo de Campanha -> Campanha Concluída -> ...! - Resetar?). -->
                                         <Button Content="{Binding CampaignButtonText}" Click="OnCampaignButtonClick"
-                                                Foreground="White" FontSize="15" Width="280" Padding="0,10" HorizontalContentAlignment="Center" Margin="0,12,0,0" HorizontalAlignment="Left">
+                                                Margin="0,10,0,0" HorizontalAlignment="Left">
                                             <Button.Style>
-                                                <Style TargetType="Button">
+                                                <Style TargetType="Button" BasedOn="{StaticResource GlassPillButton}">
                                                     <Setter Property="Background" Value="#3B82F6"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsCampaignCompleted}" Value="True">
-                                                            <Setter Property="Background" Value="#555555"/>
+                                                            <Setter Property="Background" Value="#24FFFFFF"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -605,14 +632,14 @@
                                 </Grid>
 
                                 <!-- Fileira de screenshots (miniaturas lado a lado, centralizadas) -->
-                                <StackPanel Margin="0,64,0,0" HorizontalAlignment="Center"
+                                <StackPanel Margin="0,48,0,24" HorizontalAlignment="Left"
                                             Visibility="{Binding HasScreenshots, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="{Binding Path=[Detail_Screenshots], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Foreground="#AAAAAA"
-                                                HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                                                HorizontalAlignment="Left" Margin="0,0,0,12"/>
                                     <ItemsControl ItemsSource="{Binding Screenshots}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
+                                                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
@@ -624,28 +651,10 @@
                                                  tiver) numa faixa escura no rodapé, cortada com
                                                  "..." se não couber inteira. -->
                                             <DataTemplate DataType="{x:Type vm:ScreenshotThumbnailViewModel}">
-                                                <Border Width="280" Height="158" Margin="8" ClipToBounds="True"
-                                                        BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
-                                                        ToolTip="{Binding TakenAtFormatted}"
-                                                        MouseLeftButtonUp="OnScreenshotThumbnailClick">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="BorderBrush" Value="Transparent"/>
-                                                            <Style.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter Property="BorderBrush" Value="White"/>
-                                                                </Trigger>
-                                                                <!-- Selecionada via Ctrl+clique (ver
-                                                                     OnScreenshotThumbnailClick), com
-                                                                     prioridade sobre o branco do hover. -->
-                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                    <Setter Property="BorderBrush" Value="#3B82F6"/>
-                                                                    <Setter Property="BorderThickness" Value="3"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <Border.ContextMenu>
+                                                <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
+                                                      ToolTip="{Binding TakenAtFormatted}"
+                                                      MouseLeftButtonUp="OnScreenshotThumbnailClick">
+                                                    <Grid.ContextMenu>
                                                         <ContextMenu>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenExternallyClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenContainingFolderClick"/>
@@ -657,26 +666,47 @@
                                                             <Separator/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotDeleteClick"/>
                                                         </ContextMenu>
-                                                    </Border.ContextMenu>
-                                                    <Grid>
-                                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
-                    <!-- Tags da screenshot, etiquetas coloridas no canto superior
-                         esquerdo; sem hit-test pra o clique passar pra miniatura. -->
-                    <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagChipTemplate}"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,6,0" IsHitTestVisible="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                                                        <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="6,4"
+                                                    </Grid.ContextMenu>
+
+                                                    <Border CornerRadius="14" Background="{StaticResource Brush.Surface}">
+                                                        <Border CornerRadius="14">
+                                                            <Border.Background>
+                                                                <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                            </Border.Background>
+                                                        </Border>
+                                                    </Border>
+
+                                                    <!-- Mesmo visual das Memórias: tags no rodapé, legenda numa faixa escura, anel azul + check quando selecionada. -->
+                                                    <StackPanel VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                                        <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagChipTemplate}" Margin="8,0,8,4">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel Orientation="Horizontal"/>
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                        </ItemsControl>
+                                                        <Border Background="#B0000000" CornerRadius="0,0,14,14" Padding="10,5"
                                                                 Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}">
                                                             <TextBlock Text="{Binding Caption}" Foreground="White" FontSize="11"
                                                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                         </Border>
-                                                    </Grid>
-                                                </Border>
+                                                    </StackPanel>
+
+                                                    <Border x:Name="Ring" CornerRadius="14" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
+                                                    <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{StaticResource Brush.Accent}"
+                                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
+                                                        <TextBlock Text="✓" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="#80FFFFFF"/>
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                                        <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
