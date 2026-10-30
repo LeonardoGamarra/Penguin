@@ -30,6 +30,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Tema salvo (ou o do Windows) aplicado ANTES de qualquer janela existir, pra ela já nascer com as cores certas.
+        var settingsPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Penguin", "settings.json");
+        Infrastructure.ThemeManager.Apply(Infrastructure.ThemeManager.Parse(new Penguin.Infrastructure.Settings.JsonAppSettingsStore(settingsPath).Load().Theme));
+
         var startMinimized = e.Args.Any(arg => string.Equals(arg, MinimizedArg, StringComparison.OrdinalIgnoreCase));
         var window = new MainWindow();
         if (!startMinimized)

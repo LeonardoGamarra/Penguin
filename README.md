@@ -325,6 +325,7 @@ da sua jornada pelos jogos.
   escuro com o jogo rodando agora (e há quanto tempo), os 3 últimos jogos
   com botão de jogar, o interruptor das screenshots automáticas, Abrir e
   Sair; clique esquerdo abre o app.
+- ✅ **Temas escuro, claro e creme + seguir o Windows**: Configurações > Tema, com troca instantânea (sem reiniciar). Cada tema é um dicionário de cores em `Themes/*.xaml` com as mesmas chaves (`Brush.*`, `Color.*`); as telas usam `DynamicResource`, e o `ThemeManager` troca o dicionário (e a caneta dos ícones vetoriais). "Seguir o Windows" escolhe Claro ou Escuro pelo modo de aplicativos do Windows e acompanha mudanças feitas com o app aberto. O visualizador de prints continua sempre escuro (fica sobre a própria imagem). Sem escolha salva, o app continua no escuro de antes.
 - ✅ **Identidade visual nova**: pinguim azul (`Assets/penguin_icon.png` e `app.ico` com 16 a 256 px, usados na janela, na barra lateral, na bandeja e no executável) e o nome "Penguin" em Outfit SemiBold (licença OFL, embutida em `Assets/Fonts`) com "guin" no azul do app e um ponto laranja, a cor do bico (`Brush.Beak`). A fonte vale só para o nome; o resto da interface segue em Segoe UI.
 - ✅ **Uso de CPU parado perto de zero**: a verificação de jogos rodando
   lista os processos uma vez por rodada (antes uma vez por jogo), e o brilho

@@ -13,12 +13,12 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="17" Background="#26FFFFFF">
+                        <Border x:Name="Bd" CornerRadius="17" Background="{DynamicResource Brush.CaptionBtn}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#40FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.CaptionBtnHover}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -29,7 +29,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="17" Background="#26FFFFFF">
+                        <Border x:Name="Bd" CornerRadius="17" Background="{DynamicResource Brush.CaptionBtn}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -45,15 +45,26 @@
 
     <StackPanel Orientation="Horizontal">
         <!-- Barrinha que separa os botões da janela dos botões do app; some onde não há botões do app no topo (Configurações). -->
-        <Border x:Name="Separator" Width="1" Height="22" Background="#3A3A40" Margin="0,0,4,0" VerticalAlignment="Center"/>
+        <Border x:Name="Separator" Width="1" Height="22" Background="{DynamicResource Brush.Border}" Margin="0,0,4,0" VerticalAlignment="Center"/>
         <Button Style="{StaticResource CaptionButton}" Click="OnMinimizeClick" ToolTip="Minimizar">
-            <Path Data="M0,0 L10,0" Stroke="White" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="2" Stretch="Fill"/>
+            <Path Data="M0,0 L10,0" Stroke="{DynamicResource Brush.Text}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="2" Stretch="Fill"/>
         </Button>
         <Button Style="{StaticResource CaptionButton}" Click="OnMaximizeClick" x:Name="MaximizeButton" ToolTip="Maximizar">
-            <Path x:Name="MaximizeIcon" Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" Stroke="White" StrokeThickness="1.4" StrokeLineJoin="Round" Width="10" Height="10" Stretch="Fill"/>
+            <Path x:Name="MaximizeIcon" Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" Stroke="{DynamicResource Brush.Text}" StrokeThickness="1.4" StrokeLineJoin="Round" Width="10" Height="10" Stretch="Fill"/>
         </Button>
         <Button Style="{StaticResource CloseCaptionButton}" Click="OnCloseClick" ToolTip="Fechar">
-            <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="White" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="Fill"/>
+            <Path Data="M0,0 L10,10 M10,0 L0,10" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="Fill">
+                <Path.Style>
+                    <Style TargetType="Path">
+                        <Setter Property="Stroke" Value="{DynamicResource Brush.Text}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                <Setter Property="Stroke" Value="White"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Path.Style>
+            </Path>
         </Button>
     </StackPanel>
 </UserControl>
