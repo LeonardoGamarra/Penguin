@@ -24,10 +24,97 @@ public static class ObservableCollectionBatcher
 {
     private const int DefaultBatchSize = 20;
 
-    public static async Task AddRangeStaggered<T>(ObservableCollection<T> target, IReadOnlyList<T> items, int batchSize = DefaultBatchSize)
+    /// <summary>
+    /// Faz target ficar igual a desired (mesmos itens, mesma ordem) mexendo o
+    /// MÍNIMO: remove o que sobrou, move e insere só o que mudou de lugar.
+    /// Diferente de Clear + Add, os itens que já estavam (e seus elementos
+    /// visuais) ficam como estão -- é o que evita refazer a grade inteira
+    /// quando só um item entra, sai ou muda de filtro.
+    /// </summary>
+    public static void SyncOrdered<T>(ObservableCollection<T> target, IReadOnlyList<T> desired) where T : class
+    {
+        var wanted = new HashSet<T>(desired, ReferenceEqualityComparer.Instance as IEqualityComparer<T>);
+        for (var i = target.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(target[i]))
+                target.RemoveAt(i);
+        }
+
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < target.Count && ReferenceEquals(target[i], desired[i]))
+                continue;
+
+            var current = -1;
+            for (var j = i + 1; j < target.Count; j++)
+            {
+                if (ReferenceEquals(target[j], desired[i]))
+                {
+                    current = j;
+                    break;
+                }
+            }
+
+            if (current >= 0)
+                target.Move(current, i);
+            else
+                target.Insert(i, desired[i]);
+        }
+    }
+
+    /// <summary>
+    /// Igual a SyncOrdered, mas o que precisa ENTRAR (ou mudar de lugar) é
+    /// feito em lotes, cedendo a UI entre eles -- o que sai é removido na hora.
+    /// É o que deixa um filtro que volta a mostrar centenas de miniaturas
+    /// (ex.: "Todas") aparecer aos poucos em vez de congelar a tela.
+    /// shouldStop cancela se um novo ajuste foi pedido no meio do caminho.
+    /// </summary>
+    public static async Task SyncOrderedStaggered<T>(ObservableCollection<T> target, IReadOnlyList<T> desired, Func<bool> shouldStop, int batchSize = DefaultBatchSize) where T : class
+    {
+        var wanted = new HashSet<T>(desired, ReferenceEqualityComparer.Instance as IEqualityComparer<T>);
+        for (var i = target.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(target[i]))
+                target.RemoveAt(i);
+        }
+
+        var changes = 0;
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < target.Count && ReferenceEquals(target[i], desired[i]))
+                continue;
+
+            var current = -1;
+            for (var j = i + 1; j < target.Count; j++)
+            {
+                if (ReferenceEquals(target[j], desired[i]))
+                {
+                    current = j;
+                    break;
+                }
+            }
+
+            if (current >= 0)
+                target.Move(current, i);
+            else
+                target.Insert(i, desired[i]);
+
+            if (++changes % batchSize == 0)
+            {
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (shouldStop())
+                    return;
+            }
+        }
+    }
+
+    public static async Task AddRangeStaggered<T>(ObservableCollection<T> target, IReadOnlyList<T> items, int batchSize = DefaultBatchSize, Func<bool>? shouldStop = null)
     {
         for (var offset = 0; offset < items.Count; offset += batchSize)
         {
+            if (offset > 0 && shouldStop?.Invoke() == true)
+                return;
+
             var end = Math.Min(offset + batchSize, items.Count);
             for (var i = offset; i < end; i++)
                 target.Add(items[i]);

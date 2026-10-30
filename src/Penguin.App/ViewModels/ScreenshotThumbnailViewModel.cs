@@ -18,6 +18,9 @@ namespace Penguin.App.ViewModels;
 public class ScreenshotThumbnailViewModel : ObservableObject
 {
     public Guid ScreenshotId { get; }
+
+    /// <summary>Tags desta screenshot, mantidas pelo TagCatalog (ver TagCatalog.ApplyTo) -- as etiquetas coloridas da miniatura.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<TagViewModel> Tags { get; } = new();
     public string FilePath { get; }
     public DateTime TakenAtUtc { get; }
     public string TakenAtFormatted { get; }

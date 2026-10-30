@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using Penguin.App.Infrastructure;
 using Penguin.App.Localization;
 using Penguin.App.ViewModels;
 using Microsoft.Win32;
@@ -339,6 +340,13 @@ public partial class LibraryView : UserControl
         var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
             detail.SetScreenshotCaption(screenshot, dialog.Caption);
+    }
+
+    /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>
+    private void OnScreenshotTagsMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: ScreenshotThumbnailViewModel screenshot } menu && ViewModel.SelectedGameDetail is { } detail)
+            TagMenuBuilder.Populate(menu, ViewModel.TagCatalog, detail.GetTagTargets(screenshot), Window.GetWindow(this));
     }
 
     /// <summary>Apaga a screenshot clicada no menu de contexto da fileira de miniaturas -- pede confirmação primeiro (irreversível, apaga o arquivo do disco).</summary>

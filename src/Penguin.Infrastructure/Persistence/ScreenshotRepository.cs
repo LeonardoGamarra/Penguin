@@ -108,7 +108,11 @@ public class ScreenshotRepository : IScreenshotRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM screenshots WHERE game_id = $gameId;";
+        // As ligações com tags vão junto: não há chave estrangeira com cascata no banco, então ficariam órfãs.
+        command.CommandText = """
+            DELETE FROM screenshot_tags WHERE screenshot_id IN (SELECT id FROM screenshots WHERE game_id = $gameId);
+            DELETE FROM screenshots WHERE game_id = $gameId;
+            """;
         command.Parameters.AddWithValue("$gameId", gameId.ToString());
 
         command.ExecuteNonQuery();
@@ -120,7 +124,10 @@ public class ScreenshotRepository : IScreenshotRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM screenshots WHERE id = $id;";
+        command.CommandText = """
+            DELETE FROM screenshot_tags WHERE screenshot_id = $id;
+            DELETE FROM screenshots WHERE id = $id;
+            """;
         command.Parameters.AddWithValue("$id", id.ToString());
 
         command.ExecuteNonQuery();

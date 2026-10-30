@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Windows.Media;
+using System.Windows.Data;
 using System.Windows.Media.Imaging;
 using Penguin.App.Infrastructure;
+using Penguin.App.Localization;
 using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
 using Penguin.Infrastructure.Diagnostics;
@@ -20,8 +23,14 @@ public class MemoriesViewModel : ObservableObject
 {
     private readonly IGameRepository _gameRepository;
     private readonly IScreenshotRepository _screenshotRepository;
+    private readonly TagCatalog _tagCatalog;
 
     private List<GameMemoryGroupViewModel> _allGroups = new();
+    // Reaproveitados entre recargas (Refresh roda a cada abertura da aba): o que já
+    // existe fica como está e só o que mudou no banco entra/sai da tela.
+    private readonly Dictionary<Guid, GameMemoryGroupViewModel> _groupsByGame = new();
+    private Dictionary<Guid, MemoryScreenshotViewModel> _memoryById = new();
+    private readonly Dictionary<Guid, TagFilterItem> _filterItems = new();
 
     public ObservableCollection<GameMemoryGroupViewModel> Groups { get; } = new();
 
@@ -40,7 +49,7 @@ public class MemoriesViewModel : ObservableObject
         set
         {
             SetField(ref _searchText, value);
-            ApplyFilter();
+            ApplyFilter(refreshViews: false);
         }
     }
 
@@ -76,11 +85,14 @@ public class MemoriesViewModel : ObservableObject
     public bool CanGoToPrevious => SelectedScreenshot is not null && FlatIndexOf(SelectedScreenshot) > 0;
     public bool CanGoToNext => SelectedScreenshot is not null && FlatIndexOf(SelectedScreenshot) < FlatVisibleScreenshots.Count - 1;
 
-    public MemoriesViewModel(IGameRepository gameRepository, IScreenshotRepository screenshotRepository)
+    public MemoriesViewModel(IGameRepository gameRepository, IScreenshotRepository screenshotRepository, TagCatalog tagCatalog)
     {
         _gameRepository = gameRepository;
         _screenshotRepository = screenshotRepository;
+        _tagCatalog = tagCatalog;
+        _tagCatalog.Changed += (_, _) => OnTagsChanged();
 
+        RebuildTagFilters();
         OpenViewerCommand = new RelayCommand<MemoryScreenshotViewModel>(vm => SelectedScreenshot = vm);
         CloseViewerCommand = new RelayCommand(() => SelectedScreenshot = null);
         PreviousCommand = new RelayCommand(() => Navigate(-1));
@@ -107,17 +119,45 @@ public class MemoriesViewModel : ObservableObject
         // File.Exists síncrono pra cada screenshot aqui (centenas, no caso
         // de uma biblioteca grande) travava a UI por um instante toda vez
         // que a galeria abria, mesmo com as miniaturas já cacheadas.
-        _allGroups = allScreenshots
-            .Where(s => games.ContainsKey(s.GameId))
-            .GroupBy(s => s.GameId)
+        //
+        // As miniaturas e os grupos que já existiam são reaproveitados: abrir
+        // a aba de novo só acrescenta/remove o que mudou no banco, em vez de
+        // refazer (e redesenhar) a galeria inteira.
+        var previousMemories = _memoryById;
+        var memories = new Dictionary<Guid, MemoryScreenshotViewModel>();
+        var groups = new List<GameMemoryGroupViewModel>();
+
+        foreach (var byGame in allScreenshots.Where(s => games.ContainsKey(s.GameId)).GroupBy(s => s.GameId))
+        {
+            var name = games[byGame.Key].Name;
+
             // A ordem dentro de cada grupo já vem "mais recente primeiro"
             // porque GetAll() ordena por taken_at DESC e GroupBy preserva
             // a ordem original dos itens de cada grupo.
-            .Select(g => new GameMemoryGroupViewModel(games[g.Key].Name, g.Select(s => new MemoryScreenshotViewModel(s, games[g.Key].Name))))
-            .OrderByDescending(g => g.LatestTakenAt)
-            .ToList();
+            var list = byGame.Select(s =>
+            {
+                if (!previousMemories.TryGetValue(s.Id, out var memory) || memory.GameName != name)
+                    memory = CreateMemory(s, name);
+                memories[s.Id] = memory;
+                return memory;
+            }).ToList();
 
-        ApplyFilter();
+            if (!_groupsByGame.TryGetValue(byGame.Key, out var group))
+                _groupsByGame[byGame.Key] = group = new GameMemoryGroupViewModel(byGame.Key, name, PassesTagFilter);
+
+            group.GameName = name;
+            group.Sync(list);
+            groups.Add(group);
+        }
+
+        var liveGameIds = groups.Select(g => g.GameId).ToHashSet();
+        foreach (var gone in _groupsByGame.Keys.Where(id => !liveGameIds.Contains(id)).ToList())
+            _groupsByGame.Remove(gone);
+
+        _memoryById = memories;
+        _allGroups = groups.OrderByDescending(g => g.LatestTakenAt).ToList();
+
+        ApplyFilter(refreshViews: false);
 
         _ = CleanupOrphansAsync(allScreenshots);
     }
@@ -141,16 +181,21 @@ public class MemoriesViewModel : ObservableObject
         RunOnUiThread(() =>
         {
             foreach (var id in orphanIds)
+            {
                 _screenshotRepository.Delete(id);
+                _memoryById.Remove(id);
+            }
+            _tagCatalog.ForgetScreenshots(orphanIds);
 
             foreach (var group in _allGroups.ToList())
             {
                 foreach (var screenshot in group.Screenshots.Where(s => orphanIds.Contains(s.ScreenshotId)).ToList())
-                    group.Screenshots.Remove(screenshot);
+                    group.Remove(screenshot);
 
                 if (group.Screenshots.Count == 0)
                 {
                     _allGroups.Remove(group);
+                    _groupsByGame.Remove(group.GameId);
                     Groups.Remove(group);
                 }
             }
@@ -160,16 +205,201 @@ public class MemoriesViewModel : ObservableObject
         });
     }
 
-    private void ApplyFilter()
-    {
-        Groups.Clear();
+    public TagCatalog TagCatalog => _tagCatalog;
 
-        var matches = string.IsNullOrWhiteSpace(SearchText)
+    /// <summary>Chips de filtro por tag, um por tag existente -- ligar um mostra só as screenshots que têm ALGUMA das tags ligadas (e as outras somem).</summary>
+    public ObservableCollection<TagFilterItem> TagFilters { get; } = new();
+
+    private readonly HashSet<Guid> _activeTagFilterIds = new();
+    private bool _clearingFilters;
+    private bool HasActiveTagFilter => _activeTagFilterIds.Count > 0;
+
+    /// <summary>True se a screenshot passa no filtro de tags atual (sem filtro ligado, todas passam).</summary>
+    private bool PassesTagFilter(MemoryScreenshotViewModel screenshot) =>
+        !HasActiveTagFilter || screenshot.Tags.Any(t => _activeTagFilterIds.Contains(t.Id));
+
+    private MemoryScreenshotViewModel CreateMemory(Screenshot screenshot, string gameName)
+    {
+        var memory = new MemoryScreenshotViewModel(screenshot, gameName);
+        _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
+        memory.SelectionChanged += (_, _) => RaiseSelectionChanged();
+        return memory;
+    }
+
+    /// <summary>Quantas screenshots estão marcadas (Ctrl+clique) -- é o que a barra de seleção mostra.</summary>
+    public int SelectedCount => _memoryById.Values.Count(s => s.IsSelected);
+    public bool HasSelection => SelectedCount > 0;
+
+    public string SelectedLabel => SelectedCount == 0
+        ? Loc.Instance["Memories_SelectedNone"]
+        : SelectedCount == 1
+        ? Loc.Instance["Memories_SelectedOne"]
+        : Loc.Instance.Format("Memories_SelectedManyFormat", SelectedCount);
+
+    private void RaiseSelectionChanged()
+    {
+        RaisePropertyChanged(nameof(SelectedCount));
+        RaisePropertyChanged(nameof(HasSelection));
+        RaisePropertyChanged(nameof(SelectedLabel));
+    }
+
+    /// <summary>Ids das screenshots marcadas -- alvo do "+ Adicionar tag" da barra de seleção.</summary>
+    public IReadOnlyList<Guid> GetSelectedIds() =>
+        _memoryById.Values.Where(s => s.IsSelected).Select(s => s.ScreenshotId).ToList();
+
+    private MemoryScreenshotViewModel? _selectionAnchor;
+
+    /// <summary>Ctrl+clique: liga/desliga a screenshot e a torna o ponto de partida de um Ctrl+Shift+clique.</summary>
+    public void ToggleSelection(MemoryScreenshotViewModel screenshot)
+    {
+        screenshot.IsSelected = !screenshot.IsSelected;
+        _selectionAnchor = screenshot;
+    }
+
+    /// <summary>Ctrl+Shift+clique: marca todas as screenshots visíveis entre o último ponto de clique e esta (na ordem da tela, inclusive as duas). Sem ponto anterior, só marca esta.</summary>
+    public void SelectRange(MemoryScreenshotViewModel screenshot)
+    {
+        var flat = FlatVisibleScreenshots;
+        var from = _selectionAnchor is null ? -1 : flat.ToList().IndexOf(_selectionAnchor);
+        var to = flat.ToList().IndexOf(screenshot);
+        if (from < 0 || to < 0)
+        {
+            ToggleSelection(screenshot);
+            return;
+        }
+
+        for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+            flat[i].IsSelected = true;
+    }
+
+    public void ClearSelection()
+    {
+        foreach (var screenshot in _memoryById.Values.Where(s => s.IsSelected).ToList())
+            screenshot.IsSelected = false;
+    }
+
+    private bool _isDeleteMode;
+    /// <summary>Modo "apagar tag": enquanto ligado, clicar numa tag a apaga (em vez de filtrar/aplicar). Esc, clicar de novo no botão ou fora cancela.</summary>
+    public bool IsDeleteMode
+    {
+        get => _isDeleteMode;
+        set
+        {
+            if (_isDeleteMode == value)
+                return;
+
+            SetField(ref _isDeleteMode, value);
+            RaisePropertyChanged(nameof(DeleteModeLabel));
+        }
+    }
+
+    public string DeleteModeLabel => Loc.Instance[IsDeleteMode ? "Memories_DeleteTagCancel" : "Memories_DeleteTag"];
+
+    /// <summary>Apaga a tag (e as ligações dela); o modo apagar continua ligado pra apagar outras em sequência.</summary>
+    public void DeleteTag(TagFilterItem item)
+    {
+        _tagCatalog.Delete(item.Tag);
+    }
+
+    /// <summary>True enquanto nenhum filtro de tag está ligado -- é o chip "Todas" aceso.</summary>
+    public bool AllTagsActive => !HasActiveTagFilter;
+
+    /// <summary>Chip "Todas": desliga todos os filtros de tag.</summary>
+    public void ClearTagFilters()
+    {
+        _clearingFilters = true;
+        try
+        {
+            foreach (var item in TagFilters.Where(f => f.IsActive).ToList())
+                item.IsActive = false;
+        }
+        finally
+        {
+            _clearingFilters = false;
+        }
+
+        ApplyFilter(refreshViews: true);
+    }
+
+    /// <summary>Tag criada/renomeada/recolorida/apagada, ou ligada/desligada de screenshots: atualiza as tags de cada miniatura, os chips de filtro e a lista visível.</summary>
+    private void OnTagsChanged()
+    {
+        // Só atualiza o que mudou: as etiquetas de cada miniatura (coleções
+        // pequenas, no lugar), os chips (um por tag, reaproveitados) e, se há
+        // filtro de tags ligado, quais miniaturas cada fileira mostra. Nunca
+        // refaz a lista de grupos -- era isso que travava a tela.
+        foreach (var screenshot in _memoryById.Values)
+            _tagCatalog.ApplyTo(screenshot.ScreenshotId, screenshot.Tags);
+
+        var droppedActiveFilter = RebuildTagFilters();
+        ApplyFilter(refreshViews: droppedActiveFilter || HasActiveTagFilter);
+    }
+
+    /// <summary>Alinha os chips com o catálogo reaproveitando os existentes (por tag) e descartando filtros de tags apagadas. True se algum filtro ligado deixou de existir.</summary>
+    private bool RebuildTagFilters()
+    {
+        var existingIds = _tagCatalog.Tags.Select(t => t.Id).ToHashSet();
+        var droppedActive = _activeTagFilterIds.RemoveWhere(id => !existingIds.Contains(id)) > 0;
+
+        foreach (var goneId in _filterItems.Keys.Where(id => !existingIds.Contains(id)).ToList())
+            _filterItems.Remove(goneId);
+
+        var desired = new List<TagFilterItem>();
+        foreach (var tag in _tagCatalog.Tags)
+        {
+            if (!_filterItems.TryGetValue(tag.Id, out var item))
+            {
+                item = new TagFilterItem(tag, _activeTagFilterIds.Contains(tag.Id));
+                var created = item;
+                item.ActiveChanged += (_, _) =>
+                {
+                    if (created.IsActive) _activeTagFilterIds.Add(created.Tag.Id);
+                    else _activeTagFilterIds.Remove(created.Tag.Id);
+
+                    if (!_clearingFilters)
+                        ApplyFilter(refreshViews: true);
+                };
+                _filterItems[tag.Id] = item;
+            }
+            desired.Add(item);
+        }
+
+        ObservableCollectionBatcher.SyncOrdered(TagFilters, desired);
+        return droppedActive;
+    }
+
+
+    /// <summary>Quais screenshots um clique direito atinge: todas as marcadas (Ctrl+clique) se a clicada faz parte da seleção; senão só a clicada.</summary>
+    public IReadOnlyList<Guid> GetTagTargets(MemoryScreenshotViewModel clicked)
+    {
+        var selected = FlatVisibleScreenshots.Where(s => s.IsSelected).ToList();
+        var targets = clicked.IsSelected && selected.Count > 0 ? selected : new List<MemoryScreenshotViewModel> { clicked };
+        return targets.Select(s => s.ScreenshotId).ToList();
+    }
+
+    /// <summary>
+    /// Decide quais grupos aparecem (busca por jogo + filtro de tags) e
+    /// ajusta Groups no lugar, sem esvaziar. refreshViews: reavalia o filtro
+    /// de tags dentro de cada fileira (só as que de fato mudam são redesenhadas).
+    /// </summary>
+    private void ApplyFilter(bool refreshViews = true)
+    {
+        RaisePropertyChanged(nameof(AllTagsActive));
+
+        if (refreshViews)
+        {
+            foreach (var group in _allGroups)
+                group.RefreshTagFilter();
+        }
+
+        IEnumerable<GameMemoryGroupViewModel> matches = string.IsNullOrWhiteSpace(SearchText)
             ? _allGroups
             : _allGroups.Where(g => g.GameName.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
 
-        foreach (var group in matches)
-            Groups.Add(group);
+        if (HasActiveTagFilter)
+            matches = matches.Where(g => g.Screenshots.Any(PassesTagFilter));
+
+        ObservableCollectionBatcher.SyncOrdered(Groups, matches.ToList());
 
         RaisePropertyChanged(nameof(HasNoScreenshotsAtAll));
         RaisePropertyChanged(nameof(HasNoSearchResults));
@@ -181,7 +411,7 @@ public class MemoriesViewModel : ObservableObject
     }
 
     private IReadOnlyList<MemoryScreenshotViewModel> FlatVisibleScreenshots =>
-        Groups.SelectMany(g => g.Screenshots).ToList();
+        Groups.SelectMany(g => g.Screenshots).Where(PassesTagFilter).ToList();
 
     private int FlatIndexOf(MemoryScreenshotViewModel screenshot)
     {
@@ -235,12 +465,16 @@ public class MemoriesViewModel : ObservableObject
 
         TryDeleteFile(screenshot.FilePath);
         _screenshotRepository.Delete(screenshot.ScreenshotId);
+        _tagCatalog.ForgetScreenshots(new[] { screenshot.ScreenshotId });
 
+        _memoryById.Remove(screenshot.ScreenshotId);
+        RaiseSelectionChanged();
         var group = _allGroups.FirstOrDefault(g => g.Screenshots.Contains(screenshot));
-        group?.Screenshots.Remove(screenshot);
+        group?.Remove(screenshot);
         if (group is not null && group.Screenshots.Count == 0)
         {
             _allGroups.Remove(group);
+            _groupsByGame.Remove(group.GameId);
             Groups.Remove(group);
         }
 
@@ -290,41 +524,83 @@ public class MemoriesViewModel : ObservableObject
 }
 
 /// <summary>Todas as screenshots de um mesmo jogo, exibidas juntas na galeria.</summary>
-public class GameMemoryGroupViewModel
+public class GameMemoryGroupViewModel : ObservableObject
 {
+    private readonly Func<MemoryScreenshotViewModel, bool>? _tagFilter;
+    private int _visibleVersion;
+
+    /// <summary>Grupo "solto" (Calendário): já nasce com as screenshots, sem filtro de tags.</summary>
     public GameMemoryGroupViewModel(string gameName, IEnumerable<MemoryScreenshotViewModel> screenshots)
+        : this(Guid.Empty, gameName, null)
     {
-        GameName = gameName;
-        var list = screenshots as IReadOnlyList<MemoryScreenshotViewModel> ?? screenshots.ToList();
-
-        // Guardado à parte (não derivado de Screenshots) porque a fileira
-        // é populada em lotes (ver ObservableCollectionBatcher) -- se
-        // dependesse do primeiro item já estar na coleção, a ordenação dos
-        // grupos entre si (feita logo depois de construir todos, ainda
-        // antes de qualquer lote ser adicionado) ficaria errada.
-        LatestTakenAt = list.Count > 0 ? list[0].TakenAtUtc : DateTime.MinValue;
-
-        // A grade usa WrapPanel (não virtualiza) -- popular tudo de uma
-        // vez força o WPF a montar/organizar centenas de elementos visuais
-        // numa única passada síncrona, travando a UI. Adicionar em lotes
-        // deixa a grade crescer visivelmente em vez de congelar até o fim.
-        Screenshots = new ObservableCollection<MemoryScreenshotViewModel>();
-        _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, list);
+        Sync(screenshots as IReadOnlyList<MemoryScreenshotViewModel> ?? screenshots.ToList());
     }
 
-    public string GameName { get; }
+    /// <summary>Grupo de Memórias: vive entre recargas e é atualizado por Sync; tagFilter esconde (só na tela) as que não passam.</summary>
+    public GameMemoryGroupViewModel(Guid gameId, string gameName, Func<MemoryScreenshotViewModel, bool>? tagFilter)
+    {
+        GameId = gameId;
+        _gameName = gameName;
+        _tagFilter = tagFilter;
+    }
 
-    /// <summary>ObservableCollection (não IReadOnlyList) pra DeleteScreenshot poder remover um item e a fileira refletir na hora.</summary>
-    public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; }
+    public Guid GameId { get; }
+
+    private string _gameName;
+    public string GameName
+    {
+        get => _gameName;
+        set => SetField(ref _gameName, value);
+    }
+
+    /// <summary>Todas as screenshots do jogo (fonte da verdade: apagar, órfãs e contagem mexem aqui).</summary>
+    public ObservableCollection<MemoryScreenshotViewModel> Screenshots { get; } = new();
+
+    /// <summary>
+    /// O que a fileira de fato desenha: Screenshots depois do filtro de tags.
+    /// Coleção própria, ajustada em lotes (a grade usa WrapPanel, que não
+    /// virtualiza -- mostrar centenas de miniaturas de uma vez, como ao
+    /// voltar pra "Todas", travava a UI numa única passada de layout).
+    /// </summary>
+    public ObservableCollection<MemoryScreenshotViewModel> VisibleScreenshots { get; } = new();
 
     /// <summary>Screenshots já vêm ordenadas mais recente primeiro (ver MemoriesViewModel.Load) -- a mais recente do grupo decide a ordem dos grupos entre si.</summary>
-    public DateTime LatestTakenAt { get; }
+    public DateTime LatestTakenAt { get; private set; }
+
+    /// <summary>Deixa o grupo com exatamente estas screenshots, na ordem dada (mais recente primeiro), mexendo só no que mudou.</summary>
+    public void Sync(IReadOnlyList<MemoryScreenshotViewModel> desired)
+    {
+        LatestTakenAt = desired.Count > 0 ? desired[0].TakenAtUtc : DateTime.MinValue;
+        ObservableCollectionBatcher.SyncOrdered(Screenshots, desired);
+        RefreshTagFilter();
+    }
+
+    /// <summary>Tira a screenshot do grupo e da fileira na hora (apagar, órfã).</summary>
+    public void Remove(MemoryScreenshotViewModel screenshot)
+    {
+        Screenshots.Remove(screenshot);
+        VisibleScreenshots.Remove(screenshot);
+    }
+
+    /// <summary>Reavalia o filtro de tags e ajusta a fileira (o que sai, sai na hora; o que entra, em lotes).</summary>
+    public void RefreshTagFilter()
+    {
+        var desired = _tagFilter is null ? Screenshots.ToList() : Screenshots.Where(_tagFilter).ToList();
+        if (desired.SequenceEqual(VisibleScreenshots))
+            return;
+
+        var version = ++_visibleVersion;
+        _ = ObservableCollectionBatcher.SyncOrderedStaggered(VisibleScreenshots, desired, () => version != _visibleVersion);
+    }
 }
 
 /// <summary>Uma screenshot na galeria de Memórias -- miniatura pra grade, imagem em resolução maior (carregada só quando aberta) pro visualizador.</summary>
 public class MemoryScreenshotViewModel : ObservableObject
 {
     public Guid ScreenshotId { get; }
+
+    /// <summary>Tags desta screenshot, mantidas pelo TagCatalog (ver TagCatalog.ApplyTo) -- é o que as miniaturas desenham como etiquetas coloridas.</summary>
+    public ObservableCollection<TagViewModel> Tags { get; } = new();
     public string FilePath { get; }
     public string GameName { get; }
     public DateTime TakenAtUtc { get; }
@@ -394,8 +670,18 @@ public class MemoryScreenshotViewModel : ObservableObject
     public bool IsSelected
     {
         get => _isSelected;
-        set => SetField(ref _isSelected, value);
+        set
+        {
+            if (_isSelected == value)
+                return;
+
+            SetField(ref _isSelected, value);
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
+
+    /// <summary>Disparado quando IsSelected muda -- a barra de seleção das Memórias conta as marcadas a partir daqui.</summary>
+    public event EventHandler? SelectionChanged;
 
     public MemoryScreenshotViewModel(Screenshot screenshot, string gameName)
     {

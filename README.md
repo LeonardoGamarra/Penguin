@@ -236,6 +236,17 @@ da sua jornada pelos jogos.
   filtros. Preferência sua, como favoritar: um rescan não desfaz. O popup
   de filtros rola por dentro quando tem conteúdo demais, com "Limpar
   filtros" fixo embaixo.
+- ✅ **Tags nas screenshots**: tags com nome e cor própria (paleta fixa),
+  criadas/renomeadas/recoloridas/apagadas pela popup "Nova tag".
+  Criam-se pelo botão "+ Tag" (popup "Nova tag") na linha de chips. Ligam-se pelo clique direito (submenu "Tags", vale pra todas as
+  marcadas com Ctrl+clique) ou clicando na tag com screenshots marcadas
+  (aplica no grupo em vez de filtrar; clicar num espaço vazio desfaz a seleção). Aparecem como etiquetas coloridas nas miniaturas
+  (Memórias, Calendário e página do jogo) e no visualizador; nas Memórias
+  viram chips de filtro ("Todas" + uma por tag). A galeria de Memórias
+  atualiza só o que mudou (abrir a aba e aplicar/remover tags não refaz
+  mais tudo), e ganhou o visual do mockup: busca em pílula, miniaturas
+  arredondadas; os menus de contexto do app agora
+  são escuros e arredondados.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -349,13 +360,11 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
    jogo" (o status em si já está pronto, ver Status atual): uma nota (ex.:
    0 a 10 ou estrelas) e um campo de anotações livres, na página do jogo.
    A nota pode virar critério de ordenação/filtro no popup de filtros.
-2. **Favoritar screenshots e adicionar tags a elas.** Complementaria a
-   legenda (já implementada): favoritar pra marcar os melhores momentos
-   sem precisar escrever nada, e tags (com cor própria) pra
-   organizar/filtrar por tema (ex.: "boss fight", "paisagem", "bug
-   engraçado") tanto na galeria de Memórias quanto em "Lembranças do
-   dia(s)/mês(es)" no Calendário. O Ctrl+clique que já existe serve pra
-   associar várias de uma vez.
+2. **Favoritar screenshots.** Complementa a legenda e as tags (já
+   implementadas): uma estrela pra marcar os melhores momentos sem
+   precisar escrever nada, com chip "Favoritas" no filtro das Memórias.
+   Depois, levar o visual do mockup (`docs/design`) pro Calendário e
+   pras Configurações.
 3. **Exportar/importar o histórico + backup automático do `penguin.db`.**
    Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
    marcações (oculto/desinstalado), sem as screenshots; importa pra levar

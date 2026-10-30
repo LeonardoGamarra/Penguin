@@ -53,6 +53,11 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     private readonly EventHandler _languageChangedHandler;
     private readonly System.ComponentModel.PropertyChangedEventHandler _gamePropertyChangedHandler;
 
+    private readonly TagCatalog _tagCatalog;
+
+    /// <summary>Guardado pra cancelar a inscrição em Dispose() -- o TagCatalog vive o app inteiro, esta página não.</summary>
+    private readonly EventHandler _tagsChangedHandler;
+
     /// <summary>Campanha em andamento (EndedAt nulo) do jogo, ou a última concluída — nulo se nunca começou nenhuma.</summary>
     private CampaignRun? _currentCampaign;
 
@@ -98,6 +103,14 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             RaisePropertyChanged(nameof(CanGoToPreviousScreenshot));
             RaisePropertyChanged(nameof(CanGoToNextScreenshot));
         }
+    }
+
+    /// <summary>Quais screenshots um clique direito atinge: todas as marcadas (Ctrl+clique) se a clicada faz parte da seleção; senão só a clicada.</summary>
+    public IReadOnlyList<Guid> GetTagTargets(ScreenshotThumbnailViewModel clicked)
+    {
+        var selected = Screenshots.Where(s => s.IsSelected).ToList();
+        var targets = clicked.IsSelected && selected.Count > 0 ? selected : new List<ScreenshotThumbnailViewModel> { clicked };
+        return targets.Select(s => s.ScreenshotId).ToList();
     }
 
     public bool IsScreenshotViewerOpen => SelectedScreenshot is not null;
@@ -263,6 +276,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         ISteamDescriptionService descriptionService,
         ICampaignRepository campaignRepository,
         IGameRepository gameRepository,
+        TagCatalog tagCatalog,
         Action launch,
         Action toggleUninstalled,
         Action<GameStatus> setStatus,
@@ -291,6 +305,14 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         };
         Game.PropertyChanged += _gamePropertyChangedHandler;
 
+        _tagCatalog = tagCatalog;
+        _tagsChangedHandler = (_, _) =>
+        {
+            foreach (var screenshot in Screenshots)
+                _tagCatalog.ApplyTo(screenshot.ScreenshotId, screenshot.Tags);
+        };
+        _tagCatalog.Changed += _tagsChangedHandler;
+
         // A checagem de órfãos (arquivo apagado manualmente do disco) fica
         // pra depois, em background (ver CleanupOrphanScreenshotsAsync) --
         // rodar File.Exists síncrono pra cada screenshot aqui (um jogo com
@@ -305,7 +327,12 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         // ObservableCollectionBatcher). Adicionar em lotes deixa a fileira
         // crescer visivelmente em vez de congelar até o fim.
         Screenshots = new ObservableCollection<ScreenshotThumbnailViewModel>();
-        var thumbnailViewModels = allScreenshots.Select(s => new ScreenshotThumbnailViewModel(s)).ToList();
+        var thumbnailViewModels = allScreenshots.Select(s =>
+        {
+            var thumbnail = new ScreenshotThumbnailViewModel(s);
+            tagCatalog.ApplyTo(thumbnail.ScreenshotId, thumbnail.Tags);
+            return thumbnail;
+        }).ToList();
         _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, thumbnailViewModels);
 
         _ = CleanupOrphanScreenshotsAsync(allScreenshots);
@@ -366,6 +393,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     {
         Loc.Instance.LanguageChanged -= _languageChangedHandler;
         Game.PropertyChanged -= _gamePropertyChangedHandler;
+        _tagCatalog.Changed -= _tagsChangedHandler;
     }
 
     /// <summary>Busca a descrição na Steam (no idioma atual do app), salva no banco (mesmo se não achar nada — isso também é cacheado) e atualiza a exibição.</summary>
@@ -554,6 +582,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
         TryDeleteFile(screenshot.FilePath);
         _screenshotRepository.Delete(screenshot.ScreenshotId);
+        _tagCatalog.ForgetScreenshots(new[] { screenshot.ScreenshotId });
         Screenshots.Remove(screenshot);
         RaisePropertyChanged(nameof(HasScreenshots));
 
@@ -581,7 +610,10 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         RunOnUiThread(() =>
         {
             foreach (var id in orphanIds)
+            {
                 _screenshotRepository.Delete(id);
+                _tagCatalog.ForgetScreenshots(new[] { id });
+            }
 
             foreach (var vm in Screenshots.Where(s => orphanIds.Contains(s.ScreenshotId)).ToList())
                 Screenshots.Remove(vm);

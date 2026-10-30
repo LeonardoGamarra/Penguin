@@ -312,13 +312,15 @@ public partial class MainWindow : Window
         ICoverArtService coverArtService = new SteamGridDbCoverArtService(settingsStore, coversCacheDirectory);
         ICoverArtService steamCdnCoverArtService = new SteamCdnCoverArtService(coversCacheDirectory);
 
+        var tagCatalog = new TagCatalog(new TagRepository(connectionString), settingsStore);
+
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, steamCdnCoverArtService, settingsStore);
+            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog);
 
-        var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository);
-        var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository);
+        var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository, tagCatalog);
+        var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository, tagCatalog);
 
         return new ShellViewModel(libraryViewModel, memoriesViewModel, calendarViewModel);
     }

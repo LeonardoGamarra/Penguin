@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Penguin.App.Infrastructure;
 using Penguin.App.Localization;
 using Penguin.App.ViewModels;
 
@@ -56,6 +57,13 @@ public partial class MemoriesView : UserControl
             ViewModel.SetCaption(screenshot, dialog.Caption);
     }
 
+    /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>
+    private void OnTagsMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: MemoryScreenshotViewModel screenshot } menu)
+            TagMenuBuilder.Populate(menu, ViewModel.TagCatalog, ViewModel.GetTagTargets(screenshot), Window.GetWindow(this));
+    }
+
     /// <summary>Apaga a screenshot clicada no menu de contexto da grade -- pede confirmação primeiro (irreversível, apaga o arquivo do disco).</summary>
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
@@ -98,22 +106,130 @@ public partial class MemoriesView : UserControl
         if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
             return;
 
-        if (Keyboard.Modifiers == ModifierKeys.Control)
-            screenshot.IsSelected = !screenshot.IsSelected;
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            ViewModel.SelectRange(screenshot);
+        else if (Keyboard.Modifiers == ModifierKeys.Control)
+            ViewModel.ToggleSelection(screenshot);
         else
             ViewModel.OpenViewerCommand.Execute(screenshot);
     }
 
-    /// <summary>Delete apaga todas as screenshots marcadas via Ctrl+clique -- não faz nada se nenhuma estiver selecionada, pra não atrapalhar Delete usado em outro lugar (ex.: editando texto na busca).</summary>
+    /// <summary>Esc cancela o modo apagar tag / fecha o visualizador / desfaz a seleção. Delete apaga todas as screenshots marcadas via Ctrl+clique -- não faz nada se nenhuma estiver selecionada, pra não atrapalhar Delete usado em outro lugar (ex.: editando texto na busca).</summary>
     private void OnMemoriesViewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Delete)
+        // Esc cancela, na ordem: modo apagar tag, visualizador, seleção.
+        if (e.Key == Key.Escape)
+        {
+            if (ViewModel.IsDeleteMode) ViewModel.IsDeleteMode = false;
+            else if (ViewModel.IsViewerOpen) ViewModel.CloseViewerCommand.Execute(null);
+            else if (ViewModel.HasSelection) ViewModel.ClearSelection();
+            else return;
+
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key != Key.Delete || !ViewModel.HasSelection)
             return;
 
-        var selectedCount = ViewModel.Groups.SelectMany(g => g.Screenshots).Count(s => s.IsSelected);
-        if (selectedCount == 0)
+        DeleteSelectionWithConfirmation();
+        e.Handled = true;
+    }
+
+    private void OnAllTagsClick(object sender, RoutedEventArgs e) => ViewModel.ClearTagFilters();
+
+    /// <summary>"+ Tag": abre o popup de nova tag.</summary>
+    private void OnNewTagClick(object sender, RoutedEventArgs e) =>
+        TagsPanel.ShowPopup((FrameworkElement)sender, ViewModel.TagCatalog);
+
+    /// <summary>
+    /// Chip de tag com screenshots selecionadas: a tag é APLICADA ao grupo (ou
+    /// tirada, se todas já a têm) em vez de virar filtro -- o clique é tratado
+    /// aqui, antes de o botão alternar o filtro. Sem seleção, segue como filtro.
+    /// </summary>
+    private void OnTagChipMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not TagFilterItem item)
             return;
 
+        if (ViewModel.IsDeleteMode)
+        {
+            ViewModel.DeleteTag(item);
+            e.Handled = true;
+            return;
+        }
+
+        if (!ViewModel.HasSelection)
+            return;
+
+        var targets = ViewModel.GetSelectedIds();
+        ViewModel.TagCatalog.SetTag(item.Tag, targets, assigned: !ViewModel.TagCatalog.AllHave(item.Tag, targets));
+        e.Handled = true;
+    }
+
+    /// <summary>Botão do meio numa tag apaga a tag direto (sem precisar do modo apagar).</summary>
+    private void OnTagChipAnyMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || ((FrameworkElement)sender).DataContext is not TagFilterItem item)
+            return;
+
+        ViewModel.DeleteTag(item);
+        e.Handled = true;
+    }
+
+    private void OnDeleteTagModeClick(object sender, RoutedEventArgs e) => ViewModel.IsDeleteMode = !ViewModel.IsDeleteMode;
+
+    /// <summary>
+    /// Clique em qualquer lugar: cancela o modo apagar tag (se o clique não foi numa tag nem no
+    /// botão de apagar) e desfaz a seleção (se não foi numa miniatura, botão, campo de texto,
+    /// barra de rolagem nem no visualizador). É Preview (túnel) porque o ScrollViewer pode
+    /// engolir o clique na subida. Também puxa o foco pra esta tela quando o clique não foi num
+    /// controle, pra Esc/Delete funcionarem logo depois.
+    /// </summary>
+    private void OnBackgroundMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        var onButton = false;
+        var onTagControl = false;
+        var onTextBox = false;
+        for (var node = e.OriginalSource as DependencyObject; node is not null; node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase button)
+            {
+                onButton = true;
+                if (button.DataContext is TagFilterItem || button.Name == "DeleteTagButton")
+                    onTagControl = true;
+            }
+            else if (node is System.Windows.Controls.Primitives.TextBoxBase)
+            {
+                onButton = true;
+                onTextBox = true;
+            }
+            else if (node is System.Windows.Controls.Primitives.ScrollBar)
+            {
+                onButton = true;
+            }
+        }
+
+        if (!onButton && !onTextBox)
+            Focus();
+
+        if (ViewModel.IsDeleteMode && !onTagControl)
+            ViewModel.IsDeleteMode = false;
+
+        if (!ViewModel.HasSelection || ViewModel.IsViewerOpen || onButton)
+            return;
+
+        var context = (e.OriginalSource as FrameworkElement)?.DataContext ?? (e.OriginalSource as FrameworkContentElement)?.DataContext;
+        if (context is MemoryScreenshotViewModel)
+            return;
+
+        ViewModel.ClearSelection();
+    }
+
+
+    private void DeleteSelectionWithConfirmation()
+    {
+        var selectedCount = ViewModel.SelectedCount;
         var owner = Window.GetWindow(this);
         var result = MessageBox.Show(
             owner,
@@ -124,7 +240,5 @@ public partial class MemoriesView : UserControl
 
         if (result == MessageBoxResult.Yes)
             ViewModel.DeleteSelectedScreenshots();
-
-        e.Handled = true;
     }
 }
