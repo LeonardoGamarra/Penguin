@@ -678,14 +678,14 @@
                                             <DataTemplate DataType="{x:Type vm:ScreenshotThumbnailViewModel}">
                                                 <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
                                                       ToolTip="{Binding TakenAtFormatted}"
-                                                      MouseLeftButtonDown="OnScreenshotThumbnailDown" MouseLeftButtonUp="OnScreenshotThumbnailClick">
+                                                      ContextMenuOpening="OnScreenshotContextMenuOpening" MouseLeftButtonDown="OnScreenshotThumbnailDown" MouseLeftButtonUp="OnScreenshotThumbnailClick">
                                                     <Grid.ContextMenu>
                                                         <ContextMenu>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenExternallyClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenContainingFolderClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotAddCaptionClick"/>
                                                             <!-- Os itens reais são montados em OnScreenshotTagsMenuOpened; este é só o placeholder que faz o submenu existir. -->
-                                                            <MenuItem Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnScreenshotTagsMenuOpened">
+                                                            <MenuItem Tag="TagsItem" Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnScreenshotTagsMenuOpened">
                                                                 <MenuItem Header="..."/>
                                                             </MenuItem>
                                                             <Separator/>

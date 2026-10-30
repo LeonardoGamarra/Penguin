@@ -202,7 +202,7 @@
              anel no hover); clique esquerdo abre o visualizador, direito oferece
              abrir por fora/local/legendar/tags. -->
         <DataTemplate x:Key="CalendarMemoryThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
-            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
+            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent" ContextMenuOpening="OnMemoryContextMenuOpening"
                   ToolTip="{Binding TakenAtFormatted}">
                 <Grid.InputBindings>
                     <MouseBinding MouseAction="LeftClick"
@@ -215,7 +215,7 @@
                         <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryOpenContainingFolderClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryAddCaptionClick"/>
                         <!-- Os itens reais são montados em OnMemoryTagsMenuOpened; este é só o placeholder que faz o submenu existir. -->
-                        <MenuItem Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnMemoryTagsMenuOpened">
+                        <MenuItem Tag="TagsItem" Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnMemoryTagsMenuOpened">
                             <MenuItem Header="..."/>
                         </MenuItem>
                     </ContextMenu>

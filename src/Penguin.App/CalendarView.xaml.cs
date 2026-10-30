@@ -151,6 +151,12 @@ public partial class CalendarView : UserControl
             viewModel.SetMemoryCaption(screenshot, dialog.Caption);
     }
 
+
+    private void OnMemoryContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (DataContext is CalendarViewModel viewModel)
+            TagMenuBuilder.UpdateTagsItemVisibility((FrameworkElement)sender, viewModel.TagCatalog);
+    }
     /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; mesma ideia do menu das Memórias.</summary>
     private void OnMemoryTagsMenuOpened(object sender, RoutedEventArgs e)
     {

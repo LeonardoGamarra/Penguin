@@ -343,6 +343,9 @@ public partial class LibraryView : UserControl
     }
 
     /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>
+
+    private void OnScreenshotContextMenuOpening(object sender, ContextMenuEventArgs e) =>
+        TagMenuBuilder.UpdateTagsItemVisibility((FrameworkElement)sender, ViewModel.TagCatalog);
     private void OnScreenshotTagsMenuOpened(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { DataContext: ScreenshotThumbnailViewModel screenshot } menu && ViewModel.SelectedGameDetail is { } detail)
