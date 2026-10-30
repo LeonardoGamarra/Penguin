@@ -20,8 +20,13 @@ public partial class CalendarView : UserControl
         if (e.Key != Key.Escape || DataContext is not CalendarViewModel viewModel)
             return;
 
-        if (viewModel.IsMemoryViewerOpen)
+        // Esc cancela, na ordem: modo apagar tag, visualizador, lembranças marcadas, dias/meses.
+        if (viewModel.IsDeleteMode)
+            viewModel.IsDeleteMode = false;
+        else if (viewModel.IsMemoryViewerOpen)
             viewModel.CloseMemoryViewerCommand.Execute(null);
+        else if (viewModel.HasMemorySelection)
+            viewModel.ClearMemorySelection();
         else if (viewModel.HasSelection)
             viewModel.ClearSelection();
         else
@@ -31,9 +36,8 @@ public partial class CalendarView : UserControl
     }
 
     /// <summary>
-    /// Clique em qualquer lugar que não seja um dia/mês, uma miniatura, um botão, campo, barra de
-    /// rolagem ou o visualizador desfaz a seleção (dias e meses têm o próprio clique, que seleciona).
-    /// Também puxa o foco pra esta tela quando o clique não foi num controle, pro Esc funcionar logo depois.
+    /// Clique fora cancela o modo apagar tag e, depois, desmarca as lembranças marcadas (um por clique);
+    /// a seleção de dias/meses não é desfeita por clique. Também puxa o foco pra esta tela quando o clique não foi num controle, pro Esc funcionar logo depois.
     /// É Preview (túnel) porque o ScrollViewer pode engolir o clique na subida.
     /// </summary>
     private void OnBackgroundMouseDown(object sender, MouseButtonEventArgs e)
@@ -42,6 +46,7 @@ public partial class CalendarView : UserControl
             return;
 
         var onControl = false;
+        var onTagControl = false;
         for (var node = e.OriginalSource as DependencyObject; node is not null; node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
         {
             if (node is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Primitives.TextBoxBase
@@ -50,19 +55,100 @@ public partial class CalendarView : UserControl
             {
                 onControl = true;
             }
+
+            if (node is System.Windows.Controls.Primitives.ButtonBase button && (button.DataContext is TagFilterItem || button.Name == "DeleteTagButton"))
+                onTagControl = true;
         }
 
         if (!onControl)
             Focus();
 
-        if (onControl || !viewModel.HasSelection || viewModel.IsMemoryViewerOpen)
+        // Um clique desfaz só UMA coisa, na mesma ordem do Esc: modo apagar tag, depois
+        // lembranças marcadas, depois dias/meses. Quem tem algo pendente consome o clique;
+        // a seleção de dias só reage quando mais nada pode recebê-lo.
+        if (viewModel.IsDeleteMode)
+        {
+            if (!onTagControl)
+                viewModel.IsDeleteMode = false;
+            return;
+        }
+
+        if (onControl || viewModel.IsMemoryViewerOpen)
             return;
 
         var context = (e.OriginalSource as FrameworkElement)?.DataContext ?? (e.OriginalSource as FrameworkContentElement)?.DataContext;
-        if (context is CalendarDayViewModel or MonthTileViewModel or MemoryScreenshotViewModel)
+
+        // A seleção de dias/meses não é mais desfeita por clique fora (só pelo Esc ou pelo botão "Limpar seleção").
+        if (viewModel.HasMemorySelection && context is not MemoryScreenshotViewModel)
+            viewModel.ClearMemorySelection();
+    }
+
+    private object? _pressedMemoryThumbnail;
+
+    /// <summary>Só o clique que começou na miniatura vale (mesma guarda da galeria de Memórias).</summary>
+    private void OnMemoryThumbnailDown(object sender, MouseButtonEventArgs e) => _pressedMemoryThumbnail = ((FrameworkElement)sender).DataContext;
+
+    /// <summary>Clique abre no visualizador; Ctrl+clique marca a lembrança; Ctrl+Shift+clique marca o intervalo.</summary>
+    private void OnMemoryThumbnailClick(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not CalendarViewModel viewModel || ((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
             return;
 
-        viewModel.ClearSelection();
+        if (!ReferenceEquals(_pressedMemoryThumbnail, screenshot))
+            return;
+        _pressedMemoryThumbnail = null;
+
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            viewModel.SelectMemoryRange(screenshot);
+        else if (Keyboard.Modifiers == ModifierKeys.Control)
+            viewModel.ToggleMemorySelection(screenshot);
+        else
+            viewModel.OpenMemoryViewerCommand.Execute(screenshot);
+    }
+
+    private void OnAllTagsClick(object sender, RoutedEventArgs e) => (DataContext as CalendarViewModel)?.ClearTagFilters();
+
+    private void OnNewTagClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is CalendarViewModel viewModel)
+            TagsPanel.ShowPopup((FrameworkElement)sender, viewModel.TagCatalog);
+    }
+
+    private void OnDeleteTagModeClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is CalendarViewModel viewModel)
+            viewModel.IsDeleteMode = !viewModel.IsDeleteMode;
+    }
+
+    /// <summary>Com lembranças marcadas, clicar numa tag a APLICA (ou tira, se todas já a têm) em vez de filtrar; no modo apagar, apaga a tag.</summary>
+    private void OnTagChipMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not CalendarViewModel viewModel || ((FrameworkElement)sender).DataContext is not TagFilterItem item)
+            return;
+
+        if (viewModel.IsDeleteMode)
+        {
+            viewModel.DeleteTag(item);
+            e.Handled = true;
+            return;
+        }
+
+        if (!viewModel.HasMemorySelection)
+            return;
+
+        var targets = viewModel.GetSelectedMemoryIds();
+        viewModel.TagCatalog.SetTag(item.Tag, targets, assigned: !viewModel.TagCatalog.AllHave(item.Tag, targets));
+        e.Handled = true;
+    }
+
+    /// <summary>Botão do meio numa tag apaga a tag direto.</summary>
+    private void OnTagChipAnyMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || DataContext is not CalendarViewModel viewModel || ((FrameworkElement)sender).DataContext is not TagFilterItem item)
+            return;
+
+        viewModel.DeleteTag(item);
+        e.Handled = true;
     }
 
     private void OnDayClick(object sender, MouseButtonEventArgs e)

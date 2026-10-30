@@ -31,16 +31,10 @@
             </Border>
 
             <Grid Margin="0,10,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0">
-                    <Button Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnCancelClick"
-                            Content="{Binding Path=[ScreenshotCaption_Cancel], Source={x:Static loc:Loc.Instance}}"/>
-                    <Button Style="{StaticResource PillButton}" Click="OnSaveClick"
-                            Content="{Binding Path=[ScreenshotCaption_Save], Source={x:Static loc:Loc.Instance}}"/>
-                </StackPanel>
+                <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Click="OnCancelClick"
+                        Content="{Binding Path=[ScreenshotCaption_Cancel], Source={x:Static loc:Loc.Instance}}"/>
+                <Button Style="{StaticResource PillButton}" HorizontalAlignment="Right" Click="OnSaveClick"
+                        Content="{Binding Path=[ScreenshotCaption_Save], Source={x:Static loc:Loc.Instance}}"/>
             </Grid>
         </StackPanel>
     </Border>

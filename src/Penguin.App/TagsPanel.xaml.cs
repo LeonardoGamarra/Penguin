@@ -201,7 +201,7 @@ public partial class TagsPanel : UserControl
         if (host is not null) host.StaysOpen = true;
         try
         {
-            MessageBox.Show(Window.GetWindow(this), Loc.Instance.Format(messageKey, TagCatalog.MaxNameLength),
+            ThemedDialog.Show(Window.GetWindow(this), Loc.Instance.Format(messageKey, TagCatalog.MaxNameLength),
                 Loc.Instance["Tags_WindowTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally

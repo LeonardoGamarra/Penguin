@@ -41,7 +41,7 @@ public partial class SettingsView : UserControl
         if (string.Equals(System.IO.Path.GetFullPath(newDirectory), System.IO.Path.GetFullPath(viewModel.ScreenshotsDirectory), StringComparison.OrdinalIgnoreCase))
             return;
 
-        var migrateResult = MessageBox.Show(
+        var migrateResult = ThemedDialog.Show(
             owner,
             Loc.Instance.Format("Dialog_MigrateScreenshotsMessageFormat", viewModel.ScreenshotsDirectory, newDirectory),
             Loc.Instance["Dialog_MigrateScreenshotsTitle"],
@@ -61,7 +61,7 @@ public partial class SettingsView : UserControl
             return;
 
         var owner = Window.GetWindow(this);
-        var result = MessageBox.Show(
+        var result = ThemedDialog.Show(
             owner,
             Loc.Instance["Dialog_ResetPlaytimesMessage"],
             Loc.Instance["Dialog_ResetPlaytimesTitle"],

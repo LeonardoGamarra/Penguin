@@ -439,6 +439,28 @@
             </Setter>
         </Style>
 
+        <!-- Pílula de confirmação (Sim/OK): verde suave. -->
+        <Style x:Key="SuccessPillButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#7EE2A8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}" Background="#2E2ECC71" Padding="16,7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#4D2ECC71"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Pílula de ação destrutiva (Apagar): vermelho suave. -->
         <Style x:Key="DangerPillButton" TargetType="Button">
             <Setter Property="Foreground" Value="#FF9A9D"/>
