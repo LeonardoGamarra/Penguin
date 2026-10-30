@@ -57,6 +57,9 @@ public partial class MemoriesView : UserControl
             ViewModel.SetCaption(screenshot, dialog.Caption);
     }
 
+
+    private void OnThumbnailContextMenuOpening(object sender, ContextMenuEventArgs e) =>
+        TagMenuBuilder.UpdateTagsItemVisibility((FrameworkElement)sender, ViewModel.TagCatalog);
     /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>
     private void OnTagsMenuOpened(object sender, RoutedEventArgs e)
     {

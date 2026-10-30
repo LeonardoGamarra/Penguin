@@ -17,6 +17,19 @@ namespace Penguin.App.Infrastructure;
 /// </summary>
 public static class TagMenuBuilder
 {
+    /// <summary>
+    /// Chamado ao abrir o menu de clique direito de uma screenshot: o item "Tags" (marcado com
+    /// Tag="TagsItem") só aparece se o usuário já criou alguma tag -- sem tags, não há o que escolher.
+    /// </summary>
+    public static void UpdateTagsItemVisibility(FrameworkElement owner, TagCatalog catalog)
+    {
+        if (owner.ContextMenu is not { } menu)
+            return;
+
+        foreach (var item in menu.Items.OfType<MenuItem>().Where(i => Equals(i.Tag, "TagsItem")))
+            item.Visibility = catalog.Tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public static void Populate(MenuItem parent, TagCatalog catalog, IReadOnlyList<Guid> targetScreenshotIds, Window? owner) =>
         Populate(parent.Items, catalog, targetScreenshotIds, owner);
 

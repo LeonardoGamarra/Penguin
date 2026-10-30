@@ -235,6 +235,24 @@
             </DrawingImage.Drawing>
         </DrawingImage>
 
+        <DrawingImage x:Key="Icon.ChevronLeft">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+                    <GeometryDrawing Pen="{StaticResource Icon.Pen}" Geometry="M15,6 L9,12 L15,18"/>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <DrawingImage x:Key="Icon.ChevronRight">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+                    <GeometryDrawing Pen="{StaticResource Icon.Pen}" Geometry="M9,6 L15,12 L9,18"/>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
         <DrawingImage x:Key="Icon.Refresh">
             <DrawingImage.Drawing>
                 <DrawingGroup>
@@ -243,6 +261,24 @@
                 </DrawingGroup>
             </DrawingImage.Drawing>
         </DrawingImage>
+
+        <!-- Dicas (ToolTip) escuras e arredondadas em todo o app: nome do jogo na grade,
+             detalhes do dia no calendário, etc. -->
+        <Style TargetType="ToolTip">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{StaticResource Brush.Surface2}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="10" Padding="10,6">
+                            <ContentPresenter TextElement.Foreground="{StaticResource Brush.Text}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- Menus de contexto escuros e arredondados (todo o app). O MenuItem
              serve tanto de item quanto de pai de submenu (popup à direita);

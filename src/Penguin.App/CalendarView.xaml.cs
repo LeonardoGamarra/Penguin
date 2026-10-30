@@ -14,6 +14,57 @@ public partial class CalendarView : UserControl
         InitializeComponent();
     }
 
+    /// <summary>Esc fecha o visualizador de lembranças; sem ele aberto, desfaz a seleção de dias/meses.</summary>
+    private void OnCalendarKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not CalendarViewModel viewModel)
+            return;
+
+        if (viewModel.IsMemoryViewerOpen)
+            viewModel.CloseMemoryViewerCommand.Execute(null);
+        else if (viewModel.HasSelection)
+            viewModel.ClearSelection();
+        else
+            return;
+
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Clique em qualquer lugar que não seja um dia/mês, uma miniatura, um botão, campo, barra de
+    /// rolagem ou o visualizador desfaz a seleção (dias e meses têm o próprio clique, que seleciona).
+    /// Também puxa o foco pra esta tela quando o clique não foi num controle, pro Esc funcionar logo depois.
+    /// É Preview (túnel) porque o ScrollViewer pode engolir o clique na subida.
+    /// </summary>
+    private void OnBackgroundMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not CalendarViewModel viewModel)
+            return;
+
+        var onControl = false;
+        for (var node = e.OriginalSource as DependencyObject; node is not null; node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.Primitives.Selector or System.Windows.Controls.Primitives.ScrollBar
+                or ComboBox or ComboBoxItem)
+            {
+                onControl = true;
+            }
+        }
+
+        if (!onControl)
+            Focus();
+
+        if (onControl || !viewModel.HasSelection || viewModel.IsMemoryViewerOpen)
+            return;
+
+        var context = (e.OriginalSource as FrameworkElement)?.DataContext ?? (e.OriginalSource as FrameworkContentElement)?.DataContext;
+        if (context is CalendarDayViewModel or MonthTileViewModel or MemoryScreenshotViewModel)
+            return;
+
+        viewModel.ClearSelection();
+    }
+
     private void OnDayClick(object sender, MouseButtonEventArgs e)
     {
         try
@@ -100,6 +151,12 @@ public partial class CalendarView : UserControl
             viewModel.SetMemoryCaption(screenshot, dialog.Caption);
     }
 
+
+    private void OnMemoryContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (DataContext is CalendarViewModel viewModel)
+            TagMenuBuilder.UpdateTagsItemVisibility((FrameworkElement)sender, viewModel.TagCatalog);
+    }
     /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; mesma ideia do menu das Memórias.</summary>
     private void OnMemoryTagsMenuOpened(object sender, RoutedEventArgs e)
     {

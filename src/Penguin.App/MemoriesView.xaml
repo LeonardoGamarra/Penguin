@@ -57,14 +57,14 @@
         <DataTemplate x:Key="ScreenshotThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
             <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
                   ToolTip="{Binding TakenAtFormatted}"
-                  MouseLeftButtonDown="OnThumbnailDown" MouseLeftButtonUp="OnThumbnailClick">
+                  ContextMenuOpening="OnThumbnailContextMenuOpening" MouseLeftButtonDown="OnThumbnailDown" MouseLeftButtonUp="OnThumbnailClick">
                 <Grid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnOpenContainingFolderClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnAddCaptionClick"/>
                         <!-- Os itens reais são montados em OnTagsMenuOpened (as tags e os checks mudam); este é só o placeholder que faz o submenu existir. -->
-                        <MenuItem Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnTagsMenuOpened">
+                        <MenuItem Tag="TagsItem" Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnTagsMenuOpened">
                             <MenuItem Header="..."/>
                         </MenuItem>
                         <Separator/>
