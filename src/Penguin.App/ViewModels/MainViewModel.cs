@@ -1333,6 +1333,16 @@ public class MainViewModel : ObservableObject
         return result;
     }
 
+    /// <summary>O tutorial de primeiro uso já foi mostrado (ver TutorialOverlay).</summary>
+    public bool TutorialSeen => _settingsStore.Load().TutorialSeen == true;
+
+    public void MarkTutorialSeen()
+    {
+        var settings = _settingsStore.Load();
+        settings.TutorialSeen = true;
+        _settingsStore.Save(settings);
+    }
+
     public bool CanImportSteamPlaytime => _steamPlaytimeImporter is not null;
 
     /// <summary>Traz as horas antigas da Steam (tempo anterior ao Penguin) e atualiza os tempos na tela.</summary>

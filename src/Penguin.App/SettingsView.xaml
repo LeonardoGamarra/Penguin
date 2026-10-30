@@ -258,7 +258,7 @@
                 </Border>
 
                 <!-- Dados: exportar/importar o histórico (arquivo JSON) e backup automático do banco. -->
-                <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}">
+                <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}" app:Tutorial.Target="settings-data">
                     <StackPanel>
                         <TextBlock Text="{Binding Path=[Settings_Data], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
                         <TextBlock Text="{Binding Path=[Settings_DataDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
@@ -290,7 +290,7 @@
                 </Border>
 
                 <!-- Zona de perigo -->
-                <Border Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}" BorderBrush="#80E5484D">
+                <Border Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}" BorderBrush="#80E5484D">
                     <StackPanel>
                         <TextBlock Text="{Binding Path=[Settings_DangerZone], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
                         <TextBlock Text="{Binding Path=[Settings_ResetPlaytimesDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
@@ -299,14 +299,13 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Dicas -->
-                <Border Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}">
+                <!-- Tutorial: refaz o passeio de primeiro uso (era aqui que ficavam as dicas escritas). -->
+                <Border Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                        <TextBlock Text="{Binding Path=[Settings_Tips], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
-                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip1], Source={x:Static loc:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip2], Source={x:Static loc:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip3], Source={x:Static loc:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip4], Source={x:Static loc:Loc.Instance}}"/>
+                        <TextBlock Text="{Binding Path=[Settings_Tutorial], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="{Binding Path=[Settings_TutorialDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
+                        <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Click="OnStartTutorialClick"
+                                Content="{Binding Path=[Settings_StartTutorial], Source={x:Static loc:Loc.Instance}}"/>
                     </StackPanel>
                 </Border>
             </Grid>

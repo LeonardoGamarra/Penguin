@@ -38,7 +38,7 @@
         <!-- Card de um jogo: capa (ou placeholder), overlay com gradiente
              + nome no hover, leve zoom no hover, badge "Rodando". -->
         <DataTemplate DataType="{x:Type vm:GameViewModel}">
-            <Border x:Name="Card"
+            <Border x:Name="Card" app:Tutorial.Target="library-card"
                     Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                     Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
                     Margin="8" CornerRadius="14"
@@ -314,7 +314,7 @@
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
 
                 <Grid Grid.Column="1" Margin="10,0,0,0">
-                    <Button x:Name="FilterButton" Style="{StaticResource IconButton}" Click="OnFilterButtonClick"
+                    <Button x:Name="FilterButton" Style="{StaticResource IconButton}" app:Tutorial.Target="library-filters" Click="OnFilterButtonClick"
                             ToolTip="{Binding Path=[Library_FiltersTooltip], Source={x:Static loc:Loc.Instance}}">
                         <Image Source="{DynamicResource Icon.Filter}" Width="20" Height="20"/>
                     </Button>

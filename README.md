@@ -223,6 +223,12 @@ da sua jornada pelos jogos.
   "Atualizar" como ícone cuja setinha gira enquanto a biblioteca é
   reescaneada em segundo plano. Memórias, Calendário e Configurações ainda
   estão no visual antigo por dentro (ver próximos passos).
+- ✅ **Tutorial de primeiro uso**: na primeira vez que a janela aparece, um cartão de
+  boas-vindas deixa o usuário escolher entre fazer o passeio ou "Agora não". O passeio escurece
+  o app e ilumina uma parte por vez, com um balão explicando (biblioteca, busca e filtros,
+  Memórias, Calendário, bandeja e Configurações); troca de aba sozinho, setas ← → navegam e Esc
+  sai. Dá pra refazer em Configurações → Tutorial. As dicas escritas antigas saíram das telas e
+  viraram esses passos. Os alvos são marcados com a propriedade anexada `Tutorial.Target`.
 - ✅ **Importar horas da Steam** (Configurações → Dados): lê o `localconfig.vdf` que a
   própria Steam mantém em `userdata\<id>\config` (campo `playtime`, em minutos; sem API key
   nem internet, e com várias contas vale o maior valor). Só vem o total acumulado, sem dia
@@ -453,14 +459,7 @@ dotnet test
 Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
 prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
-   Calendário, por exemplo) pra deixar a interface limpa; elas voltam num
-   tutorial passo a passo que abre na primeira vez que o app é aberto
-   (biblioteca, Ctrl+clique pra marcar prints, tags, calendário, bandeja,
-   atalho de screenshot, exportar/importar e backup) e que dá pra refazer a qualquer momento por um
-   botão nas Configurações. As frases das dicas antigas continuam no
-   dicionário (`Loc`) e podem ser reaproveitadas.
-2. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
+1. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
    visualizador de prints; e, se pesar, pré-borrar o fundo da página do
    jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
    cacheado em bitmap, mas ainda é um efeito sobre uma área grande).
