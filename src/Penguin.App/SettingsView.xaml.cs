@@ -58,6 +58,28 @@ public partial class SettingsView : UserControl
         }
     }
 
+    /// <summary>Importa as horas antigas da Steam e conta o resultado (ou avisa que não achou a Steam).</summary>
+    private void OnImportSteamPlaytimeClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel || !viewModel.CanImportSteamPlaytime)
+            return;
+
+        var owner = Window.GetWindow(this);
+        try
+        {
+            var result = viewModel.ImportSteamPlaytime();
+            var message = result.SteamFound
+                ? Loc.Instance.Format("Settings_SteamPlaytimeSummaryFormat", result.GamesUpdated, CalendarViewModel.FormatDuration(result.Imported))
+                : Loc.Instance["Settings_SteamPlaytimeNotFound"];
+            ThemedDialog.Show(owner, message, Loc.Instance["Settings_ImportSteamPlaytime"], MessageBoxButton.OK,
+                result.SteamFound ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ThemedDialog.Show(owner, ex.Message, Loc.Instance["Settings_ImportSteamPlaytime"], MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     /// <summary>Importa um histórico exportado: junta ao que já existe (não duplica) e mostra o resumo, incluindo jogos que não estão nesta biblioteca.</summary>
     private void OnImportHistoryClick(object sender, RoutedEventArgs e)
     {

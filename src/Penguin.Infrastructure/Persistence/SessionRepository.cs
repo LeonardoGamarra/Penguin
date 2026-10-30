@@ -98,11 +98,40 @@ public class SessionRepository : ISessionRepository
         return lastPlayed;
     }
 
-    public TimeSpan GetTotalPlaytime(Guid gameId)
+    public TimeSpan GetTotalPlaytime(Guid gameId) => GetTrackedPlaytime(gameId) + GetImportedPlaytime(gameId);
+
+    public TimeSpan GetTrackedPlaytime(Guid gameId)
     {
         var sessions = GetByGame(gameId);
         var totalTicks = sessions.Sum(s => s.Duration.Ticks);
         return TimeSpan.FromTicks(totalTicks);
+    }
+
+    private TimeSpan GetImportedPlaytime(Guid gameId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT ticks FROM imported_playtime WHERE game_id = $gameId;";
+        command.Parameters.AddWithValue("$gameId", gameId.ToString());
+
+        return command.ExecuteScalar() is long ticks ? TimeSpan.FromTicks(ticks) : TimeSpan.Zero;
+    }
+
+    public void SetImportedPlaytime(Guid gameId, TimeSpan playtime)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = playtime > TimeSpan.Zero
+            ? "INSERT INTO imported_playtime (game_id, ticks) VALUES ($gameId, $ticks) ON CONFLICT(game_id) DO UPDATE SET ticks = $ticks;"
+            : "DELETE FROM imported_playtime WHERE game_id = $gameId;";
+        command.Parameters.AddWithValue("$gameId", gameId.ToString());
+        command.Parameters.AddWithValue("$ticks", playtime.Ticks);
+
+        command.ExecuteNonQuery();
     }
 
     public IReadOnlyList<DailyPlaytime> GetPlaytimeByDay(DateTime localDay)
@@ -153,7 +182,7 @@ public class SessionRepository : ISessionRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM game_sessions WHERE game_id = $gameId;";
+        command.CommandText = "DELETE FROM game_sessions WHERE game_id = $gameId; DELETE FROM imported_playtime WHERE game_id = $gameId;";
         command.Parameters.AddWithValue("$gameId", gameId.ToString());
 
         command.ExecuteNonQuery();
@@ -165,7 +194,7 @@ public class SessionRepository : ISessionRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM game_sessions;";
+        command.CommandText = "DELETE FROM game_sessions; DELETE FROM imported_playtime;";
         command.ExecuteNonQuery();
     }
 

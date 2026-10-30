@@ -238,6 +238,11 @@ public sealed class Loc : INotifyPropertyChanged
 
         // Memórias (galeria de screenshots)
         ["Memories_Refresh"] = "Atualizar",
+        ["Settings_ImportSteamPlaytime"] = "Importar horas da Steam",
+        ["Settings_SteamPlaytimeDesc"] = "Traz as horas que a Steam já contou de cada jogo, pra a história não começar do zero. Entram como tempo anterior ao Penguin: somam no total do jogo, mas não aparecem no Calendário. Pode repetir à vontade, nada é contado em dobro.",
+        ["Settings_SteamPlaytimeSummaryFormat"] = "{0} jogo(s) atualizado(s). Tempo anterior ao Penguin somado: {1}.",
+        ["Settings_SteamPlaytimeNotFound"] = "Não encontrei a Steam neste computador (ou nenhuma conta com jogos já iniciada nela).",
+        ["Status_SteamPlaytimeImportedFormat"] = "Horas da Steam importadas ({0} jogo(s)).",
         ["Memories_AllChip"] = "Todas",
         ["Memories_FavoritesChip"] = "Favoritas",
         ["Memories_SelectedOne"] = "1 selecionada",
@@ -623,6 +628,11 @@ public sealed class Loc : INotifyPropertyChanged
 
         // Memories (screenshot gallery)
         ["Memories_Refresh"] = "Refresh",
+        ["Settings_ImportSteamPlaytime"] = "Import Steam hours",
+        ["Settings_SteamPlaytimeDesc"] = "Brings in the hours Steam already counted for each game, so your history doesn't start from zero. They count as time before Penguin: they add to the game's total but don't show up in the Calendar. Safe to repeat, nothing is counted twice.",
+        ["Settings_SteamPlaytimeSummaryFormat"] = "{0} game(s) updated. Time before Penguin added: {1}.",
+        ["Settings_SteamPlaytimeNotFound"] = "I couldn't find Steam on this computer (or any account that has started a game in it).",
+        ["Status_SteamPlaytimeImportedFormat"] = "Steam hours imported ({0} game(s)).",
         ["Memories_AllChip"] = "All",
         ["Memories_FavoritesChip"] = "Favorites",
         ["Memories_SelectedOne"] = "1 selected",

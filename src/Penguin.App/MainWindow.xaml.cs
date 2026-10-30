@@ -455,6 +455,7 @@ public partial class MainWindow : Window
             new ManualPlatform.ManualLauncher(),
         };
         IHistoryTransferService historyTransferService = new HistoryTransferService(gameRepository, sessionRepository, campaignRepository);
+        ISteamPlaytimeImporter steamPlaytimeImporter = new Penguin.Infrastructure.Platforms.Steam.SteamPlaytimeImporter(gameRepository, sessionRepository);
         IProcessWatcher processWatcher = new ProcessWatcher();
 
         var settingsFilePath = System.IO.Path.Combine(
@@ -488,7 +489,7 @@ public partial class MainWindow : Window
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog, heroArtService, historyTransferService);
+            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog, heroArtService, historyTransferService, steamPlaytimeImporter);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository, tagCatalog);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository, tagCatalog);
