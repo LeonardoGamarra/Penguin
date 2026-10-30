@@ -69,10 +69,58 @@ public partial class MainWindow : Window
 
         InitializeTrayIcon();
 
+        TutorialLayer.TabRequested += (_, tab) =>
+        {
+            if (tab == ViewModels.AppTab.Library)
+                _viewModel.Library.SelectedGameDetail?.BackCommand.Execute(null);
+            _viewModel.ActiveTab = tab;
+        };
+        TutorialLayer.Finished += OnTutorialFinished;
+        IsVisibleChanged += OnFirstVisibleStartTutorial;
+
         _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
         _viewModel.Library.ScreenshotShortcutChanged += (_, _) => RegisterScreenshotHotkey();
     }
 
+
+    // ---- Tutorial de primeiro uso ----
+
+    private ViewModels.AppTab _tabBeforeTutorial;
+
+    /// <summary>Abre o tutorial (boas-vindas + tour), voltando pra aba atual quando terminar. Também chamado pelo botão das Configurações.</summary>
+    public void StartTutorial()
+    {
+        if (TutorialLayer.IsActive)
+            return;
+
+        _tabBeforeTutorial = _viewModel.ActiveTab;
+        TutorialLayer.Start();
+    }
+
+    private void OnTutorialFinished(object? sender, EventArgs e)
+    {
+        _viewModel.ActiveTab = _tabBeforeTutorial;
+        _viewModel.Library.MarkTutorialSeen();
+    }
+
+    /// <summary>Na primeira vez que a janela aparece de verdade (o app pode abrir direto na bandeja), mostra o tutorial se ainda não foi visto.</summary>
+    private void OnFirstVisibleStartTutorial(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!IsVisible)
+            return;
+
+        IsVisibleChanged -= OnFirstVisibleStartTutorial;
+        if (_viewModel.Library.TutorialSeen)
+            return;
+
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            StartTutorial();
+        };
+        timer.Start();
+    }
 
     // ---- Maximizar respeitando a barra de tarefas (janela sem moldura nativa) ----
 

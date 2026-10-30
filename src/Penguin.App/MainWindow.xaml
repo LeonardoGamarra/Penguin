@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Penguin.App"
         xmlns:loc="clr-namespace:Penguin.App.Localization"
+        xmlns:tut="clr-namespace:Penguin.App.Infrastructure"
         Title="Penguin" Height="640" Width="1040"
         Icon="pack://application:,,,/Assets/penguin_icon.png"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
@@ -41,16 +42,16 @@
             </StackPanel>
 
             <StackPanel Margin="12,0">
-                <RadioButton Style="{StaticResource NavButton}" Tag="{DynamicResource Icon.Library}"
+                <RadioButton Style="{StaticResource NavButton}" tut:Tutorial.Target="nav-library" Tag="{DynamicResource Icon.Library}"
                              Content="{Binding Path=[Nav_Library], Source={x:Static loc:Loc.Instance}}"
                              IsChecked="{Binding IsLibraryTabActive, Mode=OneWay}" Click="OnLibraryTabClick"/>
-                <RadioButton Style="{StaticResource NavButton}" Tag="{DynamicResource Icon.Memories}"
+                <RadioButton Style="{StaticResource NavButton}" tut:Tutorial.Target="nav-memories" Tag="{DynamicResource Icon.Memories}"
                              Content="{Binding Path=[Nav_Memories], Source={x:Static loc:Loc.Instance}}"
                              IsChecked="{Binding IsMemoriesTabActive, Mode=OneWay}" Click="OnMemoriesTabClick"/>
-                <RadioButton Style="{StaticResource NavButton}" Tag="{DynamicResource Icon.Calendar}"
+                <RadioButton Style="{StaticResource NavButton}" tut:Tutorial.Target="nav-calendar" Tag="{DynamicResource Icon.Calendar}"
                              Content="{Binding Path=[Nav_Calendar], Source={x:Static loc:Loc.Instance}}"
                              IsChecked="{Binding IsCalendarTabActive, Mode=OneWay}" Click="OnCalendarTabClick"/>
-                <RadioButton Style="{StaticResource NavButton}" Tag="{DynamicResource Icon.Settings}"
+                <RadioButton Style="{StaticResource NavButton}" tut:Tutorial.Target="nav-settings" Tag="{DynamicResource Icon.Settings}"
                              Content="{Binding Path=[Nav_Settings], Source={x:Static loc:Loc.Instance}}"
                              IsChecked="{Binding IsSettingsTabActive, Mode=OneWay}" Click="OnSettingsTabClick"/>
             </StackPanel>
@@ -216,6 +217,9 @@
                 </Style>
             </local:WindowButtons.Style>
         </local:WindowButtons>
+
+        <!-- Tutorial de primeiro uso: cobre a janela inteira (ver TutorialOverlay). -->
+        <local:TutorialOverlay x:Name="TutorialLayer" Grid.ColumnSpan="2" Grid.RowSpan="2" Panel.ZIndex="100"/>
     </Grid>
     </Border>
 </Window>

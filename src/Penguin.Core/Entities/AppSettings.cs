@@ -64,4 +64,7 @@ public class AppSettings
 
     /// <summary>Tema da interface: "Dark", "Light", "Cream" ou "System" (segue o Windows) -- null (nunca configurado) é tratado como "Dark", o visual de antes dos temas.</summary>
     public string? Theme { get; set; }
+
+    /// <summary>O tutorial de primeiro uso já foi mostrado (concluído ou dispensado) -- null/false = ainda não, abre sozinho na próxima vez que a janela aparecer.</summary>
+    public bool? TutorialSeen { get; set; }
 }

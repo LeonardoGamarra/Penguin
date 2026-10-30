@@ -58,6 +58,13 @@ public partial class SettingsView : UserControl
         }
     }
 
+    /// <summary>Refaz o tutorial de primeiro uso (o mesmo que abre sozinho na primeira vez).</summary>
+    private void OnStartTutorialClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow window)
+            window.StartTutorial();
+    }
+
     /// <summary>Importa as horas antigas da Steam e conta o resultado (ou avisa que não achou a Steam).</summary>
     private void OnImportSteamPlaytimeClick(object sender, RoutedEventArgs e)
     {
