@@ -346,7 +346,8 @@ public class CalendarViewModel : ObservableObject
 
         ReloadLocalizedOptions();
         _selectedViewModeOption = ViewModeOptions[0];
-        _selectedMemoriesSortOption = MemoriesSortOptions.First(o => o.Value == CalendarMemoriesSortOption.GameNameAlphabetical);
+        // Sempre "mais antigas primeiro", agrupadas por dia: a escolha de ordenação saiu da tela.
+        _selectedMemoriesSortOption = MemoriesSortOptions.First(o => o.Value == CalendarMemoriesSortOption.OldestFirst);
 
         PreviousCommand = new RelayCommand(() => Navigate(-1));
         NextCommand = new RelayCommand(() => Navigate(1));
@@ -372,7 +373,7 @@ public class CalendarViewModel : ObservableObject
         Loc.Instance.LanguageChanged += (_, _) =>
         {
             var currentMode = ViewMode;
-            var currentSortOption = SelectedMemoriesSortOption.Value;
+            var currentSortOption = CalendarMemoriesSortOption.OldestFirst;
             ReloadLocalizedOptions();
             _selectedViewModeOption = ViewModeOptions.First(o => o.Mode == currentMode);
             _selectedMemoriesSortOption = MemoriesSortOptions.First(o => o.Value == currentSortOption);
@@ -402,7 +403,7 @@ public class CalendarViewModel : ObservableObject
             Loc.Instance["Weekday_Monday"], Loc.Instance["Weekday_Tuesday"], Loc.Instance["Weekday_Wednesday"],
             Loc.Instance["Weekday_Thursday"], Loc.Instance["Weekday_Friday"], Loc.Instance["Weekday_Saturday"],
             Loc.Instance["Weekday_Sunday"],
-        };
+        }.Select(name => name.Length > 3 ? name[..3] : name).ToArray();
         ViewModeOptions = new[]
         {
             new CalendarViewModeOption(Loc.Instance["Calendar_ViewMonth"], CalendarViewMode.Month),
@@ -411,8 +412,6 @@ public class CalendarViewModel : ObservableObject
         MemoriesSortOptions = new[]
         {
             new CalendarMemoriesSortOptionItem(Loc.Instance["Calendar_MemoriesSortOldest"], CalendarMemoriesSortOption.OldestFirst),
-            new CalendarMemoriesSortOptionItem(Loc.Instance["Calendar_MemoriesSortNewest"], CalendarMemoriesSortOption.NewestFirst),
-            new CalendarMemoriesSortOptionItem(Loc.Instance["Calendar_MemoriesSortAlphabetical"], CalendarMemoriesSortOption.GameNameAlphabetical),
         };
     }
 
@@ -529,6 +528,9 @@ public class CalendarViewModel : ObservableObject
                 isFuture: monthStart > currentMonthAnchor,
                 isSelected: _selectedMonths.Contains(monthStart)));
         }
+        var maxMonthTicks = MonthTiles.Max(t => t.TotalPlaytime.Ticks);
+        foreach (var tile in MonthTiles)
+            tile.BarRatio = maxMonthTicks > 0 ? (double)tile.TotalPlaytime.Ticks / maxMonthTicks : 0;
 
         YearTotalPlaytimeFormatted = FormatDuration(yearTotal);
 
@@ -605,6 +607,50 @@ public class CalendarViewModel : ObservableObject
         RecomputeSelectionStats();
     }
 
+    public RelayCommand ClearSelectionCommand => new(ClearSelection);
+
+    /// <summary>Tira a seleção de dias/meses (botão "Limpar seleção" do resumo).</summary>
+    public void ClearSelection()
+    {
+        _selectedDates.Clear();
+        _selectedMonths.Clear();
+        _dateSelectionAnchor = null;
+        _monthSelectionAnchor = null;
+        foreach (var day in Days) day.IsSelected = false;
+        foreach (var tile in MonthTiles) tile.IsSelected = false;
+        RecomputeSelectionStats();
+    }
+
+    /// <summary>"1 a 3 de outubro · 3 dias" (ou meses, na visão Ano): o período do resumo em uma linha.</summary>
+    public string SelectionRangeLabel
+    {
+        get
+        {
+            var culture = Loc.Instance.Culture;
+            if (IsYearView)
+            {
+                if (_selectedMonths.Count == 0) return string.Empty;
+                var months = _selectedMonths.OrderBy(m => m).ToList();
+                var first = months[0].ToString("MMMM", culture);
+                var last = months[^1].ToString("MMMM", culture);
+                var range = months.Count == 1 ? first : $"{first} – {last}";
+                return Loc.Instance.Format("Calendar_SelectionRangeMonthsFormat", range, months.Count);
+            }
+
+            if (_selectedDates.Count == 0) return string.Empty;
+            var days = _selectedDates.OrderBy(d => d).ToList();
+            var contiguous = days.Count == (days[^1] - days[0]).Days + 1;
+            string text;
+            if (days.Count == 1)
+                text = days[0].ToString("d MMMM", culture);
+            else if (contiguous && days[0].Month == days[^1].Month)
+                text = $"{days[0].Day} – {days[^1].ToString("d MMMM", culture)}";
+            else
+                text = $"{days[0].ToString("d MMM", culture)} – {days[^1].ToString("d MMM", culture)}";
+            return Loc.Instance.Format("Calendar_SelectionRangeDaysFormat", text, days.Count);
+        }
+    }
+
     /// <summary>Mesma lógica de seleção de <see cref="SelectDay"/>, mas por mês — usada na visão Ano.</summary>
     public void SelectMonth(DateTime monthStart, bool isCtrlHeld, bool isShiftHeld)
     {
@@ -651,6 +697,7 @@ public class CalendarViewModel : ObservableObject
 
     private void RecomputeSelectionStats()
     {
+        RaisePropertyChanged(nameof(SelectionRangeLabel));
         if (ViewMode == CalendarViewMode.Year)
             RecomputeMonthSelectionStats();
         else
@@ -709,7 +756,7 @@ public class CalendarViewModel : ObservableObject
         var maxDayTicks = dayTotals.Count > 0 ? dayTotals.Max(d => d.Total.Ticks) : 0;
         DayBars.Clear();
         foreach (var (date, total) in dayTotals)
-            DayBars.Add(new DayBarViewModel(date, date.Day.ToString(), total, maxDayTicks));
+            DayBars.Add(new DayBarViewModel(date, date.ToString("d MMM", Loc.Instance.Culture), total, maxDayTicks));
 
         TopGamesInPeriod.Clear();
         for (var i = 0; i < Math.Min(TopGamesShownInPeriod, orderedGames.Count); i++)
@@ -976,6 +1023,8 @@ public class CalendarDayViewModel : ObservableObject
         IsToday = isToday;
         IsFuture = isFuture;
         _isSelected = isSelected;
+        var dayTotal = TimeSpan.FromTicks(allGames.Sum(g => g.Duration.Ticks));
+        HeatLevel = dayTotal >= TimeSpan.FromHours(3) ? 3 : dayTotal >= TimeSpan.FromHours(1.5) ? 2 : dayTotal > TimeSpan.Zero ? 1 : 0;
         TopGames = allGames.Take(gamesShownPerDay).ToList();
         OverflowCount = Math.Max(0, allGames.Count - gamesShownPerDay);
         StartedCampaignGames = startedCampaignGames;
@@ -996,6 +1045,9 @@ public class CalendarDayViewModel : ObservableObject
     public bool IsInCurrentMonth { get; }
     public bool IsToday { get; }
     public bool IsFuture { get; }
+
+    /// <summary>Intensidade do mapa de calor do dia: 0 sem jogo, 1 até 1h30, 2 até 3h, 3 a partir de 3h (fundo azul mais intenso).</summary>
+    public int HeatLevel { get; }
 
     /// <summary>Dias fora do mês atual ou ainda no futuro ficam visualmente esmaecidos.</summary>
     public bool IsDimmed => IsFuture || !IsInCurrentMonth;
@@ -1102,12 +1154,13 @@ public class MonthTileViewModel : ObservableObject
 {
     public MonthTileViewModel(
         DateTime monthStart, TimeSpan totalPlaytime, string? topGameName,
-        bool isCurrentMonth, bool isFuture, bool isSelected)
+        bool isCurrentMonth, bool isFuture, bool isSelected, double barRatio = 0)
     {
         MonthStart = monthStart;
         MonthLabel = CalendarViewModel.CapitalizedMonth(monthStart);
         TotalPlaytime = totalPlaytime;
         TopGameName = topGameName;
+        _barRatio = barRatio;
         IsCurrentMonth = isCurrentMonth;
         IsFuture = isFuture;
         _isSelected = isSelected;
@@ -1119,6 +1172,14 @@ public class MonthTileViewModel : ObservableObject
     public bool HasPlaytime => TotalPlaytime > TimeSpan.Zero;
     public string TotalPlaytimeFormatted => CalendarViewModel.FormatDuration(TotalPlaytime);
     public string? TopGameName { get; }
+
+    /// <summary>Total do mês em relação ao mês mais jogado do ano (0 a 1) -- largura da barrinha na base do bloco.</summary>
+    private double _barRatio;
+    public double BarRatio
+    {
+        get => _barRatio;
+        set => SetField(ref _barRatio, value);
+    }
     public bool IsCurrentMonth { get; }
     public bool IsFuture { get; }
 

@@ -17,37 +17,51 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
         </Style>
 
-        <!-- Cabeçalho "Segunda-feira"..."Domingo" -->
+        <!-- Cabeçalho "Seg"..."Dom" -->
         <DataTemplate x:Key="WeekdayHeaderTemplate">
-            <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#BBBBBB" Margin="0,0,0,10"/>
+            <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold"
+                       Foreground="{StaticResource Brush.Muted}" Margin="0,4,0,8"/>
         </DataTemplate>
 
-        <!-- Um dia da grade: número, os jogos mais jogados naquele dia, e um
-             ponto azul fixo pra marcar "hoje" (independente da seleção,
-             que usa a borda branca e pode sobrepor a borda azul de hoje). -->
+        <!-- Um dia da grade: cartão arredondado cujo fundo azul vai ficando mais intenso
+             com as horas jogadas (mapa de calor discreto, ver HeatLevel); hoje ganha
+             um anel azul fino e a seleção um anel azul mais grosso. Dias de fora do mês
+             e futuros ficam esmaecidos. Número, jogos mais jogados e marcadores de
+             campanha (🚩 começo, 🏆 zerado). -->
         <DataTemplate x:Key="CalendarDayTemplate" DataType="{x:Type vm:CalendarDayViewModel}">
-            <Border Margin="3" MinHeight="112" Padding="10,8" BorderThickness="1"
+            <Border Margin="4" MinHeight="92" Padding="9,8" BorderThickness="2" CornerRadius="14"
                     ToolTipService.ToolTip="{Binding TooltipText}"
                     MouseLeftButtonUp="OnDayClick">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="Background" Value="#242428"/>
-                        <Setter Property="BorderBrush" Value="#2E2E33"/>
+                        <Setter Property="Background" Value="{StaticResource Brush.Surface}"/>
+                        <Setter Property="BorderBrush" Value="Transparent"/>
                         <Setter Property="Cursor" Value="Hand"/>
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding HeatLevel}" Value="1">
+                                <Setter Property="Background" Value="#1D2433"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding HeatLevel}" Value="2">
+                                <Setter Property="Background" Value="#1F2F4D"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding HeatLevel}" Value="3">
+                                <Setter Property="Background" Value="#24407A"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="#5A5A62"/>
+                            </Trigger>
                             <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                                <Setter Property="Background" Value="#191919"/>
+                                <Setter Property="Opacity" Value="0.45"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsToday}" Value="True">
-                                <Setter Property="BorderBrush" Value="#3B82F6"/>
-                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter Property="BorderBrush" Value="White"/>
-                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter Property="Background" Value="#33426FB5"/>
                             </DataTrigger>
                             <!-- Dias futuros ainda não têm nada pra mostrar/selecionar. -->
                             <DataTrigger Binding="{Binding IsFuture}" Value="True">
@@ -59,17 +73,7 @@
 
                 <Grid>
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="{Binding DayNumber}" FontSize="14" FontWeight="Bold" Margin="0,0,0,6">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                                            <Setter Property="Foreground" Value="#8A8A8A"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding DayNumber}" FontSize="13" FontWeight="Bold" Margin="0,0,0,4" Foreground="{StaticResource Brush.Text}"/>
 
                         <StackPanel>
                             <ItemsControl ItemsSource="{Binding TopGames}">
@@ -80,106 +84,116 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding GameName}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="White"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding DurationFormatted}" FontSize="11" Foreground="#AAAAAA" Margin="6,0,0,0"/>
+                                            <TextBlock Text="{Binding GameName}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="#CFCFD6"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding DurationFormatted}" FontSize="11" Foreground="{StaticResource Brush.Muted}" Margin="6,0,0,0"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="{Binding OverflowText}" FontSize="11" Foreground="#999999"
+                            <TextBlock Text="{Binding OverflowText}" FontSize="11" Foreground="{StaticResource Brush.Muted}"
                                        Visibility="{Binding HasOverflow, Converter={StaticResource BoolToVisibility}}"/>
                         </StackPanel>
                     </DockPanel>
 
-                    <Ellipse Width="8" Height="8" Fill="#3B82F6" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
-                              Visibility="{Binding IsToday, Converter={StaticResource BoolToVisibility}}"/>
-
-                    <!-- Marcadores de campanha: 🚩 começo, 🏆 conclusão; deslocados
-                         à esquerda do ponto de "hoje" pra não sobrepor. -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,12,0"
+                    <!-- Marcadores de campanha: 🚩 começo, 🏆 conclusão. -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 ToolTipService.ToolTip="{Binding TooltipText}">
-                        <TextBlock Text="🚩" FontSize="11" Foreground="#3B82F6" Margin="0,0,3,0"
+                        <TextBlock Text="🚩" FontSize="12" Foreground="#3B82F6" Margin="0,0,3,0"
                                    Visibility="{Binding HasStartedCampaigns, Converter={StaticResource BoolToVisibility}}"/>
-                        <TextBlock Text="🏆" FontSize="11" Foreground="#FFD700"
+                        <TextBlock Text="🏆" FontSize="12" Foreground="#FFD700"
                                    Visibility="{Binding HasCompletedCampaigns, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
 
-        <!-- Um bloco de mês na visão Ano: total jogado + jogo mais jogado.
-             Clicável (exceto meses futuros) — entra na visão Mês daquele mês. -->
+        <!-- Um bloco de mês na visão Ano: total jogado + jogo mais jogado, e uma barrinha
+             na base proporcional ao mês mais jogado do ano. Clicável (exceto meses
+             futuros) — seleciona o mês (Ctrl/Shift como nos dias). -->
         <DataTemplate x:Key="MonthTileTemplate" DataType="{x:Type vm:MonthTileViewModel}">
-            <Border Margin="6" MinHeight="120" Padding="18" CornerRadius="8" BorderThickness="1"
+            <Border Margin="5" MinHeight="96" CornerRadius="14" BorderThickness="2" ClipToBounds="True"
                     MouseLeftButtonUp="OnMonthTileClick">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="Background" Value="#242428"/>
-                        <Setter Property="BorderBrush" Value="#2E2E33"/>
+                        <Setter Property="Background" Value="{StaticResource Brush.Surface}"/>
+                        <Setter Property="BorderBrush" Value="Transparent"/>
                         <Setter Property="Cursor" Value="Hand"/>
                         <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="#5A5A62"/>
+                            </Trigger>
                             <DataTrigger Binding="{Binding IsFuture}" Value="True">
-                                <Setter Property="Background" Value="#191919"/>
+                                <Setter Property="Opacity" Value="0.45"/>
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsCurrentMonth}" Value="True">
-                                <Setter Property="BorderBrush" Value="#3B82F6"/>
-                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter Property="BorderBrush" Value="White"/>
-                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter Property="Background" Value="#26426FB5"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <StackPanel>
-                    <TextBlock Text="{Binding MonthLabel}" FontSize="16" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Foreground="#3B82F6" Margin="0,12,0,0"
-                               Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
-                    <TextBlock Text="{Binding Path=[Calendar_NoPlaytimeRecorded], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#666666" Margin="0,12,0,0"
-                               Visibility="{Binding HasPlaytime, Converter={StaticResource InverseBoolToVisibility}}"/>
-                    <TextBlock Text="{Binding TopGameName}" FontSize="12" Foreground="#AAAAAA" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
-                </StackPanel>
+                <Grid>
+                    <StackPanel Margin="14,12,14,16">
+                        <TextBlock Text="{Binding MonthLabel}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Brush.Text}"/>
+                        <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="18" FontWeight="Bold" Foreground="#7FB0FF" Margin="0,8,0,0"
+                                   Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="{Binding Path=[Calendar_NoPlaytimeRecorded], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="{StaticResource Brush.Muted}" Margin="0,8,0,0"
+                                   Visibility="{Binding HasPlaytime, Converter={StaticResource InverseBoolToVisibility}}"/>
+                        <TextBlock Text="{Binding TopGameName}" FontSize="12" Foreground="{StaticResource Brush.Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                    <Border Height="4" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="{StaticResource Brush.Accent}" Opacity="0.85"
+                            RenderTransformOrigin="0,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform ScaleX="{Binding BarRatio}"/>
+                        </Border.RenderTransform>
+                    </Border>
+                </Grid>
             </Border>
         </DataTemplate>
+
         <!-- Uma linha do ranking "jogos zerados" (ano ou período selecionado), reaproveitada nos dois lugares. -->
         <DataTemplate x:Key="FinishedGameTemplate" DataType="{x:Type vm:FinishedGameViewModel}">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock Text="🏆" FontSize="14" Foreground="#FFD700" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding GameName}" FontWeight="Bold" Foreground="White" FontSize="13"
+                <TextBlock Text="{Binding GameName}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource Brush.Text}"
                            Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="{Binding EndedAtFormatted}" Foreground="#AAAAAA" FontSize="13"
-                           Margin="6,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding EndedAtFormatted}" Foreground="{StaticResource Brush.Muted}" FontSize="12"
+                           Margin="8,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
 
-        <!-- Miniatura de uma screenshot em "Lembranças do dia(s)": mesma
-             UI da galeria de Memórias (borda branca no hover, legenda numa
-             faixa escura no rodapé, clique esquerdo abre o visualizador,
-             clique direito oferece abrir por fora/local de armazenamento/
-             legendar). -->
+        <!-- Uma linha de ranking (jogo mais jogado): medalha, nome e tempo. -->
+        <DataTemplate x:Key="RankRowTemplate" DataType="{x:Type vm:GameDistributionViewModel}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                <Border Width="22" Height="22" CornerRadius="11" Background="{Binding MedalColor}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Rank}" FontSize="11" FontWeight="ExtraBold" Foreground="#1A1A1A"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="{Binding GameName}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Brush.Text}"
+                           Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                <TextBlock Text="{Binding DurationFormatted}" Foreground="{StaticResource Brush.Muted}" FontSize="12"
+                           Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Miniatura de uma screenshot em "Lembranças": mesmo visual da galeria de
+             Memórias (cantos arredondados, tags no rodapé, legenda em faixa escura,
+             anel no hover); clique esquerdo abre o visualizador, direito oferece
+             abrir por fora/local/legendar/tags. -->
         <DataTemplate x:Key="CalendarMemoryThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
-            <Border Width="220" Height="124" Margin="0,0,10,10" ClipToBounds="True"
-                    BorderThickness="2" Background="#1A1A1A" Cursor="Hand"
-                    ToolTip="{Binding TakenAtFormatted}">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="BorderBrush" Value="Transparent"/>
-                        <Style.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="BorderBrush" Value="White"/>
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Border.InputBindings>
+            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
+                  ToolTip="{Binding TakenAtFormatted}">
+                <Grid.InputBindings>
                     <MouseBinding MouseAction="LeftClick"
                                   Command="{Binding DataContext.OpenMemoryViewerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   CommandParameter="{Binding}"/>
-                </Border.InputBindings>
-                <Border.ContextMenu>
+                </Grid.InputBindings>
+                <Grid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryOpenExternallyClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnMemoryOpenContainingFolderClick"/>
@@ -189,99 +203,122 @@
                             <MenuItem Header="..."/>
                         </MenuItem>
                     </ContextMenu>
-                </Border.ContextMenu>
-                <Grid>
-                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
-                    <!-- Tags da screenshot, etiquetas coloridas no canto superior
-                         esquerdo; sem hit-test pra o clique passar pra miniatura. -->
-                    <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagChipTemplate}"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,6,0" IsHitTestVisible="False">
+                </Grid.ContextMenu>
+
+                <Border CornerRadius="14" Background="{StaticResource Brush.Surface}">
+                    <Border CornerRadius="14">
+                        <Border.Background>
+                            <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                        </Border.Background>
+                    </Border>
+                </Border>
+
+                <StackPanel VerticalAlignment="Bottom" IsHitTestVisible="False">
+                    <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagChipTemplate}" Margin="8,0,8,4">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel Orientation="Horizontal"/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
-                    <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="6,4"
+                    <Border Background="#B0000000" CornerRadius="0,0,14,14" Padding="10,5"
                             Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding Caption}" Foreground="White" FontSize="11"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </Border>
-                </Grid>
-            </Border>
+                </StackPanel>
+
+                <Border x:Name="Ring" CornerRadius="14" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Ring" Property="BorderBrush" Value="#80FFFFFF"/>
+                </Trigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Cartão de estatística do resumo: rótulo pequeno e valor grande. -->
+        <Style x:Key="StatCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Brush.Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+        <!-- Painel (gráfico, ranking, zerados). -->
+        <Style x:Key="PanelCard" TargetType="Border" BasedOn="{StaticResource StatCard}">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24">
-            <Grid Margin="0,0,0,20">
+        <StackPanel Margin="16,16,16,16">
+            <!-- Cabeçalho: período grande, botões redondos de navegação, "Hoje" em pílula,
+                 atualizar, e a troca Mês/Ano como controle segmentado. -->
+            <Grid Margin="0,0,0,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding PeriodLabel}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Button Content="{Binding Path=[Calendar_Previous], Source={x:Static loc:Loc.Instance}}" Command="{Binding PreviousCommand}" Padding="10,6" Margin="20,0,0,0"/>
-                    <Button Content="{Binding Path=[Calendar_Next], Source={x:Static loc:Loc.Instance}}" Command="{Binding NextCommand}" Padding="10,6" Margin="6,0,0,0"/>
-                    <Button Content="{Binding Path=[Calendar_Today], Source={x:Static loc:Loc.Instance}}" Command="{Binding TodayCommand}" Margin="12,0,0,0"/>
-                    <Button Content="{Binding Path=[Calendar_Refresh], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshCommand}" Margin="6,0,0,0"/>
+                    <TextBlock Text="{Binding PeriodLabel}" FontSize="28" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <Button Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding PreviousCommand}"
+                            ToolTip="{Binding Path=[Calendar_Previous], Source={x:Static loc:Loc.Instance}}">
+                        <Image Source="{StaticResource Icon.ChevronLeft}" Width="18" Height="18"/>
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Width="36" Height="36" Margin="6,0,0,0" Command="{Binding NextCommand}"
+                            ToolTip="{Binding Path=[Calendar_Next], Source={x:Static loc:Loc.Instance}}">
+                        <Image Source="{StaticResource Icon.ChevronRight}" Width="18" Height="18"/>
+                    </Button>
+                    <Button Style="{StaticResource PillButton}" Margin="10,0,0,0" Command="{Binding TodayCommand}"
+                            Content="{Binding Path=[Calendar_Today], Source={x:Static loc:Loc.Instance}}"/>
+                    <Button Style="{StaticResource IconButton}" Width="36" Height="36" Margin="10,0,0,0" Command="{Binding RefreshCommand}"
+                            ToolTip="{Binding Path=[Calendar_Refresh], Source={x:Static loc:Loc.Instance}}">
+                        <Image Source="{StaticResource Icon.Refresh}" Width="17" Height="17"/>
+                    </Button>
                 </StackPanel>
 
-                <ComboBox Grid.Column="1" Width="100" VerticalAlignment="Center"
-                          ItemsSource="{Binding ViewModeOptions}" SelectedItem="{Binding SelectedViewModeOption}"/>
+                <ListBox Grid.Column="1" Width="150" VerticalAlignment="Center" Style="{StaticResource SegmentedListBox}"
+                         ItemsSource="{Binding ViewModeOptions}" SelectedItem="{Binding SelectedViewModeOption}"/>
             </Grid>
 
             <TextBlock Text="{Binding Path=[Calendar_DayHintText], Source={x:Static loc:Loc.Instance}}"
-                       Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
+                       Foreground="{StaticResource Brush.Muted}" FontSize="12" Margin="0,0,0,14"
                        Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}"/>
             <TextBlock Text="{Binding Path=[Calendar_MonthHintText], Source={x:Static loc:Loc.Instance}}"
-                       Foreground="#999999" FontStyle="Italic" FontSize="11" Margin="0,0,0,12"
+                       Foreground="{StaticResource Brush.Muted}" FontSize="12" Margin="0,0,0,14"
                        Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}"/>
 
             <!-- Resumo do ano inteiro: diferente do painel de seleção abaixo,
                  esse sempre aparece na visão Ano (não depende de seleção). -->
-            <Border Margin="0,0,0,20" Padding="18" CornerRadius="8" Background="#242428" BorderBrush="#2E2E33" BorderThickness="1"
+            <Border Style="{StaticResource PanelCard}" Margin="0,0,0,16" Padding="20,16"
                     Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="40"/>
+                        <ColumnDefinition Width="48"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="40"/>
+                        <ColumnDefinition Width="48"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Path=[Calendar_YearTotalPlaytime], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#999999"/>
-                        <TextBlock Text="{Binding YearTotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding Path=[Calendar_YearTotalPlaytime], Source={x:Static loc:Loc.Instance}}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                        <TextBlock Text="{Binding YearTotalPlaytimeFormatted}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="{Binding Path=[Calendar_YearTopGames], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,10"/>
-                        <ItemsControl ItemsSource="{Binding YearTopGames}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:GameDistributionViewModel}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <Border Width="22" Height="22" CornerRadius="11" Background="{Binding MedalColor}" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Rank}" FontSize="11" FontWeight="Bold" Foreground="#1A1A1A"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <TextBlock Text="{Binding GameName}" FontWeight="Bold" Foreground="White" FontSize="13"
-                                                   Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding DurationFormatted}" Foreground="#AAAAAA" FontSize="13"
-                                                   Margin="6,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{Binding YearOtherGamesText}" Foreground="#999999" FontSize="12"
+                        <TextBlock Text="{Binding Path=[Calendar_YearTopGames], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding YearTopGames}" ItemTemplate="{StaticResource RankRowTemplate}"/>
+                        <TextBlock Text="{Binding YearOtherGamesText}" Foreground="{StaticResource Brush.Muted}" FontSize="12"
                                    Visibility="{Binding HasYearOtherGames, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
 
                     <StackPanel Grid.Column="4" Visibility="{Binding HasYearFinishedGames, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding Path=[Calendar_YearFinishedGames], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Path=[Calendar_YearFinishedGames], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding YearFinishedGames}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
                     </StackPanel>
                 </Grid>
@@ -305,6 +342,7 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
 
+
             <ItemsControl ItemsSource="{Binding MonthTiles}" ItemTemplate="{StaticResource MonthTileTemplate}"
                           Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}">
                 <ItemsControl.ItemsPanel>
@@ -316,114 +354,123 @@
 
             <!-- Painel de estatísticas: só existe/aparece quando há seleção,
                  pra não dar sensação de "espaço vazio" na primeira abertura. -->
-            <StackPanel x:Name="StatsPanel" Margin="0,32,0,0"
+            <StackPanel x:Name="StatsPanel" Margin="0,24,0,0"
                         Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding Path=[Calendar_SelectionSummary], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Margin="0,0,0,16"/>
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}" Command="{Binding ClearSelectionCommand}"
+                            Content="{Binding Path=[Calendar_ClearSelection], Source={x:Static loc:Loc.Instance}}"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Path=[Calendar_SelectionSummary], Source={x:Static loc:Loc.Instance}}" FontSize="16" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding SelectionRangeLabel}" FontSize="12" Foreground="{StaticResource Brush.Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
 
-                <UniformGrid Columns="4" Margin="0,0,0,28">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="{Binding Path=[Calendar_TotalPlaytime], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#999999"/>
-                        <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="{Binding AverageLabel}" FontSize="12" Foreground="#999999"/>
-                        <TextBlock Text="{Binding AveragePerDayFormatted}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="{Binding Path=[Calendar_TopGame], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="#999999"/>
-                        <TextBlock Text="{Binding TopGameSummary}" FontSize="14" FontWeight="Bold" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Text="{Binding CountLabel}" FontSize="12" Foreground="#999999"/>
-                        <TextBlock Text="{Binding DaysPlayedSummary}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
-                    </StackPanel>
+                <UniformGrid Columns="4" Margin="0,0,0,12">
+                    <Border Style="{StaticResource StatCard}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Path=[Calendar_TotalPlaytime], Source={x:Static loc:Loc.Instance}}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                            <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource StatCard}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding AverageLabel}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                            <TextBlock Text="{Binding AveragePerDayFormatted}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource StatCard}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding CountLabel}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                            <TextBlock Text="{Binding DaysPlayedSummary}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource StatCard}" Margin="0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Path=[Calendar_TopGame], Source={x:Static loc:Loc.Instance}}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                            <TextBlock Text="{Binding TopGameSummary}" FontSize="15" FontWeight="Bold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
                 </UniformGrid>
 
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="32"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="32"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0" MaxWidth="420">
-                        <TextBlock Text="{Binding ChartTitle}" FontWeight="Bold" Margin="0,0,0,12"/>
-                        <ItemsControl ItemsSource="{Binding DayBars}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:DayBarViewModel}">
-                                    <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="34"/>
-                                            <ColumnDefinition Width="260"/>
-                                            <ColumnDefinition Width="70"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Label}" Foreground="#AAAAAA" FontSize="12" VerticalAlignment="Center"/>
-                                        <Border Grid.Column="1" Height="14" Background="#2A2A2E" CornerRadius="3" HorizontalAlignment="Left" Width="260">
-                                            <Border Height="14" Background="#3B82F6" CornerRadius="3" HorizontalAlignment="Left"
-                                                    Width="{Binding BarRatio, Converter={StaticResource Ratio}, ConverterParameter=260}"/>
-                                        </Border>
-                                        <TextBlock Grid.Column="2" Text="{Binding DurationFormatted}" Foreground="#AAAAAA" FontSize="12"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+                    <Border Grid.Column="0" Style="{StaticResource PanelCard}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ChartTitle}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,12"/>
+                            <ItemsControl ItemsSource="{Binding DayBars}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:DayBarViewModel}">
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="62"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="76"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Foreground="{StaticResource Brush.Muted}" FontSize="12" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Height="12" Background="{StaticResource Brush.Surface3}" CornerRadius="6" Margin="0,0,8,0">
+                                                <Border Height="12" CornerRadius="6" HorizontalAlignment="Stretch" RenderTransformOrigin="0,0.5">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                            <GradientStop Color="#2C5FD0" Offset="0"/>
+                                                            <GradientStop Color="#5B9BFF" Offset="1"/>
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                    <Border.RenderTransform>
+                                                        <ScaleTransform ScaleX="{Binding BarRatio}"/>
+                                                    </Border.RenderTransform>
+                                                </Border>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding DurationFormatted}" Foreground="{StaticResource Brush.Muted}" FontSize="12"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
 
-                    <StackPanel Grid.Column="2" MaxWidth="320">
-                        <TextBlock Text="{Binding Path=[Calendar_TopGamesInPeriod], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,12"/>
-                        <ItemsControl ItemsSource="{Binding TopGamesInPeriod}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:GameDistributionViewModel}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <Border Width="22" Height="22" CornerRadius="11" Background="{Binding MedalColor}" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Rank}" FontSize="11" FontWeight="Bold" Foreground="#1A1A1A"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <TextBlock Text="{Binding GameName}" FontWeight="Bold" Foreground="White" FontSize="13"
-                                                   Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding DurationFormatted}" Foreground="#AAAAAA" FontSize="13"
-                                                   Margin="6,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{Binding OtherGamesText}" Foreground="#999999" FontSize="12"
-                                   Visibility="{Binding HasOtherGames, Converter={StaticResource BoolToVisibility}}"/>
-                    </StackPanel>
+                    <Border Grid.Column="2" Style="{StaticResource PanelCard}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Path=[Calendar_TopGamesInPeriod], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,12"/>
+                            <ItemsControl ItemsSource="{Binding TopGamesInPeriod}" ItemTemplate="{StaticResource RankRowTemplate}"/>
+                            <TextBlock Text="{Binding OtherGamesText}" Foreground="{StaticResource Brush.Muted}" FontSize="12"
+                                       Visibility="{Binding HasOtherGames, Converter={StaticResource BoolToVisibility}}"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
-                    <StackPanel Grid.Column="4" MaxWidth="320" Visibility="{Binding HasFinishedGames, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding Path=[Calendar_FinishedGamesInPeriod], Source={x:Static loc:Loc.Instance}}" FontWeight="Bold" Margin="0,0,0,12"/>
+                <Border Style="{StaticResource PanelCard}" Margin="0,12,0,0"
+                        Visibility="{Binding HasFinishedGames, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Calendar_FinishedGamesInPeriod], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,12"/>
                         <ItemsControl ItemsSource="{Binding FinishedGamesInPeriod}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
                     </StackPanel>
-                </Grid>
+                </Border>
 
                 <!-- Lembranças do(s) dia(s)/mês(es) selecionado(s): screenshots
                      do período, mesma UI da galeria de Memórias. Agrupadas
                      por jogo (ordem alfabética) ou numa lista só (mais
                      antiga/recente primeiro, sem nome do jogo), conforme
                      SelectedMemoriesSortOption. -->
-                <StackPanel Margin="0,28,0,0" Visibility="{Binding HasMemoriesInPeriod, Converter={StaticResource BoolToVisibility}}">
-                    <Grid Margin="0,0,0,16">
+                <StackPanel Margin="0,24,0,0" Visibility="{Binding HasMemoriesInPeriod, Converter={StaticResource BoolToVisibility}}">
+                    <Grid Margin="0,0,0,14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding MemoriesTitle}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <TextBlock Text="{Binding Path=[Calendar_MemoriesSortLabel], Source={x:Static loc:Loc.Instance}}"
-                                       VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7"/>
-                            <ComboBox Width="200" ItemsSource="{Binding MemoriesSortOptions}" SelectedItem="{Binding SelectedMemoriesSortOption}"/>
-                        </StackPanel>
+                        <TextBlock Text="{Binding MemoriesTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                     </Grid>
 
                     <ItemsControl ItemsSource="{Binding MemoriesInPeriod}" Visibility="{Binding IsMemoriesGroupedView, Converter={StaticResource BoolToVisibility}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:GameMemoryGroupViewModel}">
-                                <StackPanel Margin="0,0,0,20">
-                                    <TextBlock Text="{Binding GameName}" FontSize="14" FontWeight="Bold" Foreground="#CCCCCC" Margin="0,0,0,10"/>
+                                <StackPanel Margin="0,0,0,12">
+                                    <TextBlock Text="{Binding GameName}" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" Foreground="{StaticResource Brush.Text}"/>
                                     <ItemsControl ItemsSource="{Binding VisibleScreenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -441,8 +488,8 @@
                     <ItemsControl ItemsSource="{Binding MemoriesByDayInPeriod}" Visibility="{Binding IsMemoriesByDayView, Converter={StaticResource BoolToVisibility}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:CalendarMemoryDayGroupViewModel}">
-                                <StackPanel Margin="0,0,0,20">
-                                    <TextBlock Text="{Binding DayLabel}" FontSize="14" FontWeight="Bold" Foreground="#CCCCCC" Margin="0,0,0,10"/>
+                                <StackPanel Margin="0,0,0,12">
+                                    <TextBlock Text="{Binding DayLabel}" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" Foreground="{StaticResource Brush.Text}"/>
                                     <ItemsControl ItemsSource="{Binding VisibleScreenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -462,7 +509,7 @@
     <!-- Visualizador em tela cheia das screenshots de "Lembranças do(s)
          dia(s)/mês(es)": mesma UI da galeria de Memórias (MemoriesView). -->
     <Grid Background="#DD000000" Visibility="{Binding IsMemoryViewerOpen, Converter={StaticResource BoolToVisibility}}">
-        <Image Source="{Binding SelectedMemory.FullImage}" Stretch="Uniform" Margin="60,60,60,90"/>
+        <Image Source="{Binding SelectedMemory.FullImage}" Stretch="Uniform" Margin="60,60,60,110"/>
 
         <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
@@ -479,11 +526,19 @@
             <TextBlock Text="{Binding SelectedMemory.Caption}" Foreground="White" FontSize="16"
                        TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
                        Visibility="{Binding SelectedMemory.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <ItemsControl ItemsSource="{Binding SelectedMemory.Tags}" ItemTemplate="{StaticResource TagChipTemplate}"
+                          HorizontalAlignment="Center" Margin="0,0,0,6">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding SelectedMemory.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
                 <TextBlock Text="{Binding SelectedMemory.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
                 <TextBlock Text="{Binding SelectedMemory.Resolution, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#AAAAAA" FontSize="15"/>
-            </StackPanel>
+            </WrapPanel>
         </StackPanel>
     </Grid>
     </Grid>
