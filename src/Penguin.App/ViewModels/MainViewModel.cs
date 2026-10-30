@@ -38,6 +38,7 @@ public class MainViewModel : ObservableObject
     private readonly ISteamDescriptionService _descriptionService;
     private readonly ICoverArtService _coverArtService;
     private readonly ICoverArtService _steamCdnCoverArtService;
+    private readonly IHeroArtService? _heroArtService;
     private readonly IAppSettingsStore _settingsStore;
     private readonly TagCatalog _tagCatalog;
 
@@ -601,7 +602,8 @@ public class MainViewModel : ObservableObject
         ICoverArtService coverArtService,
         ICoverArtService steamCdnCoverArtService,
         IAppSettingsStore settingsStore,
-        TagCatalog tagCatalog)
+        TagCatalog tagCatalog,
+        IHeroArtService? heroArtService = null)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
@@ -616,6 +618,7 @@ public class MainViewModel : ObservableObject
         _descriptionService = descriptionService;
         _coverArtService = coverArtService;
         _steamCdnCoverArtService = steamCdnCoverArtService;
+        _heroArtService = heroArtService;
         _settingsStore = settingsStore;
         _tagCatalog = tagCatalog;
 
@@ -1016,6 +1019,7 @@ public class MainViewModel : ObservableObject
             launch: () => LaunchGame(gameViewModel),
             toggleUninstalled: () => ToggleUninstalled(gameViewModel),
             toggleFavorite: () => ToggleFavorite(gameViewModel),
+            findHero: _heroArtService is null ? null : _heroArtService.FindHeroImagePathAsync,
             toggleHidden: () =>
             {
                 var hide = !gameViewModel.IsHidden;

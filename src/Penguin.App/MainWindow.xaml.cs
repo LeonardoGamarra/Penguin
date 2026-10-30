@@ -312,12 +312,16 @@ public partial class MainWindow : Window
         ICoverArtService coverArtService = new SteamGridDbCoverArtService(settingsStore, coversCacheDirectory);
         ICoverArtService steamCdnCoverArtService = new SteamCdnCoverArtService(coversCacheDirectory);
 
+        IHeroArtService heroArtService = new HeroArtService(settingsStore, System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Penguin", "Heroes"));
+
         var tagCatalog = new TagCatalog(new TagRepository(connectionString), settingsStore);
 
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog);
+            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog, heroArtService);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository, tagCatalog);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository, tagCatalog);

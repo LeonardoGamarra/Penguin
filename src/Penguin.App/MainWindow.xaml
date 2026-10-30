@@ -71,10 +71,10 @@
                     </RadialGradientBrush>
                 </Border.OpacityMask>
                 <Border.Background>
-                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.Game.CoverImage}" Stretch="UniformToFill"/>
+                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.BackdropSource}" Stretch="UniformToFill"/>
                 </Border.Background>
                 <Border.Effect>
-                    <BlurEffect Radius="70" KernelType="Gaussian"/>
+                    <BlurEffect Radius="45" KernelType="Gaussian"/>
                 </Border.Effect>
             </Border>
             <Border>

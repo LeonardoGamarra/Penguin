@@ -497,9 +497,8 @@
                                                 </ToggleButton.Style>
                                                 <StackPanel Orientation="Horizontal">
                                                     <Ellipse Width="10" Height="10" Fill="{Binding Game.StatusBrush}" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding StatusPillText}" Margin="9,0,0,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="⋯" FontSize="16" FontWeight="Bold" Foreground="#AAAAAA" Margin="10,-4,0,0" VerticalAlignment="Center"/>
-                                                    <Path Visibility="Collapsed" Data="M0,0 L4,4 L8,0" Stroke="#AAAAAA" StrokeThickness="1.6" Margin="10,2,0,0"
+                                                    <TextBlock Text="{Binding Path=[Detail_Options], Source={x:Static loc:Loc.Instance}}" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                                    <Path Data="M0,0 L4,4 L8,0" Stroke="#AAAAAA" StrokeThickness="1.6" Margin="10,2,0,0"
                                                           VerticalAlignment="Center" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                                                 </StackPanel>
                                             </ToggleButton>

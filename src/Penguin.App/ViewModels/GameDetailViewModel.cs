@@ -169,6 +169,40 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     /// _gamePropertyChangedHandler sempre que Game.IsUninstalled muda por
     /// fora (ver MainViewModel.ToggleUninstalled).
     /// </summary>
+    private System.Windows.Media.ImageSource? _heroImage;
+
+    /// <summary>
+    /// Imagem do fundo da página: o hero (banner largo da SteamGridDB/Steam) quando já
+    /// chegou, senão a própria capa. O hero é buscado em segundo plano ao abrir a página
+    /// (cacheado em disco) e troca o fundo quando fica pronto.
+    /// </summary>
+    public System.Windows.Media.ImageSource? BackdropSource => _heroImage ?? Game.CoverImage;
+
+    private async Task LoadBackdropAsync(Func<Game, Task<string?>> findHero)
+    {
+        var path = await findHero(Game.Game);
+        if (path is null || !File.Exists(path))
+            return;
+
+        try
+        {
+            // Já vai ficar borrado: decodifica em largura menor, bem mais leve.
+            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = new Uri(path, UriKind.Absolute);
+            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = 1280;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            _heroImage = bitmap;
+            RaisePropertyChanged(nameof(BackdropSource));
+        }
+        catch (Exception)
+        {
+            // Arquivo corrompido: fica com a capa de fundo.
+        }
+    }
+
     private readonly Action _toggleFavorite;
     private readonly Action _toggleHidden;
     private readonly Action _toggleUninstalled;
@@ -310,6 +344,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         Action launch,
         Action toggleUninstalled,
         Action toggleFavorite,
+        Func<Game, Task<string?>>? findHero,
         Action toggleHidden,
         Action<GameStatus> setStatus,
         Action back)
@@ -381,6 +416,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
         _setStatus = setStatus;
         _toggleFavorite = toggleFavorite;
+        if (findHero is not null)
+            _ = LoadBackdropAsync(findHero);
         _toggleHidden = toggleHidden;
         _toggleUninstalled = toggleUninstalled;
         _statusOptions = GameStatusDisplay.BuildOptions();
