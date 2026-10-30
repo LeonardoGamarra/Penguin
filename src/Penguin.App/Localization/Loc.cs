@@ -239,6 +239,7 @@ public sealed class Loc : INotifyPropertyChanged
         // Memórias (galeria de screenshots)
         ["Memories_Refresh"] = "Atualizar",
         ["Memories_AllChip"] = "Todas",
+        ["Memories_FavoritesChip"] = "Favoritas",
         ["Memories_SelectedOne"] = "1 selecionada",
         ["Memories_SelectedNone"] = "Ctrl+clique seleciona screenshots",
         ["Memories_SelectedManyFormat"] = "{0} selecionadas",
@@ -623,6 +624,7 @@ public sealed class Loc : INotifyPropertyChanged
         // Memories (screenshot gallery)
         ["Memories_Refresh"] = "Refresh",
         ["Memories_AllChip"] = "All",
+        ["Memories_FavoritesChip"] = "Favorites",
         ["Memories_SelectedOne"] = "1 selected",
         ["Memories_SelectedNone"] = "Ctrl+click selects screenshots",
         ["Memories_SelectedManyFormat"] = "{0} selected",

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Penguin.App.Infrastructure;
+using Penguin.App.Localization;
 using Penguin.Core.Entities;
 using Penguin.Infrastructure.Diagnostics;
 using Penguin.Infrastructure.Screenshots;
@@ -82,6 +83,26 @@ public class ScreenshotThumbnailViewModel : ObservableObject
 
     public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
 
+    private bool _isFavorite;
+    /// <summary>Estrela de favorita -- quem persiste é GameDetailViewModel.ToggleScreenshotFavorite; aqui é só o valor exibido.</summary>
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set
+        {
+            SetField(ref _isFavorite, value);
+            RaisePropertyChanged(nameof(FavoriteMenuText));
+        }
+    }
+
+    /// <summary>Texto do item de menu / dica da estrela -- muda de sentido conforme o estado.</summary>
+    public string FavoriteMenuText => Loc.Instance[IsFavorite ? "Game_RemoveFavorite" : "Game_AddFavorite"];
+
+    /// <summary>Clique na estrela da miniatura -- o dono da lista (GameDetailViewModel) escuta e persiste.</summary>
+    public RelayCommand ToggleFavoriteCommand { get; }
+
+    public event EventHandler? FavoriteToggleRequested;
+
     private bool _isSelected;
     /// <summary>Ctrl+clique liga/desliga -- ver LibraryView.OnScreenshotThumbnailClick e GameDetailViewModel.DeleteSelectedScreenshots (Delete apaga todas as marcadas de uma vez).</summary>
     public bool IsSelected
@@ -97,6 +118,8 @@ public class ScreenshotThumbnailViewModel : ObservableObject
         TakenAtUtc = screenshot.TakenAt;
         TakenAtFormatted = screenshot.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
         _caption = screenshot.Caption;
+        _isFavorite = screenshot.IsFavorite;
+        ToggleFavoriteCommand = new RelayCommand(() => FavoriteToggleRequested?.Invoke(this, EventArgs.Empty));
 
         _ = LoadThumbnailAsync();
     }

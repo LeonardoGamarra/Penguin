@@ -16,4 +16,7 @@ public class Screenshot
 
     /// <summary>Legenda opcional escrita pelo usuário -- null quando nunca foi definida (a maioria das screenshots).</summary>
     public string? Caption { get; set; }
+
+    /// <summary>Marcada pelo usuário como um dos melhores momentos -- estrela na miniatura e chip "Favoritas" nas Memórias.</summary>
+    public bool IsFavorite { get; set; }
 }

@@ -464,6 +464,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         {
             var thumbnail = new ScreenshotThumbnailViewModel(s);
             tagCatalog.ApplyTo(thumbnail.ScreenshotId, thumbnail.Tags);
+            thumbnail.FavoriteToggleRequested += (_, _) => ToggleScreenshotFavorite(thumbnail);
             return thumbnail;
         }).ToList();
         _ = ObservableCollectionBatcher.AddRangeStaggered(Screenshots, thumbnailViewModels);
@@ -701,6 +702,18 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     {
         _screenshotRepository.SetCaption(screenshot.ScreenshotId, caption);
         screenshot.Caption = caption;
+    }
+
+    /// <summary>Estrela / menu de contexto: vale pra todas as marcadas (Ctrl+clique) se a clicada faz parte da seleção; o novo valor é o oposto do da clicada.</summary>
+    public void ToggleScreenshotFavorite(ScreenshotThumbnailViewModel clicked)
+    {
+        var favorite = !clicked.IsFavorite;
+        var selected = Screenshots.Where(s => s.IsSelected).ToList();
+        var targets = clicked.IsSelected && selected.Count > 0 ? selected : new List<ScreenshotThumbnailViewModel> { clicked };
+
+        _screenshotRepository.SetFavorite(targets.Select(s => s.ScreenshotId), favorite);
+        foreach (var target in targets)
+            target.IsFavorite = favorite;
     }
 
     /// <summary>

@@ -99,6 +99,7 @@ public static class DatabaseInitializer
         AddColumnIfMissing(connection, table: "games", column: "auto_screenshot_disabled_reason", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "auto_screenshot_stale_warning", definition: "INTEGER NOT NULL DEFAULT 0");
         AddColumnIfMissing(connection, table: "screenshots", column: "caption", definition: "TEXT");
+        AddColumnIfMissing(connection, table: "screenshots", column: "is_favorite", definition: "INTEGER NOT NULL DEFAULT 0");
         AddColumnIfMissing(connection, table: "games", column: "executable_path_overridden", definition: "INTEGER NOT NULL DEFAULT 0");
         AddColumnIfMissing(connection, table: "games", column: "nvidia_screenshot_folder_name", definition: "TEXT");
         AddColumnIfMissing(connection, table: "games", column: "is_uninstalled", definition: "INTEGER NOT NULL DEFAULT 0");

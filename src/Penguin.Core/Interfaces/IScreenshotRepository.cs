@@ -20,6 +20,9 @@ public interface IScreenshotRepository
     /// <summary>Define (ou remove, se null/vazio) a legenda de uma screenshot — ver Screenshot.Caption.</summary>
     void SetCaption(Guid id, string? caption);
 
+    /// <summary>Marca/desmarca screenshots como favoritas (várias de uma vez, numa transação só).</summary>
+    void SetFavorite(IEnumerable<Guid> ids, bool isFavorite);
+
     /// <summary>
     /// Atualiza só o caminho do arquivo de uma screenshot -- usado ao
     /// migrar a pasta de screenshots pra outro lugar/disco (ver

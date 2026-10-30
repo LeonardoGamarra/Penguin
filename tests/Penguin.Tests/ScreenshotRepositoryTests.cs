@@ -103,4 +103,28 @@ public class ScreenshotRepositoryTests : IDisposable
 
         Assert.Null(screenshotRepo.GetAll().Single().Caption);
     }
+
+    [Fact]
+    public void SetFavorite_MarksOnlyTheGivenScreenshots_AndCanBeUndone()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepo = new GameRepository(ConnectionString);
+        var screenshotRepo = new ScreenshotRepository(ConnectionString);
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1" };
+        gameRepo.Upsert(game);
+        var first = new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow, FilePath = @"C:\shots1.png" };
+        var second = new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow.AddMinutes(1), FilePath = @"C:\shots2.png" };
+        screenshotRepo.Add(first);
+        screenshotRepo.Add(second);
+        Assert.All(screenshotRepo.GetAll(), s => Assert.False(s.IsFavorite));
+
+        screenshotRepo.SetFavorite(new[] { first.Id }, true);
+
+        Assert.True(screenshotRepo.GetByGame(game.Id).Single(s => s.Id == first.Id).IsFavorite);
+        Assert.False(screenshotRepo.GetByGame(game.Id).Single(s => s.Id == second.Id).IsFavorite);
+
+        screenshotRepo.SetFavorite(new[] { first.Id }, false);
+        Assert.All(screenshotRepo.GetAll(), s => Assert.False(s.IsFavorite));
+    }
 }

@@ -262,16 +262,52 @@ public class MemoriesViewModel : ObservableObject
     private bool _clearingFilters;
     private bool HasActiveTagFilter => _activeTagFilterIds.Count > 0;
 
-    /// <summary>True se a screenshot passa no filtro de tags atual (sem filtro ligado, todas passam).</summary>
+    private bool _showOnlyFavorites;
+    /// <summary>Chip "Favoritas": mostra só as screenshots com estrela (combina com o filtro de tags: precisa passar nos dois).</summary>
+    public bool ShowOnlyFavorites
+    {
+        get => _showOnlyFavorites;
+        set
+        {
+            if (_showOnlyFavorites == value)
+                return;
+
+            SetField(ref _showOnlyFavorites, value);
+            ApplyFilter(refreshViews: true);
+        }
+    }
+
+    /// <summary>True se a screenshot passa nos filtros atuais (favoritas e tags; sem filtro ligado, todas passam).</summary>
     private bool PassesTagFilter(MemoryScreenshotViewModel screenshot) =>
-        !HasActiveTagFilter || screenshot.Tags.Any(t => _activeTagFilterIds.Contains(t.Id));
+        (!ShowOnlyFavorites || screenshot.IsFavorite)
+        && (!HasActiveTagFilter || screenshot.Tags.Any(t => _activeTagFilterIds.Contains(t.Id)));
 
     private MemoryScreenshotViewModel CreateMemory(Screenshot screenshot, string gameName)
     {
         var memory = new MemoryScreenshotViewModel(screenshot, gameName);
         _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
         memory.SelectionChanged += (_, _) => RaiseSelectionChanged();
+        memory.FavoriteToggleRequested += (_, _) => ToggleFavorite(memory);
         return memory;
+    }
+
+    /// <summary>
+    /// Estrela / menu de contexto: se a clicada faz parte da seleção (Ctrl+clique) vale pra todas as
+    /// marcadas, senão só pra ela. O novo valor é o oposto do da clicada.
+    /// </summary>
+    public void ToggleFavorite(MemoryScreenshotViewModel clicked)
+    {
+        var favorite = !clicked.IsFavorite;
+        var selected = FlatVisibleScreenshots.Where(s => s.IsSelected).ToList();
+        var targets = clicked.IsSelected && selected.Count > 0 ? selected : new List<MemoryScreenshotViewModel> { clicked };
+
+        _screenshotRepository.SetFavorite(targets.Select(s => s.ScreenshotId), favorite);
+        foreach (var target in targets)
+            target.IsFavorite = favorite;
+
+        // Com o chip "Favoritas" ligado, desfavoritar tira a miniatura da tela na hora.
+        if (ShowOnlyFavorites)
+            ApplyFilter(refreshViews: true);
     }
 
     /// <summary>Quantas screenshots estão marcadas (Ctrl+clique) -- é o que a barra de seleção mostra.</summary>
@@ -444,7 +480,7 @@ public class MemoriesViewModel : ObservableObject
             ? _allGroups
             : _allGroups.Where(g => g.GameName.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
 
-        if (HasActiveTagFilter)
+        if (HasActiveTagFilter || ShowOnlyFavorites)
             matches = matches.Where(g => g.Screenshots.Any(PassesTagFilter));
 
         ObservableCollectionBatcher.SyncOrdered(Groups, matches.ToList());
@@ -719,6 +755,26 @@ public class MemoryScreenshotViewModel : ObservableObject
 
     public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
 
+    private bool _isFavorite;
+    /// <summary>Estrela de favorita -- quem persiste é o ViewModel dono (Memórias/Calendário, via FavoriteToggleRequested); aqui é só o valor exibido.</summary>
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set
+        {
+            SetField(ref _isFavorite, value);
+            RaisePropertyChanged(nameof(FavoriteMenuText));
+        }
+    }
+
+    /// <summary>Texto do item de menu / dica da estrela -- muda de sentido conforme o estado.</summary>
+    public string FavoriteMenuText => Loc.Instance[IsFavorite ? "Game_RemoveFavorite" : "Game_AddFavorite"];
+
+    /// <summary>Clique na estrela da miniatura -- o ViewModel dono escuta e persiste.</summary>
+    public RelayCommand ToggleFavoriteCommand { get; }
+
+    public event EventHandler? FavoriteToggleRequested;
+
     private bool _isSelected;
     /// <summary>Ctrl+clique liga/desliga -- ver MemoriesView.OnThumbnailClick e MemoriesViewModel.DeleteSelectedScreenshots (Delete apaga todas as marcadas de uma vez).</summary>
     public bool IsSelected
@@ -745,6 +801,8 @@ public class MemoryScreenshotViewModel : ObservableObject
         TakenAtUtc = screenshot.TakenAt;
         TakenAtFormatted = screenshot.TakenAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
         _caption = screenshot.Caption;
+        _isFavorite = screenshot.IsFavorite;
+        ToggleFavoriteCommand = new RelayCommand(() => FavoriteToggleRequested?.Invoke(this, EventArgs.Empty));
 
         _ = LoadThumbnailAsync();
     }
