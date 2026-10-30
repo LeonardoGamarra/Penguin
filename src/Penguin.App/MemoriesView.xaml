@@ -64,6 +64,7 @@
                         <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnOpenContainingFolderClick"/>
                         <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnAddCaptionClick"/>
+                        <MenuItem Header="{Binding FavoriteMenuText}" Command="{Binding ToggleFavoriteCommand}"/>
                         <!-- Os itens reais são montados em OnTagsMenuOpened (as tags e os checks mudam); este é só o placeholder que faz o submenu existir. -->
                         <MenuItem Tag="TagsItem" Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnTagsMenuOpened">
                             <MenuItem Header="..."/>
@@ -97,8 +98,9 @@
                 </StackPanel>
 
                 <Border x:Name="Ring" CornerRadius="14" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
+                <Button Style="{StaticResource ScreenshotStarButton}"/>
                 <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{DynamicResource Brush.Accent}"
-                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
+                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
                     <TextBlock Text="✓" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
             </Grid>
@@ -163,6 +165,15 @@
                 <Button DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource AllChip}"
                         Selector.IsSelected="{Binding AllTagsActive, Mode=OneWay}" Content="{Binding Path=[Memories_AllChip], Source={x:Static loc:Loc.Instance}}"
                         Click="OnAllTagsClick"/>
+                <!-- Favoritas: filtro à parte das tags (precisa passar nos dois). -->
+                <ToggleButton DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource TagFilterChip}"
+                              IsChecked="{Binding ShowOnlyFavorites, Mode=TwoWay}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource Geo.Star}" Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource Brush.Star}"
+                              Fill="{DynamicResource Brush.Star}" StrokeThickness="1" StrokeLineJoin="Round" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Path=[Memories_FavoritesChip], Source={x:Static loc:Loc.Instance}}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
                 <ItemsControl ItemsSource="{Binding TagFilters}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

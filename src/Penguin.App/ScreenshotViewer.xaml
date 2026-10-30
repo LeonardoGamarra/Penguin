@@ -109,6 +109,23 @@
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <!-- Favorita: estrela dourada quando a foto aberta é favorita (o ViewModel da foto persiste, ver ToggleFavoriteCommand). -->
+                    <Button Style="{StaticResource GlassRoundButton}" Margin="0,0,8,0" Command="{Binding ViewerCurrent.ToggleFavoriteCommand}"
+                            ToolTip="{Binding ViewerCurrent.FavoriteMenuText}">
+                        <Path Width="19" Height="19" Stretch="Uniform" Data="{StaticResource Geo.Star}" Stroke="{DynamicResource Brush.Star}"
+                              StrokeThickness="1.8" StrokeLineJoin="Round">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Fill" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ViewerCurrent.IsFavorite}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Star}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Button>
                     <!-- Tags: só existe se o usuário já criou alguma; abre a lista pra ligar/desligar na foto aberta. -->
                     <Button x:Name="AddTagButton" Style="{StaticResource GlassRoundButton}" Margin="0,0,8,0" Visibility="Collapsed" Click="OnAddTagClick"
                             ToolTip="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}">

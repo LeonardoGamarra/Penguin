@@ -86,6 +86,18 @@ public class CalendarViewModel : ObservableObject
         return targets.Select(s => s.ScreenshotId).ToList();
     }
 
+    /// <summary>Estrela / menu de contexto de uma lembrança: vale pra todas as marcadas se a clicada faz parte da seleção; o novo valor é o oposto do da clicada.</summary>
+    public void ToggleMemoryFavorite(MemoryScreenshotViewModel clicked)
+    {
+        var favorite = !clicked.IsFavorite;
+        var selected = _allMemoriesInPeriod.Where(s => s.IsSelected).ToList();
+        var targets = clicked.IsSelected && selected.Count > 0 ? selected : new List<MemoryScreenshotViewModel> { clicked };
+
+        _screenshotRepository.SetFavorite(targets.Select(s => s.ScreenshotId), favorite);
+        foreach (var target in targets)
+            target.IsFavorite = favorite;
+    }
+
     // ---- Tags nas lembranças: filtro por chips, seleção de miniaturas e modo apagar tag (mesma ideia das Memórias) ----
 
     /// <summary>Chips de filtro por tag -- ligar um mostra só as lembranças do período que têm ALGUMA das tags ligadas.</summary>
@@ -1063,6 +1075,7 @@ public class CalendarViewModel : ObservableObject
                 var memory = new MemoryScreenshotViewModel(s, GameName(games, s.GameId));
                 _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
                 memory.SelectionChanged += (_, _) => RaiseMemorySelectionChanged();
+                memory.FavoriteToggleRequested += (_, _) => ToggleMemoryFavorite(memory);
                 return memory;
             })
             .ToList();

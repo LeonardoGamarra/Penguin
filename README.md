@@ -223,6 +223,11 @@ da sua jornada pelos jogos.
   "Atualizar" como ícone cuja setinha gira enquanto a biblioteca é
   reescaneada em segundo plano. Memórias, Calendário e Configurações ainda
   estão no visual antigo por dentro (ver próximos passos).
+- ✅ **Favoritar screenshots**: estrela no canto superior esquerdo da miniatura
+  (aparece com o mouse em cima e fica dourada, sempre visível, quando favorita),
+  também pelo menu de contexto e pelo botão de estrela do visualizador. Vale pra
+  todas as marcadas com Ctrl+clique. Chip "Favoritas" nas Memórias, combinado com
+  o filtro de tags.
 - ✅ **Favoritar jogos**: estrela no canto do card (aparece com o mouse
   sobre o card e fica dourada, sempre visível, quando o jogo é favorito),
   também pelo menu de contexto ("Favoritar"/"Remover dos favoritos"), e
@@ -440,27 +445,19 @@ dotnet test
 Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
 prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Nota e anotações por jogo.** Faltou da ideia original de "status do
-   jogo" (o status em si já está pronto, ver Status atual): uma nota (ex.:
-   0 a 10 ou estrelas) e um campo de anotações livres, na página do jogo.
-   A nota pode virar critério de ordenação/filtro no popup de filtros.
-2. **Favoritar screenshots.** Complementa a legenda e as tags (já
-   implementadas): uma estrela pra marcar os melhores momentos sem
-   precisar escrever nada, com chip "Favoritas" no filtro das Memórias.
-   (O calendário e a página do jogo já têm o visual novo.)
-3. **Importar horas antigas da Steam**, pra história não começar do zero:
+1. **Importar horas antigas da Steam**, pra história não começar do zero:
    ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-4. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
+2. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
    Calendário, por exemplo) pra deixar a interface limpa; elas voltam num
    tutorial passo a passo que abre na primeira vez que o app é aberto
    (biblioteca, Ctrl+clique pra marcar prints, tags, calendário, bandeja,
    atalho de screenshot, exportar/importar e backup) e que dá pra refazer a qualquer momento por um
    botão nas Configurações. As frases das dicas antigas continuam no
    dicionário (`Loc`) e podem ser reaproveitadas.
-5. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
+3. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
    visualizador de prints; e, se pesar, pré-borrar o fundo da página do
    jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
    cacheado em bitmap, mas ainda é um efeito sobre uma área grande).

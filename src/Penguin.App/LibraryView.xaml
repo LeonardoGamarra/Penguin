@@ -727,6 +727,7 @@
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenExternallyClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_OpenContainingFolder], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotOpenContainingFolderClick"/>
                                                             <MenuItem Header="{Binding Path=[Screenshot_AddCaption], Source={x:Static loc:Loc.Instance}}" Click="OnScreenshotAddCaptionClick"/>
+                                                            <MenuItem Header="{Binding FavoriteMenuText}" Command="{Binding ToggleFavoriteCommand}"/>
                                                             <!-- Os itens reais são montados em OnScreenshotTagsMenuOpened; este é só o placeholder que faz o submenu existir. -->
                                                             <MenuItem Tag="TagsItem" Header="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}" SubmenuOpened="OnScreenshotTagsMenuOpened">
                                                                 <MenuItem Header="..."/>
@@ -761,8 +762,9 @@
                                                     </StackPanel>
 
                                                     <Border x:Name="Ring" CornerRadius="14" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
+                                                    <Button Style="{StaticResource ScreenshotStarButton}"/>
                                                     <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{DynamicResource Brush.Accent}"
-                                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
+                                                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
                                                         <TextBlock Text="✓" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                 </Grid>

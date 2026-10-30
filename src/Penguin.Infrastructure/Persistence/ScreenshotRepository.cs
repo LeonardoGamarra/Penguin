@@ -1,4 +1,4 @@
-using Penguin.Core.Entities;
+﻿using Penguin.Core.Entities;
 using Penguin.Core.Interfaces;
 using Microsoft.Data.Sqlite;
 
@@ -37,7 +37,7 @@ public class ScreenshotRepository : IScreenshotRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, game_id, taken_at, file_path, caption FROM screenshots WHERE game_id = $gameId ORDER BY taken_at DESC;";
+        command.CommandText = "SELECT id, game_id, taken_at, file_path, caption, is_favorite FROM screenshots WHERE game_id = $gameId ORDER BY taken_at DESC;";
         command.Parameters.AddWithValue("$gameId", gameId.ToString());
 
         using var reader = command.ExecuteReader();
@@ -54,7 +54,7 @@ public class ScreenshotRepository : IScreenshotRepository
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, game_id, taken_at, file_path, caption FROM screenshots ORDER BY taken_at DESC;";
+        command.CommandText = "SELECT id, game_id, taken_at, file_path, caption, is_favorite FROM screenshots ORDER BY taken_at DESC;";
 
         using var reader = command.ExecuteReader();
         var screenshots = new List<Screenshot>();
@@ -80,6 +80,25 @@ public class ScreenshotRepository : IScreenshotRepository
         command.ExecuteNonQuery();
     }
 
+    public void SetFavorite(IEnumerable<Guid> ids, bool isFavorite)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        foreach (var id in ids)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "UPDATE screenshots SET is_favorite = $favorite WHERE id = $id;";
+            command.Parameters.AddWithValue("$id", id.ToString());
+            command.Parameters.AddWithValue("$favorite", isFavorite ? 1 : 0);
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
     public void UpdateFilePath(Guid id, string filePath)
     {
         using var connection = new SqliteConnection(_connectionString);
@@ -100,6 +119,7 @@ public class ScreenshotRepository : IScreenshotRepository
         TakenAt = SqliteDateTime.ParseUtc(reader.GetString(2)),
         FilePath = reader.GetString(3),
         Caption = reader.IsDBNull(4) ? null : reader.GetString(4),
+        IsFavorite = reader.GetInt64(5) != 0,
     };
 
     public void DeleteByGame(Guid gameId)
