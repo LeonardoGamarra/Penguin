@@ -13,8 +13,17 @@ public interface ISessionRepository
     /// <summary>Todas as sessões que tocam o intervalo [from, to) — base para o calendário.</summary>
     IReadOnlyList<GameSession> GetBetween(DateTime from, DateTime to);
 
-    /// <summary>Tempo total (somado) já jogado de um jogo específico.</summary>
+    /// <summary>Tempo total já jogado de um jogo: as sessões registradas aqui MAIS o tempo anterior importado (ver SetImportedPlaytime).</summary>
     TimeSpan GetTotalPlaytime(Guid gameId);
+
+    /// <summary>Só o que o Penguin mediu (soma das sessões), sem o tempo importado.</summary>
+    TimeSpan GetTrackedPlaytime(Guid gameId);
+
+    /// <summary>
+    /// Tempo jogado ANTES de o Penguin acompanhar o jogo (ex.: horas da Steam). Soma-se ao total mas não vira
+    /// sessão: não aparece no Calendário nem tem dia. Zero remove o registro.
+    /// </summary>
+    void SetImportedPlaytime(Guid gameId, TimeSpan playtime);
 
     /// <summary>
     /// Quando cada jogo foi jogado pela última vez (UTC): o fim da sessão

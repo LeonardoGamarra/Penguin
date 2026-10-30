@@ -223,6 +223,14 @@ da sua jornada pelos jogos.
   "Atualizar" como ícone cuja setinha gira enquanto a biblioteca é
   reescaneada em segundo plano. Memórias, Calendário e Configurações ainda
   estão no visual antigo por dentro (ver próximos passos).
+- ✅ **Importar horas da Steam** (Configurações → Dados): lê o `localconfig.vdf` que a
+  própria Steam mantém em `userdata\<id>\config` (campo `playtime`, em minutos; sem API key
+  nem internet, e com várias contas vale o maior valor). Só vem o total acumulado, sem dia
+  a dia, então entra como "tempo anterior ao Penguin": soma no total do jogo (e no tempo da
+  campanha), mas não aparece no Calendário. O valor é sempre "total da Steam menos o que o
+  Penguin mediu", então repetir não conta em dobro. Fica numa tabela própria
+  (`imported_playtime`), apagada junto com "Resetar tempos"/remover o jogo. A Web API
+  (`playtime_forever`) ficou de fora: exigiria API key e SteamID64 e dá o mesmo dado.
 - ✅ **Favoritar screenshots**: estrela no canto superior esquerdo da miniatura
   (aparece com o mouse em cima e fica dourada, sempre visível, quando favorita),
   também pelo menu de contexto e pelo botão de estrela do visualizador. Vale pra
@@ -445,19 +453,14 @@ dotnet test
 Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
 prontas, com o popup de filtros; o acabamento pesado fica por último):
 
-1. **Importar horas antigas da Steam**, pra história não começar do zero:
-   ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
-   (exige API key + SteamID64). Em qualquer um dos dois só vem o total
-   acumulado, sem histórico por dia, então entraria como um acumulado
-   anterior ao tracking local, sem substituí-lo.
-2. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
+1. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
    Calendário, por exemplo) pra deixar a interface limpa; elas voltam num
    tutorial passo a passo que abre na primeira vez que o app é aberto
    (biblioteca, Ctrl+clique pra marcar prints, tags, calendário, bandeja,
    atalho de screenshot, exportar/importar e backup) e que dá pra refazer a qualquer momento por um
    botão nas Configurações. As frases das dicas antigas continuam no
    dicionário (`Loc`) e podem ser reaproveitadas.
-3. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
+2. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
    visualizador de prints; e, se pesar, pré-borrar o fundo da página do
    jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
    cacheado em bitmap, mas ainda é um efeito sobre uma área grande).

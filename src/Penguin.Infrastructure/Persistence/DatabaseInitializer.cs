@@ -87,6 +87,11 @@ public static class DatabaseInitializer
             );
 
             CREATE INDEX IF NOT EXISTS idx_screenshot_tags_tag_id ON screenshot_tags(tag_id);
+
+            CREATE TABLE IF NOT EXISTS imported_playtime (
+                game_id TEXT PRIMARY KEY,
+                ticks INTEGER NOT NULL
+            );
             """;
         command.ExecuteNonQuery();
 

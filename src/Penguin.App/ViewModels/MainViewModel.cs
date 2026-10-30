@@ -40,6 +40,7 @@ public class MainViewModel : ObservableObject
     private readonly ICoverArtService _steamCdnCoverArtService;
     private readonly IHeroArtService? _heroArtService;
     private readonly IHistoryTransferService? _historyTransferService;
+    private readonly ISteamPlaytimeImporter? _steamPlaytimeImporter;
     private readonly IAppSettingsStore _settingsStore;
     private readonly TagCatalog _tagCatalog;
 
@@ -662,8 +663,10 @@ public class MainViewModel : ObservableObject
         IAppSettingsStore settingsStore,
         TagCatalog tagCatalog,
         IHeroArtService? heroArtService = null,
-        IHistoryTransferService? historyTransferService = null)
+        IHistoryTransferService? historyTransferService = null,
+        ISteamPlaytimeImporter? steamPlaytimeImporter = null)
     {
+        _steamPlaytimeImporter = steamPlaytimeImporter;
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
         _gameRepository = gameRepository;
@@ -1327,6 +1330,23 @@ public class MainViewModel : ObservableObject
     {
         var result = _historyTransferService!.Export(filePath);
         StatusMessage = Loc.Instance.Format("Status_HistoryExportedFormat", result.Games, result.Sessions);
+        return result;
+    }
+
+    public bool CanImportSteamPlaytime => _steamPlaytimeImporter is not null;
+
+    /// <summary>Traz as horas antigas da Steam (tempo anterior ao Penguin) e atualiza os tempos na tela.</summary>
+    public SteamPlaytimeImportResult ImportSteamPlaytime()
+    {
+        var result = _steamPlaytimeImporter!.Import();
+        if (!result.SteamFound)
+            return result;
+
+        foreach (var gameViewModel in Games)
+            gameViewModel.TotalPlaytime = _sessionRepository.GetTotalPlaytime(gameViewModel.Game.Id);
+
+        StatusMessage = Loc.Instance.Format("Status_SteamPlaytimeImportedFormat", result.GamesUpdated);
+        PlaytimeChanged?.Invoke(this, EventArgs.Empty);
         return result;
     }
 
