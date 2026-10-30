@@ -463,6 +463,18 @@ aberto.
 dotnet test
 ```
 
+## Gerar o executável (um único Penguin.exe)
+
+```bash
+dotnet publish src/Penguin.App -p:PublishProfile=SingleFile
+```
+
+Gera `publish\Penguin.exe` (~75 MB, com o .NET embutido: roda em qualquer Windows 10/11
+x64 sem instalar nada). As DLLs nativas (WPF, SQLite) vão dentro do `.exe` e são extraídas
+para uma pasta temporária na primeira execução, então a primeira abertura é um pouco mais
+lenta. Os dados continuam em `%LOCALAPPDATA%\Penguin`, então trocar de executável (ou de
+versão) não perde nada. O perfil está em `src/Penguin.App/Properties/PublishProfiles/SingleFile.pubxml`.
+
 ## Próximos passos sugeridos
 
 O roadmap original está fechado: não há itens pendentes. Ideia que sobrou, se algum dia valer a pena: atualizar
