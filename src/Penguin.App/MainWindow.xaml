@@ -63,7 +63,9 @@
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
-            <Border Margin="-80" Opacity="0.6" CacheMode="BitmapCache">
+            <!-- Sem hero: a capa muito borrada, preenchendo tudo. -->
+            <Border Margin="-80" Opacity="0.6" CacheMode="BitmapCache"
+                    Visibility="{Binding Library.SelectedGameDetail.HasNoHero, Converter={StaticResource BoolToVisibility}}">
                 <Border.OpacityMask>
                     <RadialGradientBrush Center="0.4,0.25" RadiusX="1.1" RadiusY="1.1">
                         <GradientStop Color="#FF000000" Offset="0"/>
@@ -71,12 +73,23 @@
                     </RadialGradientBrush>
                 </Border.OpacityMask>
                 <Border.Background>
-                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.BackdropSource}" Stretch="UniformToFill"/>
+                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.Game.CoverImage}" Stretch="UniformToFill"/>
                 </Border.Background>
                 <Border.Effect>
                     <BlurEffect Radius="45" KernelType="Gaussian"/>
                 </Border.Effect>
             </Border>
+            <!-- Com hero: o banner INTEIRO na largura da área (sem recorte/zoom), colado no
+                 topo e se dissolvendo no fundo escuro mais abaixo, como na Steam. -->
+            <Image Source="{Binding Library.SelectedGameDetail.HeroImage}" Stretch="Uniform" VerticalAlignment="Top" Opacity="0.9"
+                   Visibility="{Binding Library.SelectedGameDetail.HasHero, Converter={StaticResource BoolToVisibility}}">
+                <Image.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#FF000000" Offset="0.45"/>
+                        <GradientStop Color="#00000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Image.OpacityMask>
+            </Image>
             <Border>
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">

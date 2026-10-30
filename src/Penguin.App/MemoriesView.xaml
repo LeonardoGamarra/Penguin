@@ -57,7 +57,7 @@
         <DataTemplate x:Key="ScreenshotThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
             <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
                   ToolTip="{Binding TakenAtFormatted}"
-                  MouseLeftButtonUp="OnThumbnailClick">
+                  MouseLeftButtonDown="OnThumbnailDown" MouseLeftButtonUp="OnThumbnailClick">
                 <Grid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding Path=[Screenshot_OpenExternally], Source={x:Static loc:Loc.Instance}}" Click="OnOpenExternallyClick"/>

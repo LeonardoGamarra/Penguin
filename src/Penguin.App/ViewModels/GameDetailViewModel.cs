@@ -172,11 +172,13 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     private System.Windows.Media.ImageSource? _heroImage;
 
     /// <summary>
-    /// Imagem do fundo da página: o hero (banner largo da SteamGridDB/Steam) quando já
-    /// chegou, senão a própria capa. O hero é buscado em segundo plano ao abrir a página
+    /// Hero (banner largo da SteamGridDB/Steam) do fundo da página, quando já
+    /// chegou; sem ele, o fundo usa a capa borrada. É buscado em segundo plano ao abrir a página
     /// (cacheado em disco) e troca o fundo quando fica pronto.
     /// </summary>
-    public System.Windows.Media.ImageSource? BackdropSource => _heroImage ?? Game.CoverImage;
+    public System.Windows.Media.ImageSource? HeroImage => _heroImage;
+    public bool HasHero => _heroImage is not null;
+    public bool HasNoHero => _heroImage is null;
 
     private async Task LoadBackdropAsync(Func<Game, Task<string?>> findHero)
     {
@@ -186,16 +188,18 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
         try
         {
-            // Já vai ficar borrado: decodifica em largura menor, bem mais leve.
+            // Largura suficiente pra tela cheia sem decodificar o original gigante.
             var bitmap = new System.Windows.Media.Imaging.BitmapImage();
             bitmap.BeginInit();
             bitmap.UriSource = new Uri(path, UriKind.Absolute);
             bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 1280;
+            bitmap.DecodePixelWidth = 1920;
             bitmap.EndInit();
             bitmap.Freeze();
             _heroImage = bitmap;
-            RaisePropertyChanged(nameof(BackdropSource));
+            RaisePropertyChanged(nameof(HeroImage));
+            RaisePropertyChanged(nameof(HasHero));
+            RaisePropertyChanged(nameof(HasNoHero));
         }
         catch (Exception)
         {

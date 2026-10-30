@@ -388,10 +388,18 @@ public partial class LibraryView : UserControl
     /// continua abrindo no visualizador como sempre. Delete com pelo menos
     /// uma selecionada apaga todas de uma vez (ver OnLibraryViewKeyDown).
     /// </summary>
+    private object? _pressedThumbnail;
+
+    /// <summary>Só o clique que COMEÇOU na miniatura vale: o clique que abre a página do jogo termina (mouse up) em cima de uma miniatura que acabou de aparecer, e abria o visualizador sem querer.</summary>
+    private void OnScreenshotThumbnailDown(object sender, MouseButtonEventArgs e) => _pressedThumbnail = ((FrameworkElement)sender).DataContext;
+
     private void OnScreenshotThumbnailClick(object sender, MouseButtonEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not ScreenshotThumbnailViewModel screenshot)
             return;
+        if (!ReferenceEquals(_pressedThumbnail, screenshot))
+            return;
+        _pressedThumbnail = null;
         if (ViewModel.SelectedGameDetail is not { } detail)
             return;
 
