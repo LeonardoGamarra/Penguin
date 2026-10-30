@@ -133,7 +133,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="22,18,22,0" Background="Transparent" PreviewMouseLeftButtonDown="OnBackgroundMouseDown">
+    <Grid Margin="16,16,16,4" Background="Transparent" PreviewMouseLeftButtonDown="OnBackgroundMouseDown">
         <DockPanel>
             <!-- Topo: busca em pílula + atualizar como ícone redondo. A dica de
                  Ctrl+clique saiu daqui: a barra de seleção (abaixo) aparece

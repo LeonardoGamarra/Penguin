@@ -310,6 +310,7 @@ public class MainViewModel : ObservableObject
             if (value is null) return;
             SetField(ref _selectedSortOption, value);
             ApplySort();
+            SaveLibraryViewSettings();
         }
     }
 
@@ -329,6 +330,7 @@ public class MainViewModel : ObservableObject
             if (value is null) return;
             SetField(ref _selectedGamesPerRow, value);
             RecalculateTileWidth();
+            SaveLibraryViewSettings();
         }
     }
 
@@ -410,6 +412,15 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>Persiste ligado/desligado + intervalo escolhido -- chamado pelos dois setters acima, sempre que qualquer um dos dois muda (inclusive durante a construção, ver o construtor).</summary>
+    /// <summary>Persiste a ordenação e o "jogos por linha" escolhidos, pra a biblioteca abrir do jeito que o usuário deixou (só no setter público: a construção e a troca de idioma mexem nos campos direto).</summary>
+    private void SaveLibraryViewSettings()
+    {
+        var settings = _settingsStore.Load();
+        settings.LibrarySort = SelectedSortOption.Value.ToString();
+        settings.GamesPerRow = SelectedGamesPerRow.Columns;
+        _settingsStore.Save(settings);
+    }
+
     private void SaveAutoScreenshotSettings()
     {
         var settings = _settingsStore.Load();
@@ -664,8 +675,10 @@ public class MainViewModel : ObservableObject
         }
         _selectedPlatformFilter = PlatformFilterOptions[0];
         _selectedStatusFilter = StatusFilterOptions[0];
-        _selectedSortOption = SortOptions[0];
-        _selectedGamesPerRow = GamesPerRowOptions[2]; // 6 por linha
+        // Última ordenação / jogos por linha escolhidos (direto nos campos: não regravar na construção).
+        var savedSettings = _settingsStore.Load();
+        _selectedSortOption = SortOptions.FirstOrDefault(o => o.Value.ToString() == savedSettings.LibrarySort) ?? SortOptions[0];
+        _selectedGamesPerRow = GamesPerRowOptions.FirstOrDefault(o => o.Columns == savedSettings.GamesPerRow) ?? GamesPerRowOptions[2]; // padrão: 6 por linha
         // Sem valor salvo (nunca configurado) ou opção que não existe mais
         // (ex.: settings.json de uma versão anterior) cai no padrão de
         // sempre, 10 min -- direto no campo (não pelo setter público) pra
