@@ -201,9 +201,29 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowLabel}" Text="{Binding Path=[Settings_CaptureMode], Source={x:Static loc:Loc.Instance}}"/>
-                            <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding ScreenshotCaptureModeOptions}" SelectedItem="{Binding SelectedScreenshotCaptureMode}"/>
+                            <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding ScreenshotCaptureModeOptions}" SelectedItem="{Binding SelectedScreenshotCaptureMode}">
+                                <ComboBox.ItemContainerStyle>
+                                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                        <!-- Modo indisponível neste PC (sem placa/app da NVIDIA): aparece apagado e não dá pra escolher. -->
+                                        <Setter Property="IsEnabled" Value="{Binding IsAvailable}"/>
+                                    </Style>
+                                </ComboBox.ItemContainerStyle>
+                            </ComboBox>
                         </Grid>
                         <TextBlock Text="{Binding Path=[Settings_CaptureModeDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource RowHint}"/>
+                        <!-- O que a detecção achou do NVIDIA Overlay: verde quando dá pra usar, âmbar quando falta algo neste PC. -->
+                        <TextBlock Text="{Binding NvidiaStatusText}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#F0C36E"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding NvidiaCanUse}" Value="True">
+                                            <Setter Property="Foreground" Value="#7EE2A8"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
 
                         <!-- Pasta das screenshots -->
                         <Grid Margin="0,18,0,0">

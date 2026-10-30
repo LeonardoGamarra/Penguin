@@ -137,7 +137,12 @@ da sua jornada pelos jogos.
   o arquivo novo aparece) e cacheada por jogo; dá pra corrigir na mão
   pelo menu de contexto ("Selecionar pasta de screenshots da NVIDIA...")
   se a detecção errar. Exige GPU NVIDIA com o Overlay habilitado e o
-  atalho no padrão (`Alt+F1`).
+  atalho no padrão (`Alt+F1`). O app detecta sozinho se o PC tem como usar
+  (placa NVIDIA pelo registro + NVIDIA app / GeForce Experience instalado):
+  sem isso a opção fica apagada nas Configurações com a explicação, e uma
+  preferência salva por NVIDIA Overlay captura em Padrão sem ser apagada
+  (volta sozinha se a detecção mudar). Se o Overlay está ligado e o atalho é
+  o padrão não dá pra saber de fora; a linha de status avisa pra conferir.
 - ✅ **Pasta de screenshots configurável**: em Configurações > Screenshots
   > "Pasta das screenshots", dá pra apontar outro disco/pasta pras
   próximas capturas (útil se a biblioteca de screenshots crescer muito —

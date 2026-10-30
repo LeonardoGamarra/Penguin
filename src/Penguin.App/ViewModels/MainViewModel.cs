@@ -453,6 +453,52 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    // ---- Disponibilidade do NVIDIA Overlay neste PC (ver NvidiaOverlayDetector) ----
+
+    private NvidiaOverlayAvailability? _nvidiaAvailability;
+
+    /// <summary>Verdadeiro quando há placa NVIDIA + o app da NVIDIA (o modo NVIDIA Overlay é selecionável).</summary>
+    public bool NvidiaCanUse => _nvidiaAvailability?.CanUse ?? true;
+
+    /// <summary>Linha de status embaixo do "Modo de captura": o que foi encontrado e, se não dá pra usar, por quê.</summary>
+    public string NvidiaStatusText => _nvidiaAvailability switch
+    {
+        { Status: NvidiaOverlayStatus.NoNvidiaGpu } => Loc.Instance["Settings_NvidiaNoGpu"],
+        { Status: NvidiaOverlayStatus.MissingNvidiaApp } => Loc.Instance["Settings_NvidiaNoApp"],
+        { UsedBefore: true } => Loc.Instance["Settings_NvidiaAvailableUsed"],
+        { } => Loc.Instance["Settings_NvidiaAvailableUnchecked"],
+        _ => string.Empty,
+    };
+
+    /// <summary>
+    /// Redetecta e atualiza o modo NVIDIA Overlay (desativa a opção quando não dá pra usar; se ela estava
+    /// escolhida -- por exemplo, depois de restaurar um backup vindo de outro PC --, volta pro modo Padrão).
+    /// Chamado na abertura do app e sempre que a tela de Configurações aparece.
+    /// </summary>
+    public void RefreshNvidiaAvailability()
+    {
+        _nvidiaAvailability = NvidiaOverlayDetector.Detect();
+        ApplyNvidiaAvailabilityToOptions();
+
+        // O modo em uso é a preferência salva, exceto NVIDIA Overlay num PC que não tem como usá-lo (por exemplo,
+        // depois de restaurar um backup vindo de outro PC): aí captura em Padrão, mas SEM apagar a preferência
+        // salva -- se a detecção mudar (instalou o app da NVIDIA), o modo escolhido volta sozinho.
+        var preferred = _settingsStore.Load().CaptureMode ?? ScreenshotCaptureMode.Standard;
+        var effective = preferred == ScreenshotCaptureMode.Nvidia && !NvidiaCanUse ? ScreenshotCaptureMode.Standard : preferred;
+        _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.First(o => o.Mode == effective);
+        _screenshotService.CaptureMode = effective;
+        RaisePropertyChanged(nameof(SelectedScreenshotCaptureMode));
+    }
+
+    private void ApplyNvidiaAvailabilityToOptions()
+    {
+        foreach (var option in ScreenshotCaptureModeOptions.Where(o => o.Mode == ScreenshotCaptureMode.Nvidia))
+            option.IsAvailable = NvidiaCanUse;
+
+        RaisePropertyChanged(nameof(NvidiaCanUse));
+        RaisePropertyChanged(nameof(NvidiaStatusText));
+    }
+
     /// <summary>Caminho efetivo onde as próximas screenshots são salvas -- reflete GameScreenshotService.ScreenshotsRootDirectory (ver ChangeScreenshotsDirectory).</summary>
     private string _screenshotsDirectory = null!;
     public string ScreenshotsDirectory
@@ -699,6 +745,7 @@ public class MainViewModel : ObservableObject
         _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.FirstOrDefault(o => o.Mode == loadedSettings.CaptureMode)
             ?? ScreenshotCaptureModeOptions[0];
         _screenshotService.CaptureMode = _selectedScreenshotCaptureMode.Mode;
+        RefreshNvidiaAvailability();
 
         // Direto nos campos (não via TrySetScreenshotShortcut): não
         // precisa salvar de novo nem disparar ScreenshotShortcutChanged
@@ -796,6 +843,8 @@ public class MainViewModel : ObservableObject
         };
         if (previousCaptureMode is { } captureModeValue)
             _selectedScreenshotCaptureMode = ScreenshotCaptureModeOptions.First(o => o.Mode == captureModeValue);
+
+        ApplyNvidiaAvailabilityToOptions();
 
         // Os campos acima foram trocados direto (não pelos setters
         // públicos, pra não disparar GamesView.Refresh()/ApplySort() à
