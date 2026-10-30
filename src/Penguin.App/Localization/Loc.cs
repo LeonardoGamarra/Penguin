@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 
 namespace Penguin.App.Localization;
@@ -252,6 +252,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["AddGame_ExecutableLabel"] = "Executável:",
         ["AddGame_Cancel"] = "Cancelar",
         ["AddGame_Add"] = "Adicionar",
+        ["AddGame_Change"] = "Trocar",
         ["RenameGame_Title"] = "Renomear jogo",
         ["RenameGame_NewNameLabel"] = "Novo nome:",
         ["RenameGame_Cancel"] = "Cancelar",
@@ -285,7 +286,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_ScreenshotDeleted"] = "Screenshot apagada.",
         ["Screenshot_MultiSelectHint"] = "Dica: Ctrl+clique seleciona várias screenshots; Delete apaga as selecionadas.",
         ["Dialog_DeleteMultipleScreenshotsMessageFormat"] = "Apagar {0} screenshot(s) selecionada(s)? Os arquivos são removidos do disco e não dá pra desfazer.",
-        ["Dialog_NameRequiredTitle"] = "Nome obrigatório",
+        ["Dialog_Yes"] = "Sim",
+        ["Dialog_No"] = "Não",
+        ["Dialog_Cancel"] = "Cancelar",
+        ["Dialog_Ok"] = "OK",
         ["Dialog_NameRequiredMessage"] = "Digite um nome para o jogo.",
 
         // Opções (sort/filtro/jogos por linha)
@@ -592,6 +596,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["AddGame_ExecutableLabel"] = "Executable:",
         ["AddGame_Cancel"] = "Cancel",
         ["AddGame_Add"] = "Add",
+        ["AddGame_Change"] = "Change",
         ["RenameGame_Title"] = "Rename game",
         ["RenameGame_NewNameLabel"] = "New name:",
         ["RenameGame_Cancel"] = "Cancel",
@@ -625,7 +630,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_ScreenshotDeleted"] = "Screenshot deleted.",
         ["Screenshot_MultiSelectHint"] = "Tip: Ctrl+click selects multiple screenshots; Delete removes the selected ones.",
         ["Dialog_DeleteMultipleScreenshotsMessageFormat"] = "Delete {0} selected screenshot(s)? The files are removed from disk and this can't be undone.",
-        ["Dialog_NameRequiredTitle"] = "Name required",
+        ["Dialog_Yes"] = "Yes",
+        ["Dialog_No"] = "No",
+        ["Dialog_Cancel"] = "Cancel",
+        ["Dialog_Ok"] = "OK",
         ["Dialog_NameRequiredMessage"] = "Enter a name for the game.",
 
         // Options (sort/filter/games per row)

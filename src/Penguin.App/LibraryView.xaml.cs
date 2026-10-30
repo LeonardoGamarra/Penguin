@@ -46,29 +46,17 @@ public partial class LibraryView : UserControl
             viewModel.UpdateLibraryViewportWidth(e.NewSize.Width);
     }
 
-    private void OnAddManualGame()
+    /// <summary>Escolhe o executável no seletor nativo e abre o popup de nome sobre o card de adicionar.</summary>
+    private void OnAddManualGame(FrameworkElement card)
     {
-        var owner = Window.GetWindow(this);
-
-        var fileDialog = new OpenFileDialog
-        {
-            Title = Loc.Instance["Dialog_SelectExecutable"],
-            Filter = Loc.Instance["Dialog_ExecutableFilter"],
-        };
-
-        if (fileDialog.ShowDialog(owner) != true)
+        var path = AddGamePanel.PickExecutable(Window.GetWindow(this));
+        if (path is null)
             return;
 
-        var suggestedName = System.IO.Path.GetFileNameWithoutExtension(fileDialog.FileName);
-        var nameDialog = new AddManualGameWindow(fileDialog.FileName, suggestedName) { Owner = owner };
-
-        if (nameDialog.ShowDialog() != true)
-            return;
-
-        ViewModel.AddManualGame(nameDialog.ExecutablePath, nameDialog.GameName);
+        AddGamePanel.ShowFor(card, path, (executablePath, name) => ViewModel.AddManualGame(executablePath, name));
     }
 
-    private void OnAddGameCardClick(object sender, RoutedEventArgs e) => OnAddManualGame();
+    private void OnAddGameCardClick(object sender, RoutedEventArgs e) => OnAddManualGame((FrameworkElement)sender);
 
     private long _filterPopupClosedAtTicks;
 
@@ -112,11 +100,8 @@ public partial class LibraryView : UserControl
         if (((FrameworkElement)sender).DataContext is not GameViewModel gameViewModel)
             return;
 
-        var owner = Window.GetWindow(this);
-        var dialog = new RenameGameWindow(gameViewModel.Name) { Owner = owner };
-
-        if (dialog.ShowDialog() == true)
-            ViewModel.RenameGame(gameViewModel, dialog.NewName);
+        var target = CaptionPanel.MenuTarget(sender) ?? (FrameworkElement)sender;
+        RenamePanel.ShowFor(target, gameViewModel.Name, newName => ViewModel.RenameGame(gameViewModel, newName));
     }
 
     /// <summary>Corrige manualmente o executável de um jogo -- mesma ideia de OnAddManualGame (seletor de arquivo nativo), sem janela de nome (o nome do jogo não muda aqui).</summary>
@@ -248,7 +233,7 @@ public partial class LibraryView : UserControl
             return;
 
         var owner = Window.GetWindow(this);
-        var result = MessageBox.Show(
+        var result = ThemedDialog.Show(
             owner,
             Loc.Instance.Format("Dialog_RemoveGameMessageFormat", gameViewModel.Name),
             Loc.Instance["Dialog_RemoveGameTitle"],
@@ -278,7 +263,7 @@ public partial class LibraryView : UserControl
                 break;
 
             case CampaignState.InProgress:
-                var completeResult = MessageBox.Show(
+                var completeResult = ThemedDialog.Show(
                     owner,
                     Loc.Instance.Format("Dialog_CompleteCampaignMessageFormat", detail.Game.Name),
                     Loc.Instance["Dialog_CompleteCampaignTitle"],
@@ -290,7 +275,7 @@ public partial class LibraryView : UserControl
                 break;
 
             case CampaignState.Completed:
-                var resetResult = MessageBox.Show(
+                var resetResult = ThemedDialog.Show(
                     owner,
                     Loc.Instance.Format("Dialog_ResetCampaignMessageFormat", detail.Game.Name),
                     Loc.Instance["Dialog_ResetCampaignTitle"],
@@ -385,7 +370,7 @@ public partial class LibraryView : UserControl
             return;
 
         var owner = Window.GetWindow(this);
-        var result = MessageBox.Show(
+        var result = ThemedDialog.Show(
             owner,
             Loc.Instance["Dialog_DeleteScreenshotMessage"],
             Loc.Instance["Dialog_DeleteScreenshotTitle"],
@@ -436,7 +421,7 @@ public partial class LibraryView : UserControl
             return;
 
         var owner = Window.GetWindow(this);
-        var result = MessageBox.Show(
+        var result = ThemedDialog.Show(
             owner,
             Loc.Instance.Format("Dialog_DeleteMultipleScreenshotsMessageFormat", selectedCount),
             Loc.Instance["Dialog_DeleteScreenshotTitle"],

@@ -232,27 +232,63 @@
         <!-- Card fixo "Adicionar Jogo", sempre a última posição da grade
              (ver CompositeCollection abaixo). -->
         <DataTemplate DataType="{x:Type vm:AddGameTileViewModel}">
-            <Border x:Name="AddCard"
-                    Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                    Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
-                    Margin="8" CornerRadius="14" Cursor="Hand"
-                    BorderThickness="2" BorderBrush="#444" Background="Transparent"
-                    MouseLeftButtonUp="OnAddGameCardClick">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="BorderBrush" Value="#444"/>
-                        <Style.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="BorderBrush" Value="#888"/>
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
+            <Grid x:Name="AddCard"
+                  Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                  Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
+                  Margin="8" Cursor="Hand" Background="Transparent" RenderTransformOrigin="0.5,0.5"
+                  MouseLeftButtonUp="OnAddGameCardClick">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="AddScale" ScaleX="1" ScaleY="1"/>
+                </Grid.RenderTransform>
+                <Rectangle RadiusX="14" RadiusY="14" StrokeThickness="2" StrokeDashArray="4 3" SnapsToDevicePixels="False">
+                    <Rectangle.Stroke>
+                        <SolidColorBrush x:Name="AddStroke" Color="#444444"/>
+                    </Rectangle.Stroke>
+                    <Rectangle.Fill>
+                        <SolidColorBrush x:Name="AddFill" Color="#003B82F6"/>
+                    </Rectangle.Fill>
+                </Rectangle>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="+" FontSize="36" HorizontalAlignment="Center" Foreground="#CCCCCC"/>
-                    <TextBlock Text="{Binding Path=[Library_AddGameCard], Source={x:Static loc:Loc.Instance}}" HorizontalAlignment="Center" Foreground="#CCCCCC" Margin="0,4,0,0"/>
+                    <Border Width="44" Height="44" CornerRadius="22" RenderTransformOrigin="0.5,0.5">
+                        <Border.Background>
+                            <SolidColorBrush x:Name="AddPlusBg" Color="#323237"/>
+                        </Border.Background>
+                        <Border.RenderTransform>
+                            <RotateTransform x:Name="AddPlusRot" Angle="0"/>
+                        </Border.RenderTransform>
+                        <Path Data="M12,5 L12,19 M5,12 L19,12" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="22" Height="22" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="{Binding Path=[Library_AddGameCard], Source={x:Static loc:Loc.Instance}}" HorizontalAlignment="Center"
+                               Foreground="#CCCCCC" Margin="0,8,0,0" FontSize="12"/>
                 </StackPanel>
-            </Border>
+                <Grid.Triggers>
+                    <EventTrigger RoutedEvent="Grid.MouseEnter">
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleX" To="1.06" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleY" To="1.06" Duration="0:0:0.12"/>
+                                <ColorAnimation Storyboard.TargetName="AddStroke" Storyboard.TargetProperty="Color" To="#3B82F6" Duration="0:0:0.12"/>
+                                <ColorAnimation Storyboard.TargetName="AddFill" Storyboard.TargetProperty="Color" To="#143B82F6" Duration="0:0:0.12"/>
+                                <ColorAnimation Storyboard.TargetName="AddPlusBg" Storyboard.TargetProperty="Color" To="#3B82F6" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddPlusRot" Storyboard.TargetProperty="Angle" To="90" Duration="0:0:0.2"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                    <EventTrigger RoutedEvent="Grid.MouseLeave">
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/>
+                                <ColorAnimation Storyboard.TargetName="AddStroke" Storyboard.TargetProperty="Color" To="#444444" Duration="0:0:0.12"/>
+                                <ColorAnimation Storyboard.TargetName="AddFill" Storyboard.TargetProperty="Color" To="#003B82F6" Duration="0:0:0.12"/>
+                                <ColorAnimation Storyboard.TargetName="AddPlusBg" Storyboard.TargetProperty="Color" To="#323237" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddPlusRot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.2"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                </Grid.Triggers>
+            </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -415,7 +451,7 @@
                      CollectionContainer não é FrameworkElement, então não herda
                      DataContext, e o {Binding GamesView} dentro dele falhava
                      silenciosamente e só o card "Adicionar Jogo" aparecia. -->
-                <ItemsControl x:Name="GamesItemsControl">
+                <ItemsControl x:Name="GamesItemsControl" Margin="0,4,0,14">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal"/>

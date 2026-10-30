@@ -171,17 +171,12 @@
 
             <!-- Rodapé -->
             <Grid Grid.Row="3" Margin="0,14,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="CountTextBlock" FontSize="11" Foreground="{StaticResource Brush.Muted}" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="OnCancelClick"
-                            Content="{Binding Path=[SelectProcess_Cancel], Source={x:Static loc:Loc.Instance}}"/>
-                    <Button x:Name="SelectButton" Style="{StaticResource PillButton}" Click="OnSelectClick"
-                            Content="{Binding Path=[SelectProcess_Select], Source={x:Static loc:Loc.Instance}}"/>
-                </StackPanel>
+                <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Click="OnCancelClick"
+                        Content="{Binding Path=[SelectProcess_Cancel], Source={x:Static loc:Loc.Instance}}"/>
+                <TextBlock x:Name="CountTextBlock" FontSize="11" Foreground="{StaticResource Brush.Muted}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Button x:Name="SelectButton" Style="{StaticResource PillButton}" HorizontalAlignment="Right" Click="OnSelectClick"
+                        Content="{Binding Path=[SelectProcess_Select], Source={x:Static loc:Loc.Instance}}"/>
             </Grid>
         </Grid>
     </Border>

@@ -97,7 +97,7 @@ public partial class MemoriesView : UserControl
     private void DeleteScreenshotWithConfirmation(MemoryScreenshotViewModel screenshot)
     {
         var owner = Window.GetWindow(this);
-        var result = MessageBox.Show(
+        var result = ThemedDialog.Show(
             owner,
             Loc.Instance["Dialog_DeleteScreenshotMessage"],
             Loc.Instance["Dialog_DeleteScreenshotTitle"],
@@ -254,7 +254,7 @@ public partial class MemoriesView : UserControl
     {
         var selectedCount = ViewModel.SelectedCount;
         var owner = Window.GetWindow(this);
-        var result = MessageBox.Show(
+        var result = ThemedDialog.Show(
             owner,
             Loc.Instance.Format("Dialog_DeleteMultipleScreenshotsMessageFormat", selectedCount),
             Loc.Instance["Dialog_DeleteScreenshotTitle"],

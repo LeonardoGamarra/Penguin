@@ -164,7 +164,7 @@ public partial class SelectProcessWindow : Window
     {
         if (ProcessListBox.SelectedItem is not ProcessListItem item)
         {
-            MessageBox.Show(this, Loc.Instance["SelectProcess_NoSelectionMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            ThemedDialog.Show(this, Loc.Instance["SelectProcess_NoSelectionMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -176,14 +176,14 @@ public partial class SelectProcessWindow : Window
     {
         if (!int.TryParse(PidTextBox.Text?.Trim(), out var pid))
         {
-            MessageBox.Show(this, Loc.Instance["SelectProcess_InvalidPidMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            ThemedDialog.Show(this, Loc.Instance["SelectProcess_InvalidPidMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var process = RunningProcessLister.TryGetByPid(pid);
         if (process is null)
         {
-            MessageBox.Show(this, Loc.Instance["SelectProcess_PidNotFoundMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            ThemedDialog.Show(this, Loc.Instance["SelectProcess_PidNotFoundMessage"], Loc.Instance["SelectProcess_Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -197,7 +197,7 @@ public partial class SelectProcessWindow : Window
             // (ProcessWatcher já sabe fazer isso), que é menos preciso
             // (pode confundir com outro processo de mesmo nome) -- por
             // isso pede confirmação em vez de usar direto.
-            var confirmed = MessageBox.Show(
+            var confirmed = ThemedDialog.Show(
                 this,
                 Loc.Instance.Format("SelectProcess_AccessDeniedMessageFormat", process.ProcessName),
                 Loc.Instance["SelectProcess_Title"],

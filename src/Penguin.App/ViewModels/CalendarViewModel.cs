@@ -86,6 +86,146 @@ public class CalendarViewModel : ObservableObject
         return targets.Select(s => s.ScreenshotId).ToList();
     }
 
+    // ---- Tags nas lembranças: filtro por chips, seleção de miniaturas e modo apagar tag (mesma ideia das Memórias) ----
+
+    /// <summary>Chips de filtro por tag -- ligar um mostra só as lembranças do período que têm ALGUMA das tags ligadas.</summary>
+    public ObservableCollection<TagFilterItem> TagFilters { get; } = new();
+
+    private readonly Dictionary<Guid, TagFilterItem> _filterItems = new();
+    private readonly HashSet<Guid> _activeTagFilterIds = new();
+    private bool _clearingFilters;
+    private bool HasActiveTagFilter => _activeTagFilterIds.Count > 0;
+
+    /// <summary>True enquanto nenhum filtro de tag está ligado -- é o chip "Todas" aceso.</summary>
+    public bool AllTagsActive => !HasActiveTagFilter;
+
+    private bool PassesTagFilter(MemoryScreenshotViewModel screenshot) =>
+        !HasActiveTagFilter || screenshot.Tags.Any(t => _activeTagFilterIds.Contains(t.Id));
+
+    /// <summary>Chip "Todas": desliga todos os filtros de tag.</summary>
+    public void ClearTagFilters()
+    {
+        _clearingFilters = true;
+        try
+        {
+            foreach (var item in TagFilters.Where(f => f.IsActive).ToList())
+                item.IsActive = false;
+        }
+        finally
+        {
+            _clearingFilters = false;
+        }
+
+        OnTagFilterChanged();
+    }
+
+    private void OnTagFilterChanged()
+    {
+        RaisePropertyChanged(nameof(AllTagsActive));
+        ApplyMemoriesSort(closeViewer: false);
+    }
+
+    /// <summary>Alinha os chips com o catálogo (reaproveitando os existentes) e descarta filtros de tags apagadas. True se algum filtro ligado deixou de existir.</summary>
+    private bool RebuildTagFilters()
+    {
+        var existingIds = _tagCatalog.Tags.Select(t => t.Id).ToHashSet();
+        var droppedActive = _activeTagFilterIds.RemoveWhere(id => !existingIds.Contains(id)) > 0;
+
+        foreach (var goneId in _filterItems.Keys.Where(id => !existingIds.Contains(id)).ToList())
+            _filterItems.Remove(goneId);
+
+        var desired = new List<TagFilterItem>();
+        foreach (var tag in _tagCatalog.Tags)
+        {
+            if (!_filterItems.TryGetValue(tag.Id, out var item))
+            {
+                item = new TagFilterItem(tag, _activeTagFilterIds.Contains(tag.Id));
+                var created = item;
+                item.ActiveChanged += (_, _) =>
+                {
+                    if (created.IsActive) _activeTagFilterIds.Add(created.Tag.Id);
+                    else _activeTagFilterIds.Remove(created.Tag.Id);
+
+                    if (!_clearingFilters)
+                        OnTagFilterChanged();
+                };
+                _filterItems[tag.Id] = item;
+            }
+            desired.Add(item);
+        }
+
+        ObservableCollectionBatcher.SyncOrdered(TagFilters, desired);
+        RaisePropertyChanged(nameof(AllTagsActive));
+        return droppedActive;
+    }
+
+    private void OnTagsChanged()
+    {
+        foreach (var memory in _allMemoriesInPeriod)
+            _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
+
+        var dropped = RebuildTagFilters();
+        if (dropped || HasActiveTagFilter)
+            ApplyMemoriesSort(closeViewer: false);
+    }
+
+    private bool _isDeleteMode;
+    /// <summary>Modo "apagar tag": enquanto ligado, clicar numa tag a apaga (em vez de filtrar/aplicar).</summary>
+    public bool IsDeleteMode
+    {
+        get => _isDeleteMode;
+        set
+        {
+            if (_isDeleteMode == value)
+                return;
+
+            SetField(ref _isDeleteMode, value);
+            RaisePropertyChanged(nameof(DeleteModeLabel));
+        }
+    }
+
+    public string DeleteModeLabel => Loc.Instance[IsDeleteMode ? "Memories_DeleteTagCancel" : "Memories_DeleteTag"];
+
+    public void DeleteTag(TagFilterItem item) => _tagCatalog.Delete(item.Tag);
+
+    /// <summary>Alguma lembrança marcada (Ctrl+clique) -- com isso, clicar numa tag aplica em vez de filtrar. Nome diferente de HasSelection, que é a seleção de dias/meses.</summary>
+    public bool HasMemorySelection => _allMemoriesInPeriod.Any(s => s.IsSelected);
+
+    public IReadOnlyList<Guid> GetSelectedMemoryIds() =>
+        _allMemoriesInPeriod.Where(s => s.IsSelected).Select(s => s.ScreenshotId).ToList();
+
+    private MemoryScreenshotViewModel? _memorySelectionAnchor;
+
+    public void ToggleMemorySelection(MemoryScreenshotViewModel screenshot)
+    {
+        screenshot.IsSelected = !screenshot.IsSelected;
+        _memorySelectionAnchor = screenshot;
+    }
+
+    /// <summary>Ctrl+Shift+clique: marca as lembranças visíveis entre o último ponto de clique e esta, na ordem da tela.</summary>
+    public void SelectMemoryRange(MemoryScreenshotViewModel screenshot)
+    {
+        var flat = FlatMemories;
+        var from = _memorySelectionAnchor is null ? -1 : flat.ToList().IndexOf(_memorySelectionAnchor);
+        var to = flat.ToList().IndexOf(screenshot);
+        if (from < 0 || to < 0)
+        {
+            ToggleMemorySelection(screenshot);
+            return;
+        }
+
+        for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+            flat[i].IsSelected = true;
+    }
+
+    public void ClearMemorySelection()
+    {
+        foreach (var memory in _allMemoriesInPeriod.Where(s => s.IsSelected).ToList())
+            memory.IsSelected = false;
+    }
+
+    private void RaiseMemorySelectionChanged() => RaisePropertyChanged(nameof(HasMemorySelection));
+
     /// <summary>
     /// Dias selecionados na visão Mês — sobrevive à troca de mês exibido de
     /// propósito, pra dar pra comparar dias de meses diferentes se o
@@ -384,11 +524,8 @@ public class CalendarViewModel : ObservableObject
         _campaignRepository = campaignRepository;
         _screenshotRepository = screenshotRepository;
         _tagCatalog = tagCatalog;
-        _tagCatalog.Changed += (_, _) =>
-        {
-            foreach (var memory in _allMemoriesInPeriod)
-                _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
-        };
+        _tagCatalog.Changed += (_, _) => OnTagsChanged();
+        RebuildTagFilters();
 
         ReloadLocalizedOptions();
         _selectedViewModeOption = ViewModeOptions[0];
@@ -925,6 +1062,7 @@ public class CalendarViewModel : ObservableObject
             {
                 var memory = new MemoryScreenshotViewModel(s, GameName(games, s.GameId));
                 _tagCatalog.ApplyTo(memory.ScreenshotId, memory.Tags);
+                memory.SelectionChanged += (_, _) => RaiseMemorySelectionChanged();
                 return memory;
             })
             .ToList();
@@ -938,22 +1076,24 @@ public class CalendarViewModel : ObservableObject
     /// dias/meses muda (RecomputeMemories) quanto quando só a ordenação
     /// muda (sem reconsultar o banco).
     /// </summary>
-    private void ApplyMemoriesSort()
+    private void ApplyMemoriesSort(bool closeViewer = true)
     {
-        // Fecha o visualizador em qualquer recálculo: os
-        // MemoryScreenshotViewModel de MemoriesInPeriod/MemoriesByDayInPeriod
-        // podem ter sido reconstruídos do zero (RecomputeMemories), então
-        // uma instância aberta ficaria "órfã" (Anterior/Próxima parariam
-        // de funcionar) se a seleção mudou embaixo dela. Trocar só a
-        // ordenação (mesmas instâncias) também fecha, por simplicidade.
-        SelectedMemory = null;
+        // Fecha o visualizador quando o período muda: os
+        // MemoryScreenshotViewModel podem ter sido reconstruídos do zero
+        // (RecomputeMemories), então uma instância aberta ficaria "órfã".
+        // Mudança só de filtro/tags (closeViewer=false) mantém as mesmas
+        // instâncias: o visualizador só fecha se a foto aberta saiu do filtro.
+        if (closeViewer)
+            SelectedMemory = null;
 
         MemoriesInPeriod.Clear();
         MemoriesByDayInPeriod.Clear();
 
+        var visible = _allMemoriesInPeriod.Where(PassesTagFilter).ToList();
+
         if (IsMemoriesGroupedView)
         {
-            var groups = _allMemoriesInPeriod
+            var groups = visible
                 .GroupBy(s => s.GameName)
                 .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
                 .Select(g => new GameMemoryGroupViewModel(g.Key, g.OrderByDescending(s => s.TakenAtUtc).ToList()));
@@ -965,7 +1105,7 @@ public class CalendarViewModel : ObservableObject
         {
             var ascending = SelectedMemoriesSortOption.Value == CalendarMemoriesSortOption.OldestFirst;
 
-            var dayGroups = _allMemoriesInPeriod
+            var dayGroups = visible
                 .GroupBy(s => s.TakenAtUtc.Date)
                 .Select(g => new CalendarMemoryDayGroupViewModel(
                     g.Key,
@@ -977,8 +1117,12 @@ public class CalendarViewModel : ObservableObject
                 MemoriesByDayInPeriod.Add(group);
         }
 
+        if (!closeViewer && SelectedMemory is not null && FlatMemoryIndexOf(SelectedMemory) < 0)
+            SelectedMemory = null;
+
         RaisePropertyChanged(nameof(HasMemoriesInPeriod));
         RaisePropertyChanged(nameof(MemoriesTitle));
+        RaisePropertyChanged(nameof(HasMemorySelection));
     }
 
     /// <summary>Todos os dias (calendário local) dentro do mês que começa em monthStart -- usado pra juntar as screenshots de todos os meses selecionados na visão Ano.</summary>
