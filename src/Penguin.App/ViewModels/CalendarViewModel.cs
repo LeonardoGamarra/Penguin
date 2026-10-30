@@ -331,6 +331,9 @@ public class CalendarViewModel : ObservableObject
     public bool HasFinishedGames => FinishedGamesInPeriod.Count > 0;
     public bool HasYearFinishedGames => YearFinishedGames.Count > 0;
 
+    /// <summary>Texto do botão que abre a lista de zerados do ano ("🏆 13 zerados").</summary>
+    public string YearFinishedButtonText => Loc.Instance.Format("Calendar_YearFinishedButtonFormat", YearFinishedGames.Count);
+
     public CalendarViewModel(IGameRepository gameRepository, ISessionRepository sessionRepository, ICampaignRepository campaignRepository, IScreenshotRepository screenshotRepository, TagCatalog tagCatalog)
     {
         _gameRepository = gameRepository;
@@ -549,6 +552,9 @@ public class CalendarViewModel : ObservableObject
         foreach (var run in _campaignRepository.GetCompletedBetween(yearStartUtc, yearEndUtc).OrderBy(r => r.EndedAt))
             YearFinishedGames.Add(new FinishedGameViewModel(GameName(games, run.GameId), run.EndedAt!.Value));
         RaisePropertyChanged(nameof(HasYearFinishedGames));
+        foreach (var tile in MonthTiles)
+            tile.FinishedCount = YearFinishedGames.Count(f => f.EndedAtLocal.Month == tile.MonthStart.Month);
+        RaisePropertyChanged(nameof(YearFinishedButtonText));
     }
 
     /// <summary>Soma o tempo jogado (e por jogo) de um mês inteiro, ignorando dias futuros.</summary>
@@ -1182,6 +1188,19 @@ public class MonthTileViewModel : ObservableObject
     }
     public bool IsCurrentMonth { get; }
     public bool IsFuture { get; }
+
+    private int _finishedCount;
+    /// <summary>Quantos jogos foram zerados neste mês -- vira o selo "🏆 N" do bloco.</summary>
+    public int FinishedCount
+    {
+        get => _finishedCount;
+        set
+        {
+            SetField(ref _finishedCount, value);
+            RaisePropertyChanged(nameof(HasFinished));
+        }
+    }
+    public bool HasFinished => _finishedCount > 0;
 
     private bool _isSelected;
     public bool IsSelected

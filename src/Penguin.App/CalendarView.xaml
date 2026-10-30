@@ -141,11 +141,19 @@
                         <TextBlock Text="{Binding MonthLabel}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Brush.Text}"/>
                         <TextBlock Text="{Binding TotalPlaytimeFormatted}" FontSize="18" FontWeight="Bold" Foreground="#7FB0FF" Margin="0,8,0,0"
                                    Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
-                        <TextBlock Text="{Binding Path=[Calendar_NoPlaytimeRecorded], Source={x:Static loc:Loc.Instance}}" FontSize="12" Foreground="{StaticResource Brush.Muted}" Margin="0,8,0,0"
+                        <TextBlock Text="{Binding Path=[Calendar_NoPlaytimeRecorded], Source={x:Static loc:Loc.Instance}}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource Brush.Muted}" Margin="0,8,0,0"
                                    Visibility="{Binding HasPlaytime, Converter={StaticResource InverseBoolToVisibility}}"/>
                         <TextBlock Text="{Binding TopGameName}" FontSize="12" Foreground="{StaticResource Brush.Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding HasPlaytime, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
+                    <!-- Selo "🏆 N": jogos zerados neste mês (a lista completa vem no resumo ao selecionar o mês). -->
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" Padding="8,1,8,2" CornerRadius="10"
+                            Background="#26FFC94D" Visibility="{Binding HasFinished, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🏆" FontSize="11" Foreground="#FFD36B"/>
+                            <TextBlock Text="{Binding FinishedCount}" FontSize="11" FontWeight="Bold" Foreground="#FFD36B" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </Border>
                     <Border Height="4" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="{StaticResource Brush.Accent}" Opacity="0.85"
                             RenderTransformOrigin="0,0.5">
                         <Border.RenderTransform>
@@ -300,8 +308,8 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="48"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="48"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="24"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
@@ -317,10 +325,45 @@
                                    Visibility="{Binding HasYearOtherGames, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="4" Visibility="{Binding HasYearFinishedGames, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding Path=[Calendar_YearFinishedGames], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,10"/>
-                        <ItemsControl ItemsSource="{Binding YearFinishedGames}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
-                    </StackPanel>
+                    <!-- Zerados do ano: botão que abre um popup rolável (a lista cresce a cada jogo
+                         zerado e empurrava os meses pra fora da tela). Com o popup aberto o botão
+                         fica sem hit-test: o clique nele vira um clique "fora" e fecha o popup. -->
+                    <Grid Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right"
+                          Visibility="{Binding HasYearFinishedGames, Converter={StaticResource BoolToVisibility}}">
+                        <ToggleButton x:Name="YearFinishedButton"
+                                      IsChecked="{Binding IsOpen, ElementName=YearFinishedPopup, Mode=TwoWay}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding YearFinishedButtonText}" FontSize="13" FontWeight="SemiBold"/>
+                                <Path Data="M0,0 L4,4 L8,0" Stroke="#AAAAAA" StrokeThickness="1.6" Margin="10,2,0,0"
+                                      VerticalAlignment="Center" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </StackPanel>
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource PillToggleButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOpen, ElementName=YearFinishedPopup}" Value="True">
+                                            <Setter Property="IsHitTestVisible" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                        </ToggleButton>
+                        <Popup x:Name="YearFinishedPopup" PlacementTarget="{Binding ElementName=YearFinishedButton}" HorizontalOffset="-170"
+                               Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                            <Border Width="340" Margin="12" Padding="14,12" CornerRadius="16"
+                                    Background="{StaticResource Brush.Surface2}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
+                                </Border.Effect>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Path=[Calendar_YearFinishedGames], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,10"/>
+                                    <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding YearFinishedGames}" ItemTemplate="{StaticResource FinishedGameTemplate}"/>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
                 </Grid>
             </Border>
 
