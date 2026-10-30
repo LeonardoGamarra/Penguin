@@ -57,7 +57,7 @@
              Border, que recorta nos cantos). Tags viram etiquetas coloridas
              no rodapé; a legenda, se houver, fica numa faixa escura embaixo. -->
         <DataTemplate x:Key="ScreenshotThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
-            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
+            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent" app:LazyThumbnails.Track="True"
                   ToolTip="{Binding TakenAtFormatted}"
                   ContextMenuOpening="OnThumbnailContextMenuOpening" MouseLeftButtonDown="OnThumbnailDown" MouseLeftButtonUp="OnThumbnailClick">
                 <Grid.ContextMenu>

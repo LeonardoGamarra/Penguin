@@ -85,12 +85,57 @@ public partial class MainWindow : Window
             _viewModel.ActiveTab = tab;
         };
         TutorialLayer.Finished += OnTutorialFinished;
+        ScreenshotViewer.AnyViewerVisibleChanged += (_, open) => UseDarkCaptionButtons(open);
         IsVisibleChanged += OnFirstVisibleStartTutorial;
+        IsVisibleChanged += OnVisibleChangedTrimMemory;
 
         _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
         _viewModel.Library.ScreenshotShortcutChanged += (_, _) => RegisterScreenshotHotkey();
     }
 
+
+    private static readonly ResourceDictionary DarkColors = new() { Source = new Uri("pack://application:,,,/Themes/Dark.xaml") };
+
+    /// <summary>O visualizador de prints é sempre escuro: nos temas claros os botões da janela (fundo e ícones claros/escuros do tema) sumiriam em cima dele, então enquanto ele está aberto eles usam as cores do tema escuro.</summary>
+    private void UseDarkCaptionButtons(bool dark)
+    {
+        CaptionButtons.Resources.MergedDictionaries.Clear();
+        if (dark)
+            CaptionButtons.Resources.MergedDictionaries.Add(DarkColors);
+    }
+
+    // ---- Memória na bandeja ----
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr minimum, IntPtr maximum);
+
+    private readonly System.Windows.Threading.DispatcherTimer _trimTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+
+    /// <summary>
+    /// O app passa a maior parte do tempo escondido na bandeja. 5 s depois de a janela sumir, faz uma coleta de lixo e
+    /// devolve ao Windows as páginas de memória que não está usando (o Gerenciador de Tarefas passa a mostrar bem menos);
+    /// o que for preciso de novo volta sozinho, e a janela, ao reaparecer, recarrega as miniaturas visíveis.
+    /// </summary>
+    private void OnVisibleChangedTrimMemory(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        _trimTimer.Stop();
+        if (IsVisible)
+            return;
+
+        _trimTimer.Tick -= TrimMemory;
+        _trimTimer.Tick += TrimMemory;
+        _trimTimer.Start();
+    }
+
+    private void TrimMemory(object? sender, EventArgs e)
+    {
+        _trimTimer.Stop();
+        if (IsVisible)
+            return;
+
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, new IntPtr(-1), new IntPtr(-1));
+    }
 
     // ---- Tutorial de primeiro uso ----
 

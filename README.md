@@ -238,6 +238,14 @@ da sua jornada pelos jogos.
   Memórias, Calendário, bandeja e Configurações); troca de aba sozinho, setas ← → navegam e Esc
   sai. Dá pra refazer em Configurações → Tutorial. As dicas escritas antigas saíram das telas e
   viraram esses passos. Os alvos são marcados com a propriedade anexada `Tutorial.Target`.
+- ✅ **Menos memória**: com ~1500 screenshots e 55 jogos o app usava ~900 MB. As miniaturas
+  das galerias (Memórias, Calendário, página do jogo) agora só ficam na RAM enquanto estão
+  perto da área visível (uma tela de folga), e saem do cache de disco em ~2 ms quando voltam;
+  a capa do card é decodificada em 400 px (a página do jogo carrega a sua em 900 px). Resultado:
+  ~450 MB com o app aberto, e ~10-20 MB de memória em uso quando ele está na bandeja (5 s
+  depois de a janela sumir ele faz uma coleta e devolve ao Windows as páginas sem uso).
+- ✅ **Botões da janela no visualizador**: nos temas claros eles ficavam quase invisíveis sobre o
+  visualizador (sempre escuro); enquanto ele está aberto usam as cores do tema escuro.
 - ✅ **Importar horas da Steam** (Configurações → Dados): lê o `localconfig.vdf` que a
   própria Steam mantém em `userdata\<id>\config` (campo `playtime`, em minutos; sem API key
   nem internet, e com várias contas vale o maior valor). Só vem o total acumulado, sem dia
@@ -469,8 +477,9 @@ dotnet test
 dotnet publish src/Penguin.App -p:PublishProfile=SingleFile
 ```
 
-Gera `publish\Penguin.exe` (~75 MB, com o .NET embutido: roda em qualquer Windows 10/11
-x64 sem instalar nada). As DLLs nativas (WPF, SQLite) vão dentro do `.exe` e são extraídas
+Gera `publish\Penguin.exe` (~175 MB, com o .NET embutido: roda em qualquer Windows 10/11
+x64 sem instalar nada; num zip fica com ~70 MB). Sem compressão de propósito: comprimir o
+`.exe` reduz o arquivo, mas custa ~130 MB de RAM com o app aberto. As DLLs nativas (WPF, SQLite) vão dentro do `.exe` e são extraídas
 para uma pasta temporária na primeira execução, então a primeira abertura é um pouco mais
 lenta. Os dados continuam em `%LOCALAPPDATA%\Penguin`, então trocar de executável (ou de
 versão) não perde nada. O perfil está em `src/Penguin.App/Properties/PublishProfiles/SingleFile.pubxml`.

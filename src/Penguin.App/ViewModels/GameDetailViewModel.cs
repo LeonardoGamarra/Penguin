@@ -225,6 +225,25 @@ public class GameDetailViewModel : ObservableObject, IDisposable
 
     public bool HasNoHero => _heroImage is null;
 
+    private System.Windows.Media.ImageSource? _detailCover;
+
+    /// <summary>
+    /// Capa grande da página do jogo (o card da biblioteca guarda só uma versão reduzida, ver GameViewModel.CardCoverWidth).
+    /// Começa com a do card e troca pela grande quando termina de carregar; some da memória junto com a página.
+    /// </summary>
+    public System.Windows.Media.ImageSource? DetailCover => _detailCover;
+
+    private async Task LoadDetailCoverAsync()
+    {
+        var path = Game.Game.CoverImagePath;
+        var large = await Task.Run(() => GameViewModel.LoadCover(path, 900));
+        if (large is null)
+            return;
+
+        _detailCover = large;
+        RaisePropertyChanged(nameof(DetailCover));
+    }
+
     private System.Windows.Media.ImageSource? _backdropCover;
 
     /// <summary>A capa já desfocada (cacheada em disco, ver BackdropLoader), usada como fundo quando o jogo não tem hero.</summary>
@@ -470,6 +489,8 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
         _setStatus = setStatus;
         _toggleFavorite = toggleFavorite;
+        _detailCover = game.CoverImage;
+        _ = LoadDetailCoverAsync();
         _ = LoadBlurredCoverAsync();
         if (findHero is not null)
             _ = LoadBackdropAsync(findHero);

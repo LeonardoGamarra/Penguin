@@ -197,7 +197,7 @@
         </StackPanel>
 
         <!-- Botões da janela, na linha do topo (as telas reservam espaço à direita pra eles). Somem no modo imersivo. -->
-        <local:WindowButtons Grid.Column="1" Grid.Row="0" Margin="0,20,16,0" Panel.ZIndex="50">
+        <local:WindowButtons x:Name="CaptionButtons" Grid.Column="1" Grid.Row="0" Margin="0,20,16,0" Panel.ZIndex="50">
             <local:WindowButtons.Style>
                 <Style TargetType="local:WindowButtons">
                     <Style.Triggers>

@@ -577,14 +577,14 @@
                                         <Grid>
                                             <!-- Capa como Background (ImageBrush), não Image filho; ver
                                                  comentário equivalente no card da grade (LibraryView.xaml). -->
-                                            <Border CornerRadius="18" Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}">
+                                            <Border CornerRadius="18" Visibility="{Binding DetailCover, Converter={StaticResource NullToVisibility}}">
                                                 <Border.Background>
-                                                    <ImageBrush ImageSource="{Binding Game.CoverImage}" Stretch="UniformToFill"/>
+                                                    <ImageBrush ImageSource="{Binding DetailCover}" Stretch="UniformToFill"/>
                                                 </Border.Background>
                                             </Border>
                                             <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
                                                        FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="{DynamicResource Brush.Muted}"
-                                                       Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
+                                                       Visibility="{Binding DetailCover, Converter={StaticResource NullToVisibilityInverted}}"/>
                                         </Grid>
                                     </Border>
 
@@ -720,7 +720,7 @@
                                                  tiver) numa faixa escura no rodapé, cortada com
                                                  "..." se não couber inteira. -->
                                             <DataTemplate DataType="{x:Type vm:ScreenshotThumbnailViewModel}">
-                                                <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent"
+                                                <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent" app:LazyThumbnails.Track="True"
                                                       ToolTip="{Binding TakenAtFormatted}"
                                                       ContextMenuOpening="OnScreenshotContextMenuOpening" MouseLeftButtonDown="OnScreenshotThumbnailDown" MouseLeftButtonUp="OnScreenshotThumbnailClick">
                                                     <Grid.ContextMenu>
