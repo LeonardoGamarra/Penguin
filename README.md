@@ -276,6 +276,36 @@ da sua jornada pelos jogos.
 - ✅ **Detalhes de acabamento**: menus de contexto e dicas (tooltips)
   escuros e arredondados em todo o app; a biblioteca lembra a ordenação e
   o "jogos por linha" da última vez.
+- ✅ **Popups e diálogos no estilo do app**: Renomear jogo, Adicionar jogo
+  (escolhe o `.exe`, depois nome + executável com "Trocar") e Legenda são
+  popups escuros e arredondados, com Cancelar à esquerda e a ação à direita.
+  O card "Adicionar Jogo" cresce e fica azul ao passar o mouse. As
+  confirmações (remover jogo, apagar prints, resetar tempos...) trocaram o
+  `MessageBox` do Windows por um diálogo próprio (`ThemedDialog`): negativo
+  em vermelho à esquerda, positivo em verde à direita.
+- ✅ **Tags também no Calendário**: as lembranças do período ganham a mesma
+  barra de tags das Memórias (filtrar, `+ Tag`, apagar tag), Ctrl/Ctrl+Shift
+  + clique marcam prints, e clicar numa tag aplica nas marcadas. Clicar fora
+  só desfaz uma coisa por vez (modo apagar tag, depois prints marcadas); a
+  seleção de dias/meses só sai pelo Esc ou por "Limpar seleção".
+- ✅ **Janela sem a barra nativa do Windows**: cantos arredondados e os
+  botões de minimizar/maximizar/fechar desenhados no próprio app, na linha
+  do topo de cada tela (com uma barrinha separando dos botões do app).
+  Arrastar pela área livre do topo, duplo clique para maximizar, Aero Snap,
+  redimensionar pelas bordas e respeito à barra de tarefas ao maximizar.
+- ✅ **Configurações redesenhadas**: cartões em duas colunas, interruptores,
+  atalho manual como uma tecla e "Zona de perigo" separada. O cartão
+  **Dados** (exportar/importar histórico e backup automático) já está na
+  tela, mas desligado com a etiqueta "Em breve" — as funções ainda não
+  existem (ver Próximos passos).
+- ✅ **Menu da bandeja próprio**: clique direito no ícone abre um menu
+  escuro com o jogo rodando agora (e há quanto tempo), os 3 últimos jogos
+  com botão de jogar, o interruptor das screenshots automáticas, Abrir e
+  Sair; clique esquerdo abre o app.
+- ✅ **Uso de CPU parado perto de zero**: a verificação de jogos rodando
+  lista os processos uma vez por rodada (antes uma vez por jogo), e o brilho
+  da barra de status só anima enquanto ela está visível (antes continuava
+  rodando escondido depois do primeiro jogo).
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -406,10 +436,15 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-5. **Acabamento visual que falta.** Levar o visual do mockup (`docs/design`,
-   só local) pras Configurações e pras janelas "Adicionar jogo" e "Renomear
-   jogo", que ainda estão no estilo antigo; tela cheia real do Windows (F11)
-   no visualizador de prints; e, se pesar, pré-borrar o fundo da página do
+5. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
+   Calendário, por exemplo) pra deixar a interface limpa; elas voltam num
+   tutorial passo a passo que abre na primeira vez que o app é aberto
+   (biblioteca, Ctrl+clique pra marcar prints, tags, calendário, bandeja,
+   atalho de screenshot) e que dá pra refazer a qualquer momento por um
+   botão nas Configurações. As frases das dicas antigas continuam no
+   dicionário (`Loc`) e podem ser reaproveitadas.
+6. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
+   visualizador de prints; e, se pesar, pré-borrar o fundo da página do
    jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
    cacheado em bitmap, mas ainda é um efeito sobre uma área grande).
 

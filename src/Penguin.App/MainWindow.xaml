@@ -161,7 +161,7 @@
                  lançado (azul) ou rodando (verde), com um brilho deslizando
                  nela; some (Idle) no resto do tempo, sem ocupar espaço. -->
             <Border x:Name="StatusShineBar" Height="6" CornerRadius="3" ClipToBounds="True"
-                    Margin="0,0,0,4">
+                    Margin="0,0,0,4" IsVisibleChanged="OnStatusShineBarVisibleChanged">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -183,20 +183,6 @@
                      de ponta a ponta certinho em qualquer largura de janela,
                      ao contrário de animar X em pixels fixos (ficava curto
                      quando a janela era maximizada). -->
-                <Border.Triggers>
-                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                        <BeginStoryboard>
-                            <Storyboard RepeatBehavior="Forever">
-                                <DoubleAnimation Storyboard.TargetName="ShineStop0" Storyboard.TargetProperty="Offset"
-                                                 From="-0.3" To="1.3" Duration="0:0:1.6"/>
-                                <DoubleAnimation Storyboard.TargetName="ShineStop1" Storyboard.TargetProperty="Offset"
-                                                 From="-0.15" To="1.45" Duration="0:0:1.6"/>
-                                <DoubleAnimation Storyboard.TargetName="ShineStop2" Storyboard.TargetProperty="Offset"
-                                                 From="0" To="1.6" Duration="0:0:1.6"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </EventTrigger>
-                </Border.Triggers>
                 <Rectangle>
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">

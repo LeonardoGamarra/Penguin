@@ -115,6 +115,39 @@ public partial class MainWindow : Window
         handled = true;
         return IntPtr.Zero;
     }
+
+    /// <summary>
+    /// O brilho deslizando na barrinha de status só anima enquanto a barra está visível. Antes a animação
+    /// começava no Loaded (que só dispara na primeira vez que a barra aparece) e nunca parava: depois do
+    /// primeiro jogo aberto ela continuava rodando escondida e mantinha o app em ~1% de CPU parado.
+    /// </summary>
+    private void OnStatusShineBarVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var visible = e.NewValue is true;
+        AnimateShineStop(ShineStop0, visible, from: -0.3, to: 1.3);
+        AnimateShineStop(ShineStop1, visible, from: -0.15, to: 1.45);
+        AnimateShineStop(ShineStop2, visible, from: 0, to: 1.6);
+    }
+
+    private static void AnimateShineStop(System.Windows.Media.GradientStop stop, bool run, double from, double to)
+    {
+        if (!run)
+        {
+            // Animação nula remove a animação e solta o relógio.
+            stop.BeginAnimation(System.Windows.Media.GradientStop.OffsetProperty, null);
+            stop.Offset = from;
+            return;
+        }
+
+        stop.BeginAnimation(System.Windows.Media.GradientStop.OffsetProperty, new System.Windows.Media.Animation.DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = TimeSpan.FromSeconds(1.6),
+            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+        });
+    }
+
     // ---- Janela sem moldura nativa: arrastar, maximizar, cantos arredondados ----
 
     private const double TopDragStripHeight = 70;
