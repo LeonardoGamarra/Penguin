@@ -61,4 +61,7 @@ public class AppSettings
 
     /// <summary>Backup automático do banco (uma cópia por dia de uso, só as últimas ficam) -- null (nunca configurado) é tratado como ligado, o padrão do app.</summary>
     public bool? AutoBackupEnabled { get; set; }
+
+    /// <summary>Tema da interface: "Dark", "Light", "Cream" ou "System" (segue o Windows) -- null (nunca configurado) é tratado como "Dark", o visual de antes dos temas.</summary>
+    public string? Theme { get; set; }
 }

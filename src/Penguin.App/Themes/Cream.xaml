@@ -1,0 +1,50 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Tema Cream: mesmas chaves nos três arquivos (ver ThemeManager). Telas usam DynamicResource pra trocar ao vivo. -->
+    <SolidColorBrush x:Key="Brush.Bg" Color="#F7F0E3"/>
+    <SolidColorBrush x:Key="Brush.Sidebar" Color="#EFE5D2"/>
+    <SolidColorBrush x:Key="Brush.Surface" Color="#FCF8EF"/>
+    <SolidColorBrush x:Key="Brush.Surface2" Color="#F3EADA"/>
+    <SolidColorBrush x:Key="Brush.Surface3" Color="#E7DCC6"/>
+    <SolidColorBrush x:Key="Brush.Border" Color="#DCCFB4"/>
+    <SolidColorBrush x:Key="Brush.Text" Color="#2C261A"/>
+    <SolidColorBrush x:Key="Brush.Muted" Color="#7B6F58"/>
+    <SolidColorBrush x:Key="Brush.Accent" Color="#2B67D6"/>
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#242B67D6"/>
+    <SolidColorBrush x:Key="Brush.AccentText" Color="#2456B8"/>
+    <SolidColorBrush x:Key="Brush.Hover" Color="#EBE0CB"/>
+    <SolidColorBrush x:Key="Brush.HoverStrong" Color="#E0D3B8"/>
+    <SolidColorBrush x:Key="Brush.Control" Color="#F1E7D4"/>
+    <SolidColorBrush x:Key="Brush.ItemSelected" Color="#CDDCF2"/>
+    <SolidColorBrush x:Key="Brush.ScrollThumb" Color="#CDBF9F"/>
+    <SolidColorBrush x:Key="Brush.Danger" Color="#B82E35"/>
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#1FE5484D"/>
+    <SolidColorBrush x:Key="Brush.DangerSoftHover" Color="#33E5484D"/>
+    <SolidColorBrush x:Key="Brush.Success" Color="#13804A"/>
+    <SolidColorBrush x:Key="Brush.SuccessSoft" Color="#262ECC71"/>
+    <SolidColorBrush x:Key="Brush.SuccessSoftHover" Color="#402ECC71"/>
+    <SolidColorBrush x:Key="Brush.Warning" Color="#A86400"/>
+    <SolidColorBrush x:Key="Brush.Heat1" Color="#E6E8F0"/>
+    <SolidColorBrush x:Key="Brush.Heat2" Color="#C9D6EE"/>
+    <SolidColorBrush x:Key="Brush.Heat3" Color="#9DB8E6"/>
+    <SolidColorBrush x:Key="Brush.Gold" Color="#C99700"/>
+    <SolidColorBrush x:Key="Brush.GoldText" Color="#9A6A00"/>
+    <SolidColorBrush x:Key="Brush.PanelGlass" Color="#B3FCF8EF"/>
+    <SolidColorBrush x:Key="Brush.PanelBorder" Color="#14000000"/>
+    <SolidColorBrush x:Key="Brush.GlassStrong" Color="#CCFCF8EF"/>
+    <SolidColorBrush x:Key="Brush.CaptionBtn" Color="#14000000"/>
+    <SolidColorBrush x:Key="Brush.CaptionBtnHover" Color="#26000000"/>
+    <SolidColorBrush x:Key="Brush.Glass" Color="#12000000"/>
+    <SolidColorBrush x:Key="Brush.GlassHover" Color="#14000000"/>
+    <SolidColorBrush x:Key="Brush.TextOnAccent" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.TrayDot" Color="#2ECC71"/>
+    <SolidColorBrush x:Key="Brush.CoverPlaceholder" Color="#E2D5BB"/>
+    <Color x:Key="Color.Bg">#FFF7F0E3</Color>
+    <Color x:Key="Color.BgA72">#B8F7F0E3</Color>
+    <Color x:Key="Color.BgA40">#66F7F0E3</Color>
+    <Color x:Key="Color.BgA35">#59F7F0E3</Color>
+    <Color x:Key="Color.BgA92">#EBF7F0E3</Color>
+    <Color x:Key="Color.BgClear">#00F7F0E3</Color>
+    <!-- Sombra do texto sobre o fundo da página do jogo: só no escuro; nos temas claros fica transparente. -->
+    <Color x:Key="Color.TextShadow">#00000000</Color>
+</ResourceDictionary>

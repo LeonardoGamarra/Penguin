@@ -7,18 +7,18 @@
         Background="Transparent" KeyDown="OnKeyDown">
     <!-- Cartão arredondado no mesmo estilo dos outros diálogos (a janela é transparente);
          a margem dá espaço pra sombra. Arrastável pelo cartão. -->
-    <Border Margin="14" CornerRadius="20" Background="{StaticResource Brush.Surface2}"
-            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="22,18"
+    <Border Margin="14" CornerRadius="20" Background="{DynamicResource Brush.Surface2}"
+            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Padding="22,18"
             MouseLeftButtonDown="OnCardMouseDown">
         <Border.Effect>
             <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.6"/>
         </Border.Effect>
         <StackPanel>
-            <TextBlock x:Name="TitleText" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Brush.Text}"
+            <TextBlock x:Name="TitleText" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}"
                        TextWrapping="Wrap" Margin="0,0,0,10"/>
             <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="360">
                 <TextBlock x:Name="MessageText" FontSize="13" TextWrapping="Wrap" LineHeight="19"
-                           Foreground="{StaticResource Brush.Muted}"/>
+                           Foreground="{DynamicResource Brush.Muted}"/>
             </ScrollViewer>
 
             <!-- Rodapé: ação negativa (Não/Cancelar) à esquerda, positiva (Sim/OK) à direita. -->

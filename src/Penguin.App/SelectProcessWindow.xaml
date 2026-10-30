@@ -8,23 +8,23 @@
         Background="Transparent">
     <Window.Resources>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
         </Style>
 
         <!-- Campo em pílula (busca e PID). -->
         <Style x:Key="PillTextBox" TargetType="TextBox">
-            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
-            <Setter Property="CaretBrush" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="Root" Height="38" CornerRadius="19" Background="{StaticResource Brush.Bg}"
-                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                        <Border x:Name="Root" Height="38" CornerRadius="19" Background="{DynamicResource Brush.Bg}"
+                                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="16,0" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -43,7 +43,7 @@
                 <Setter.Value>
                     <Style TargetType="ListBoxItem">
                         <Setter Property="Cursor" Value="Hand"/>
-                        <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
                         <Setter Property="Margin" Value="0,0,0,2"/>
                         <Setter Property="Template">
                             <Setter.Value>
@@ -53,11 +53,11 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#303036"/>
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Hover}"/>
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}"/>
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -72,8 +72,8 @@
 
     <!-- Cartão arredondado (a janela em si é transparente, sem moldura do Windows);
          a margem dá espaço pra sombra. Arrastável pelo cabeçalho. -->
-    <Border Margin="14" CornerRadius="20" Background="{StaticResource Brush.Surface2}"
-            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="22,18">
+    <Border Margin="14" CornerRadius="20" Background="{DynamicResource Brush.Surface2}"
+            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Padding="22,18">
         <Border.Effect>
             <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.6"/>
         </Border.Effect>
@@ -102,7 +102,7 @@
             <!-- Aba Lista -->
             <StackPanel Grid.Row="1" x:Name="ListHeader">
                 <TextBlock Text="{Binding Path=[SelectProcess_Hint], Source={x:Static loc:Loc.Instance}}"
-                           Foreground="{StaticResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                           Foreground="{DynamicResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -111,12 +111,12 @@
                     <TextBox x:Name="SearchTextBox" Style="{StaticResource PillTextBox}" TextChanged="OnSearchTextChanged"/>
                     <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="38" Height="38" Margin="8,0,0,0" Click="OnRefreshClick"
                             ToolTip="{Binding Path=[SelectProcess_Refresh], Source={x:Static loc:Loc.Instance}}">
-                        <Image Source="{StaticResource Icon.Refresh}" Width="17" Height="17"/>
+                        <Image Source="{DynamicResource Icon.Refresh}" Width="17" Height="17"/>
                     </Button>
                 </Grid>
                 <TextBlock x:Name="EmptyListTextBlock"
                            Text="{Binding Path=[SelectProcess_NoneFound], Source={x:Static loc:Loc.Instance}}"
-                           Foreground="{StaticResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
+                           Foreground="{DynamicResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
             </StackPanel>
 
             <ListBox Grid.Row="2" x:Name="ProcessListBox" Style="{StaticResource ProcessListBox}"
@@ -129,7 +129,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource Brush.Surface3}" VerticalAlignment="Center">
+                            <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Brush.Surface3}" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
@@ -137,16 +137,16 @@
                                     <TextBlock Text="{Binding ProcessName}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     <Border Background="#2646D38B" CornerRadius="9" Padding="8,1,8,2" Margin="8,0,0,0" VerticalAlignment="Center"
                                             Visibility="{Binding LikelyVisibility}">
-                                        <TextBlock Text="{Binding Path=[SelectProcess_Likely], Source={x:Static loc:Loc.Instance}}" FontSize="10" FontWeight="Bold" Foreground="#7EE2A8"/>
+                                        <TextBlock Text="{Binding Path=[SelectProcess_Likely], Source={x:Static loc:Loc.Instance}}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Brush.Success}"/>
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Text="{Binding DisplayPath}" FontSize="11" Foreground="{StaticResource Brush.Muted}" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="{Binding DisplayPath}" FontSize="11" Foreground="{DynamicResource Brush.Muted}" TextTrimming="CharacterEllipsis"
                                            ToolTip="{Binding DisplayPath}"/>
-                                <TextBlock Text="{Binding Process.WindowTitle}" FontSize="11" Foreground="{StaticResource Brush.Muted}" Opacity="0.7" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="{Binding Process.WindowTitle}" FontSize="11" Foreground="{DynamicResource Brush.Muted}" Opacity="0.7" TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding WindowTitleVisibility}"/>
                             </StackPanel>
-                            <Border Grid.Column="2" Background="{StaticResource Brush.Surface3}" CornerRadius="10" Padding="9,2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding PidText}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                            <Border Grid.Column="2" Background="{DynamicResource Brush.Surface3}" CornerRadius="10" Padding="9,2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PidText}" FontSize="11" Foreground="{DynamicResource Brush.Muted}"/>
                             </Border>
                         </Grid>
                     </DataTemplate>
@@ -157,7 +157,7 @@
                  tem), então não aparece na lista mesmo sendo o certo. Ver RunningProcessLister.TryGetByPid. -->
             <StackPanel Grid.Row="1" Grid.RowSpan="2" x:Name="PidPanel" Visibility="Collapsed">
                 <TextBlock Text="{Binding Path=[SelectProcess_PidHint], Source={x:Static loc:Loc.Instance}}"
-                           Foreground="{StaticResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                           Foreground="{DynamicResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -173,7 +173,7 @@
             <Grid Grid.Row="3" Margin="0,14,0,0">
                 <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Click="OnCancelClick"
                         Content="{Binding Path=[SelectProcess_Cancel], Source={x:Static loc:Loc.Instance}}"/>
-                <TextBlock x:Name="CountTextBlock" FontSize="11" Foreground="{StaticResource Brush.Muted}"
+                <TextBlock x:Name="CountTextBlock" FontSize="11" Foreground="{DynamicResource Brush.Muted}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <Button x:Name="SelectButton" Style="{StaticResource PillButton}" HorizontalAlignment="Right" Click="OnSelectClick"
                         Content="{Binding Path=[SelectProcess_Select], Source={x:Static loc:Loc.Instance}}"/>

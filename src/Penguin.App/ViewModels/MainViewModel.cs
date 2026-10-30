@@ -835,6 +835,7 @@ public class MainViewModel : ObservableObject
         if (previousColumns is { } columns)
             _selectedGamesPerRow = GamesPerRowOptions.First(o => o.Columns == columns);
 
+        BuildThemeOptions();
         var previousCaptureMode = _selectedScreenshotCaptureMode?.Mode;
         ScreenshotCaptureModeOptions = new[]
         {
@@ -1257,6 +1258,48 @@ public class MainViewModel : ObservableObject
     /// campanhas ou screenshots. Irreversível -- a confirmação com o
     /// usuário é responsabilidade da UI (code-behind), antes de chamar
     /// este método.
+
+    // ---- Tema (escuro / claro / creme / seguir o Windows) ----
+
+    private IReadOnlyList<ThemeOption> _themeOptions = null!;
+    public IReadOnlyList<ThemeOption> ThemeOptions
+    {
+        get => _themeOptions;
+        private set => SetField(ref _themeOptions, value);
+    }
+
+    private ThemeOption _selectedThemeOption = null!;
+    /// <summary>Aplica o tema na hora (ver ThemeManager) e guarda a escolha.</summary>
+    public ThemeOption SelectedThemeOption
+    {
+        get => _selectedThemeOption;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedThemeOption, value))
+                return;
+
+            SetField(ref _selectedThemeOption, value);
+            ThemeManager.Apply(value.Theme);
+
+            var settings = _settingsStore.Load();
+            settings.Theme = value.Theme.ToString();
+            _settingsStore.Save(settings);
+        }
+    }
+
+    private void BuildThemeOptions()
+    {
+        var previous = _selectedThemeOption?.Theme ?? ThemeManager.Selected;
+        ThemeOptions = new[]
+        {
+            new ThemeOption(Loc.Instance["Theme_Dark"], AppTheme.Dark),
+            new ThemeOption(Loc.Instance["Theme_Light"], AppTheme.Light),
+            new ThemeOption(Loc.Instance["Theme_Cream"], AppTheme.Cream),
+            new ThemeOption(Loc.Instance["Theme_System"], AppTheme.System),
+        };
+        _selectedThemeOption = ThemeOptions.First(o => o.Theme == previous);
+        RaisePropertyChanged(nameof(SelectedThemeOption));
+    }
 
     // ---- Exportar/importar histórico e backup automático ----
 

@@ -15,24 +15,24 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Control}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource Brush.Control}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
             <Setter Property="Padding" Value="6,4"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#444"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
         </Style>
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
         </Style>
 
         <!-- Card de um jogo: capa (ou placeholder), overlay com gradiente
@@ -42,7 +42,7 @@
                     Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                     Height="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Ratio}, ConverterParameter=1.5}"
                     Margin="8" CornerRadius="14"
-                    Background="#1A1A1A" RenderTransformOrigin="0.5,0.5"
+                    Background="{DynamicResource Brush.Surface}" RenderTransformOrigin="0.5,0.5"
                     Cursor="Hand"
                     ToolTip="{Binding Name}">
                 <Border.RenderTransform>
@@ -121,9 +121,9 @@
                     <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
                            Visibility="{Binding CoverImage, Converter={StaticResource NullToVisibility}}"/>
 
-                    <Border Background="#2A2A2E" Visibility="{Binding CoverImage, Converter={StaticResource NullToVisibilityInverted}}">
+                    <Border Background="{DynamicResource Brush.CoverPlaceholder}" Visibility="{Binding CoverImage, Converter={StaticResource NullToVisibilityInverted}}">
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center"
-                                   VerticalAlignment="Center" Margin="10" FontWeight="Bold" Foreground="#DDDDDD"/>
+                                   VerticalAlignment="Center" Margin="10" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}"/>
                     </Border>
 
                     <Border x:Name="HoverOverlay" VerticalAlignment="Bottom" Height="64" Opacity="0">
@@ -182,12 +182,12 @@
                                         <ControlTemplate TargetType="Button">
                                             <Border CornerRadius="14" Background="#99000000">
                                                 <Path x:Name="Star" Data="{StaticResource Geo.Star}" Width="15" Height="15" Stretch="Uniform"
-                                                      Stroke="{StaticResource Brush.Star}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                                      Stroke="{DynamicResource Brush.Star}" StrokeThickness="1.6" StrokeLineJoin="Round"
                                                       Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                    <Setter TargetName="Star" Property="Fill" Value="{StaticResource Brush.Star}"/>
+                                                    <Setter TargetName="Star" Property="Fill" Value="{DynamicResource Brush.Star}"/>
                                                 </DataTrigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -240,27 +240,33 @@
                 <Grid.RenderTransform>
                     <ScaleTransform x:Name="AddScale" ScaleX="1" ScaleY="1"/>
                 </Grid.RenderTransform>
-                <Rectangle RadiusX="14" RadiusY="14" StrokeThickness="2" StrokeDashArray="4 3" SnapsToDevicePixels="False">
-                    <Rectangle.Stroke>
-                        <SolidColorBrush x:Name="AddStroke" Color="#444444"/>
-                    </Rectangle.Stroke>
-                    <Rectangle.Fill>
-                        <SolidColorBrush x:Name="AddFill" Color="#003B82F6"/>
-                    </Rectangle.Fill>
-                </Rectangle>
+                <!-- Duas camadas pra o hover funcionar nos dois temas: a de baixo (borda/círculo na cor do tema)
+                     fica sempre; a de cima (azul) aparece por opacidade. -->
+                <Rectangle RadiusX="14" RadiusY="14" StrokeThickness="2" StrokeDashArray="4 3" Stroke="{DynamicResource Brush.Border}" Fill="Transparent"/>
+                <Rectangle x:Name="AddHover" Opacity="0" RadiusX="14" RadiusY="14" StrokeThickness="2" StrokeDashArray="4 3"
+                           Stroke="{DynamicResource Brush.Accent}" Fill="{DynamicResource Brush.AccentSoft}"/>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <Border Width="44" Height="44" CornerRadius="22" RenderTransformOrigin="0.5,0.5">
-                        <Border.Background>
-                            <SolidColorBrush x:Name="AddPlusBg" Color="#323237"/>
-                        </Border.Background>
-                        <Border.RenderTransform>
+                    <Grid Width="44" Height="44" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
                             <RotateTransform x:Name="AddPlusRot" Angle="0"/>
-                        </Border.RenderTransform>
-                        <Path Data="M12,5 L12,19 M5,12 L19,12" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              Width="22" Height="22" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                        </Grid.RenderTransform>
+                        <Ellipse Fill="{DynamicResource Brush.Surface3}"/>
+                        <Ellipse x:Name="AddPlusHover" Opacity="0" Fill="{DynamicResource Brush.Accent}"/>
+                        <Path Data="M12,5 L12,19 M5,12 L19,12" Stroke="{DynamicResource Brush.Text}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="22" Height="22" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Opacity, ElementName=AddPlusHover}" Value="1">
+                                            <Setter Property="Stroke" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Grid>
                     <TextBlock Text="{Binding Path=[Library_AddGameCard], Source={x:Static loc:Loc.Instance}}" HorizontalAlignment="Center"
-                               Foreground="#CCCCCC" Margin="0,8,0,0" FontSize="12"/>
+                               Foreground="{DynamicResource Brush.Muted}" Margin="0,8,0,0" FontSize="12"/>
                 </StackPanel>
                 <Grid.Triggers>
                     <EventTrigger RoutedEvent="Grid.MouseEnter">
@@ -268,9 +274,8 @@
                             <Storyboard>
                                 <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleX" To="1.06" Duration="0:0:0.12"/>
                                 <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleY" To="1.06" Duration="0:0:0.12"/>
-                                <ColorAnimation Storyboard.TargetName="AddStroke" Storyboard.TargetProperty="Color" To="#3B82F6" Duration="0:0:0.12"/>
-                                <ColorAnimation Storyboard.TargetName="AddFill" Storyboard.TargetProperty="Color" To="#143B82F6" Duration="0:0:0.12"/>
-                                <ColorAnimation Storyboard.TargetName="AddPlusBg" Storyboard.TargetProperty="Color" To="#3B82F6" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddHover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddPlusHover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
                                 <DoubleAnimation Storyboard.TargetName="AddPlusRot" Storyboard.TargetProperty="Angle" To="90" Duration="0:0:0.2"/>
                             </Storyboard>
                         </BeginStoryboard>
@@ -280,9 +285,8 @@
                             <Storyboard>
                                 <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/>
                                 <DoubleAnimation Storyboard.TargetName="AddScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/>
-                                <ColorAnimation Storyboard.TargetName="AddStroke" Storyboard.TargetProperty="Color" To="#444444" Duration="0:0:0.12"/>
-                                <ColorAnimation Storyboard.TargetName="AddFill" Storyboard.TargetProperty="Color" To="#003B82F6" Duration="0:0:0.12"/>
-                                <ColorAnimation Storyboard.TargetName="AddPlusBg" Storyboard.TargetProperty="Color" To="#323237" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddHover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="AddPlusHover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
                                 <DoubleAnimation Storyboard.TargetName="AddPlusRot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.2"/>
                             </Storyboard>
                         </BeginStoryboard>
@@ -312,9 +316,9 @@
                 <Grid Grid.Column="1" Margin="10,0,0,0">
                     <Button x:Name="FilterButton" Style="{StaticResource IconButton}" Click="OnFilterButtonClick"
                             ToolTip="{Binding Path=[Library_FiltersTooltip], Source={x:Static loc:Loc.Instance}}">
-                        <Image Source="{StaticResource Icon.Filter}" Width="20" Height="20"/>
+                        <Image Source="{DynamicResource Icon.Filter}" Width="20" Height="20"/>
                     </Button>
-                    <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource Brush.Accent}"
+                    <Border Width="18" Height="18" CornerRadius="9" Background="{DynamicResource Brush.Accent}"
                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0" IsHitTestVisible="False"
                             Visibility="{Binding HasActiveFilters, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding ActiveFilterCount}" Foreground="White" FontSize="10" FontWeight="Bold"
@@ -325,7 +329,7 @@
                            HorizontalOffset="-298" VerticalOffset="8" StaysOpen="False" AllowsTransparency="True"
                            Closed="OnFilterPopupClosed">
                         <Border Width="340" Margin="12" Padding="16" CornerRadius="18"
-                                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
                             </Border.Effect>
@@ -333,12 +337,12 @@
                                  máxima, pra o popup nunca passar da janela/tela mesmo com mais filtros. -->
                             <DockPanel>
                                 <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                                    <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" VerticalAlignment="Top"/>
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" VerticalAlignment="Top"/>
                                     <DockPanel Margin="0,12,0,0">
                                         <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}"
                                                 Content="{Binding Path=[Filter_ClearAll], Source={x:Static loc:Loc.Instance}}"
                                                 Command="{Binding ClearFiltersCommand}"/>
-                                        <TextBlock Text="{Binding ActiveFilterSummary}" Foreground="{StaticResource Brush.Muted}"
+                                        <TextBlock Text="{Binding ActiveFilterSummary}" Foreground="{DynamicResource Brush.Muted}"
                                                    FontSize="12" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Grid>
@@ -346,7 +350,7 @@
                             <StackPanel Margin="0,0,6,0">
                                 <StackPanel.Resources>
                                     <Style x:Key="FilterSectionTitle" TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}"/>
                                         <Setter Property="FontSize" Value="11"/>
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Setter Property="Margin" Value="0,14,0,8"/>
@@ -418,7 +422,7 @@
                 <Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="10,0,0,0"
                         Command="{Binding RefreshLibraryCommand}"
                         ToolTip="{Binding Path=[Library_RefreshTooltip], Source={x:Static loc:Loc.Instance}}">
-                    <Image Source="{StaticResource Icon.Refresh}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5">
+                    <Image Source="{DynamicResource Icon.Refresh}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5">
                         <Image.RenderTransform>
                             <RotateTransform Angle="0"/>
                         </Image.RenderTransform>
@@ -490,17 +494,17 @@
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="ToggleButton">
-                                                    <Border x:Name="Bd" CornerRadius="21" Background="#80000000"
-                                                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                                        <TextBlock Text="⋯" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Brush.Text}"
+                                                    <Border x:Name="Bd" CornerRadius="21" Background="{DynamicResource Brush.GlassStrong}"
+                                                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                                                        <TextBlock Text="⋯" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-6,0,0"/>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#5A5A62"/>
+                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Muted}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsChecked" Value="True">
-                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -517,13 +521,13 @@
                                             <Popup x:Name="DetailStatusPopup" PlacementTarget="{Binding ElementName=DetailStatusButton}" HorizontalOffset="-272"
                                                    Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
                                                 <Border Width="290" Margin="12" Padding="8" CornerRadius="16"
-                                                        Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                                        Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
                                                     <Border.Effect>
                                                         <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
                                                     </Border.Effect>
                                                     <StackPanel>
                                                     <TextBlock Text="{Binding Path=[Detail_OptStatus], Source={x:Static loc:Loc.Instance}}" FontSize="11" FontWeight="SemiBold"
-                                                               Foreground="{StaticResource Brush.Muted}" Margin="10,4,0,6"/>
+                                                               Foreground="{DynamicResource Brush.Muted}" Margin="10,4,0,6"/>
                                                     <ListBox Style="{StaticResource ChipListBox}" Margin="6,0,0,0" ItemsSource="{Binding StatusOptions}"
                                                              SelectedItem="{Binding SelectedStatus}" SelectionChanged="OnDetailStatusSelectionChanged">
                                                         <ListBox.ItemTemplate>
@@ -535,7 +539,7 @@
                                                             </DataTemplate>
                                                         </ListBox.ItemTemplate>
                                                     </ListBox>
-                                                        <Rectangle Height="1" Fill="{StaticResource Brush.Border}" Margin="6,8,6,6"/>
+                                                        <Rectangle Height="1" Fill="{DynamicResource Brush.Border}" Margin="6,8,6,6"/>
                                                         <!-- Interruptores: cada um grava na hora (o setter dispara a ação do jogo). -->
                                                         <StackPanel Margin="10,0,10,2">
                                                             <CheckBox Style="{StaticResource SwitchCheckBox}" IsChecked="{Binding IsFavorite, Mode=TwoWay}"
@@ -547,7 +551,7 @@
                                                             <CheckBox Style="{StaticResource SwitchCheckBox}" IsChecked="{Binding AutoScreenshotsOn, Mode=TwoWay}"
                                                                       Content="{Binding Path=[Detail_OptAutoScreenshots], Source={x:Static loc:Loc.Instance}}"/>
                                                             <TextBlock Text="{Binding AutoScreenshotStatusText}" FontSize="11" TextWrapping="Wrap"
-                                                                       Foreground="{StaticResource Brush.Muted}" Margin="0,0,0,4"/>
+                                                                       Foreground="{DynamicResource Brush.Muted}" Margin="0,0,0,4"/>
                                                         </StackPanel>
                                                     </StackPanel>
                                                 </Border>
@@ -565,7 +569,7 @@
                                     </Grid.ColumnDefinitions>
 
                                     <Border Width="320" Height="480" CornerRadius="18"
-                                            Background="#1A1A1A" VerticalAlignment="Top">
+                                            Background="{DynamicResource Brush.CoverPlaceholder}" VerticalAlignment="Top">
                                         <Border.Effect>
                                             <DropShadowEffect BlurRadius="34" ShadowDepth="10" Opacity="0.55"/>
                                         </Border.Effect>
@@ -578,15 +582,15 @@
                                                 </Border.Background>
                                             </Border>
                                             <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
-                                                       FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="#AAAAAA"
+                                                       FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="{DynamicResource Brush.Muted}"
                                                        Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
                                         </Grid>
                                     </Border>
 
                                     <StackPanel Grid.Column="1" Margin="28,0,28,0">
                                         <TextBlock Text="{Binding Game.Name}" FontSize="38" FontWeight="Bold"
-                                                    TextWrapping="Wrap" Foreground="White">
-                                            <TextBlock.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
+                                                    TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}">
+                                            <TextBlock.Effect><DropShadowEffect Color="{DynamicResource Color.TextShadow}" BlurRadius="10" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
                                         </TextBlock>
                                         <!-- Status: etiqueta clicável logo abaixo do título (abre o mesmo popup de opções); sem status, não aparece (o status se define no popup do botão "⋯"). -->
                                         <ToggleButton HorizontalAlignment="Left" Margin="0,12,0,0" FontSize="12"
@@ -594,7 +598,7 @@
                                                       IsChecked="{Binding IsOpen, ElementName=DetailStatusPopup, Mode=TwoWay}">
                                             <ToggleButton.Style>
                                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource PillToggleButton}">
-                                                    <Setter Property="Background" Value="#80000000"/>
+                                                    <Setter Property="Background" Value="{DynamicResource Brush.GlassStrong}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsOpen, ElementName=DetailStatusPopup}" Value="True">
                                                             <Setter Property="IsHitTestVisible" Value="False"/>
@@ -608,19 +612,19 @@
                                             </StackPanel>
                                         </ToggleButton>
                                         <TextBlock Text="{Binding PlatformLabel}"
-                                                    FontSize="17" Margin="0,14,0,0" Foreground="#DDDDDD">
-                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
+                                                    FontSize="17" Margin="0,14,0,0" Foreground="{DynamicResource Brush.Text}">
+                                            <TextBlock.Effect><DropShadowEffect Color="{DynamicResource Color.TextShadow}" BlurRadius="8" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
                                         </TextBlock>
                                         <TextBlock Text="{Binding PlaytimeLabel}"
-                                                    FontSize="17" Margin="0,6,0,0" Foreground="#DDDDDD">
-                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
+                                                    FontSize="17" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Text}">
+                                            <TextBlock.Effect><DropShadowEffect Color="{DynamicResource Color.TextShadow}" BlurRadius="8" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
                                         </TextBlock>
 
 
                                         <!-- Aviso vem ANTES do botão que ele descreve ("clique abaixo
                                              pra jogar de novo" só faz sentido apontando pra baixo). -->
                                         <TextBlock Text="{Binding Path=[Detail_UninstalledNotice], Source={x:Static loc:Loc.Instance}}"
-                                                   Foreground="#E0A030" FontSize="12" TextWrapping="Wrap" Margin="0,26,0,0" MaxWidth="280"
+                                                   Foreground="{DynamicResource Brush.Warning}" FontSize="12" TextWrapping="Wrap" Margin="0,26,0,0" MaxWidth="280"
                                                    Visibility="{Binding Game.IsUninstalled, Converter={StaticResource BoolToVisibility}}"/>
 
                                         <!-- Remover de verdade (apaga tudo) só fica acessível pelo
@@ -644,9 +648,11 @@
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource GlassPillButton}">
                                                     <Setter Property="Background" Value="#3B82F6"/>
+                                                    <Setter Property="Foreground" Value="White"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsCampaignCompleted}" Value="True">
-                                                            <Setter Property="Background" Value="#24FFFFFF"/>
+                                                            <Setter Property="Background" Value="{DynamicResource Brush.Glass}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -655,39 +661,39 @@
 
                                         <StackPanel Margin="0,14,0,0" Visibility="{Binding HasCampaignDates, Converter={StaticResource BoolToVisibility}}">
                                             <TextBlock Text="{Binding CampaignStartedAtLabel}"
-                                                       FontSize="13" Foreground="#AAAAAA"/>
-                                            <TextBlock Text="{Binding CampaignEndedAtLabel}" FontSize="13" Foreground="#AAAAAA" Margin="0,4,0,0"
+                                                       FontSize="13" Foreground="{DynamicResource Brush.Muted}"/>
+                                            <TextBlock Text="{Binding CampaignEndedAtLabel}" FontSize="13" Foreground="{DynamicResource Brush.Muted}" Margin="0,4,0,0"
                                                        Visibility="{Binding IsCampaignCompleted, Converter={StaticResource BoolToVisibility}}"/>
-                                            <TextBlock Text="{Binding CampaignPlaytimeLabel}" FontSize="13" Foreground="#AAAAAA" Margin="0,4,0,0"
+                                            <TextBlock Text="{Binding CampaignPlaytimeLabel}" FontSize="13" Foreground="{DynamicResource Brush.Muted}" Margin="0,4,0,0"
                                                        Visibility="{Binding IsCampaignCompleted, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
 
                                             <StackPanel Margin="0,18,0,0" MaxWidth="280" Visibility="{Binding Game.AutoScreenshotStaleWarning, Converter={StaticResource BoolToVisibility}}">
                                                 <TextBlock Text="{Binding Path=[Detail_AutoScreenshotStaleWarning], Source={x:Static loc:Loc.Instance}}"
-                                                           FontSize="12" TextWrapping="Wrap" Foreground="#E0A030"/>
+                                                           FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}"/>
                                                 <Button Content="{Binding Path=[Detail_AutoScreenshotStaleWarningDismiss], Source={x:Static loc:Loc.Instance}}"
                                                         Command="{Binding DismissAutoScreenshotStaleWarningCommand}"
-                                                        Background="Transparent" Foreground="#3B82F6" FontSize="12" Padding="0"
+                                                        Background="Transparent" Foreground="{DynamicResource Brush.Accent}" FontSize="12" Padding="0"
                                                         BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </StackPanel>
 
                                     <!-- Painel escuro translúcido atrás da descrição: texto longo sobre o hero é o que mais sofre. -->
                                     <Border Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="20,16"
-                                            CornerRadius="16" Background="#8C131315" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                            CornerRadius="16" Background="{DynamicResource Brush.PanelGlass}" BorderBrush="{DynamicResource Brush.PanelBorder}" BorderThickness="1">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                            <TextBlock Text="{Binding Path=[Detail_Description], Source={x:Static loc:Loc.Instance}}" FontSize="22" FontWeight="Bold" Foreground="#AAAAAA" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Path=[Detail_Description], Source={x:Static loc:Loc.Instance}}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource Brush.Muted}" VerticalAlignment="Center"/>
                                             <Button Content="{Binding Path=[Detail_RefreshDescription], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshDescriptionCommand}"
-                                                    Background="Transparent" Foreground="#3B82F6" FontSize="13" Padding="0"
+                                                    Background="Transparent" Foreground="{DynamicResource Brush.Accent}" FontSize="13" Padding="0"
                                                     BorderThickness="0" Cursor="Hand" Margin="14,0,0,0" VerticalAlignment="Center"
                                                     Visibility="{Binding IsRefreshingDescription, Converter={StaticResource InverseBoolToVisibility}}"/>
-                                            <TextBlock Text="{Binding Path=[Detail_RefreshingDescription], Source={x:Static loc:Loc.Instance}}" Foreground="#999999" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center"
+                                            <TextBlock Text="{Binding Path=[Detail_RefreshingDescription], Source={x:Static loc:Loc.Instance}}" Foreground="{DynamicResource Brush.Muted}" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center"
                                                        Visibility="{Binding IsRefreshingDescription, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Description}" FontSize="16" TextWrapping="Wrap" TextAlignment="Justify" Foreground="#EEEEEE" LineHeight="26"
+                                        <TextBlock Text="{Binding Description}" FontSize="16" TextWrapping="Wrap" TextAlignment="Justify" Foreground="{DynamicResource Brush.Text}" LineHeight="26"
                                                    Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}"/>
-                                        <TextBlock Text="{Binding Path=[Detail_NoDescription], Source={x:Static loc:Loc.Instance}}" FontSize="14" Foreground="#777777" FontStyle="Italic"
+                                        <TextBlock Text="{Binding Path=[Detail_NoDescription], Source={x:Static loc:Loc.Instance}}" FontSize="14" Foreground="{DynamicResource Brush.Muted}" FontStyle="Italic"
                                                    Visibility="{Binding HasDescription, Converter={StaticResource InverseBoolToVisibility}}"/>
                                     </StackPanel>
                                     </Border>
@@ -696,7 +702,7 @@
                                 <!-- Fileira de screenshots (miniaturas lado a lado, centralizadas) -->
                                 <StackPanel Margin="0,48,0,24" HorizontalAlignment="Left"
                                             Visibility="{Binding HasScreenshots, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="{Binding Path=[Detail_Screenshots], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Foreground="#AAAAAA"
+                                    <TextBlock Text="{Binding Path=[Detail_Screenshots], Source={x:Static loc:Loc.Instance}}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Brush.Muted}"
                                                 HorizontalAlignment="Left" Margin="0,0,0,12"/>
                                     <ItemsControl ItemsSource="{Binding Screenshots}">
                                         <ItemsControl.ItemsPanel>
@@ -730,7 +736,7 @@
                                                         </ContextMenu>
                                                     </Grid.ContextMenu>
 
-                                                    <Border CornerRadius="14" Background="{StaticResource Brush.Surface}">
+                                                    <Border CornerRadius="14" Background="{DynamicResource Brush.Surface}">
                                                         <Border CornerRadius="14">
                                                             <Border.Background>
                                                                 <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>
@@ -755,7 +761,7 @@
                                                     </StackPanel>
 
                                                     <Border x:Name="Ring" CornerRadius="14" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
-                                                    <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{StaticResource Brush.Accent}"
+                                                    <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{DynamicResource Brush.Accent}"
                                                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Visibility="Collapsed" IsHitTestVisible="False">
                                                         <TextBlock Text="✓" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -765,7 +771,7 @@
                                                         <Setter TargetName="Ring" Property="BorderBrush" Value="#80FFFFFF"/>
                                                     </Trigger>
                                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
                                                         <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>

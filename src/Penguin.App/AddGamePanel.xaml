@@ -3,34 +3,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
              Width="340">
-    <Border Margin="12" Padding="16,14" CornerRadius="18" Background="{StaticResource Brush.Surface2}"
-            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+    <Border Margin="12" Padding="16,14" CornerRadius="18" Background="{DynamicResource Brush.Surface2}"
+            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.55"/>
         </Border.Effect>
         <StackPanel>
             <TextBlock Text="{Binding Path=[AddGame_NameLabel], Source={x:Static loc:Loc.Instance}}"
-                       Foreground="{StaticResource Brush.Muted}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                       Foreground="{DynamicResource Brush.Muted}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
 
-            <Border CornerRadius="12" Background="{StaticResource Brush.Bg}" BorderThickness="1" Padding="12,8">
+            <Border CornerRadius="12" Background="{DynamicResource Brush.Bg}" BorderThickness="1" Padding="12,8">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
                         <Style.Triggers>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
                 <TextBox x:Name="NameTextBox" MaxLength="120"
                          Background="Transparent" BorderThickness="0" Padding="0"
-                         Foreground="{StaticResource Brush.Text}" CaretBrush="{StaticResource Brush.Text}"
+                         Foreground="{DynamicResource Brush.Text}" CaretBrush="{DynamicResource Brush.Text}"
                          PreviewKeyDown="OnKeyDown" TextChanged="OnTextChanged"/>
             </Border>
 
             <!-- Executável escolhido: ícone com a inicial, nome do arquivo, caminho e "Trocar". -->
-            <Border CornerRadius="12" Background="{StaticResource Brush.Bg}" BorderBrush="{StaticResource Brush.Border}"
+            <Border CornerRadius="12" Background="{DynamicResource Brush.Bg}" BorderBrush="{DynamicResource Brush.Border}"
                     BorderThickness="1" Padding="10,8" Margin="0,10,0,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -38,13 +38,13 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="30" Height="30" CornerRadius="9" Background="{StaticResource Brush.Surface3}">
-                        <TextBlock x:Name="InitialText" FontWeight="ExtraBold" FontSize="12" Foreground="{StaticResource Brush.Text}"
+                    <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource Brush.Surface3}">
+                        <TextBlock x:Name="InitialText" FontWeight="ExtraBold" FontSize="12" Foreground="{DynamicResource Brush.Text}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="ExeNameText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.Text}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="ExePathText" FontSize="11" Foreground="{StaticResource Brush.Muted}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="ExeNameText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="ExePathText" FontSize="11" Foreground="{DynamicResource Brush.Muted}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <Button Grid.Column="2" Style="{StaticResource PillButton}" Click="OnChangeClick" VerticalAlignment="Center"
                             Content="{Binding Path=[AddGame_Change], Source={x:Static loc:Loc.Instance}}"/>

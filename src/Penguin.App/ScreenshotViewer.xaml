@@ -12,11 +12,16 @@
          Modo imersivo (tecla F / duplo clique): a print ocupa a janela inteira e todos os controles
          ficam numa camada (Chrome) que só aparece quando o mouse se mexe. -->
     <UserControl.Resources>
+        <ResourceDictionary>
+        <!-- O visualizador é sempre escuro (fica sobre a própria print): redefine as cores do tema aqui dentro, então ele não muda com o tema do app. -->
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Themes/Dark.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <app:NullToVisibilityConverter x:Key="NullToVisibility"/>
 
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
         </Style>
 
         <!-- Pílula de vidro das informações (jogo, data, resolução). -->
@@ -49,13 +54,14 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Opacity" Value="1"/>
-                                <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid x:Name="Root" Background="#F2101012" ClipToBounds="True" MouseMove="OnRootMouseMove">
@@ -126,11 +132,11 @@
             <!-- Setas -->
             <Button x:Name="PrevButton" Style="{StaticResource GlassRoundButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,100"
                     Command="{Binding ViewerPreviousCommand}" IsEnabled="{Binding CanViewerGoPrevious}">
-                <Image Source="{StaticResource Icon.ChevronLeft}" Width="20" Height="20"/>
+                <Image Source="{DynamicResource Icon.ChevronLeft}" Width="20" Height="20"/>
             </Button>
             <Button x:Name="NextButton" Style="{StaticResource GlassRoundButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,100"
                     Command="{Binding ViewerNextCommand}" IsEnabled="{Binding CanViewerGoNext}">
-                <Image Source="{StaticResource Icon.ChevronRight}" Width="20" Height="20"/>
+                <Image Source="{DynamicResource Icon.ChevronRight}" Width="20" Height="20"/>
             </Button>
 
             <!-- Base: legenda (clique pra editar), tags + jogo/data/resolução, faixa de miniaturas. -->
@@ -145,7 +151,7 @@
                             </TextBlock.Effect>
                         </TextBlock>
                         <TextBlock Text="{Binding Path=[ScreenshotViewer_AddCaption], Source={x:Static loc:Loc.Instance}}" FontSize="13"
-                                   Foreground="{StaticResource Brush.Muted}" HorizontalAlignment="Center">
+                                   Foreground="{DynamicResource Brush.Muted}" HorizontalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Visible"/>
@@ -160,11 +166,11 @@
                     </StackPanel>
 
                     <Border x:Name="CaptionEditor" Visibility="Collapsed" HorizontalAlignment="Center" Width="520" CornerRadius="16"
-                            Background="#CC000000" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1" Padding="14,7">
+                            Background="#CC000000" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1" Padding="14,7">
                         <TextBox x:Name="CaptionTextBox" TextWrapping="Wrap" AcceptsReturn="False" MaxLength="200" MaxHeight="90"
                                  VerticalScrollBarVisibility="Auto" TextAlignment="Center" FontSize="14"
                                  Background="Transparent" BorderThickness="0" Padding="0"
-                                 Foreground="{StaticResource Brush.Text}" CaretBrush="{StaticResource Brush.Text}"
+                                 Foreground="{DynamicResource Brush.Text}" CaretBrush="{DynamicResource Brush.Text}"
                                  PreviewKeyDown="OnCaptionKeyDown" LostKeyboardFocus="OnCaptionLostFocus"/>
                     </Border>
                 </Grid>
@@ -181,13 +187,13 @@
                         <TextBlock Text="{Binding ViewerGameName}" FontSize="12" FontWeight="SemiBold"/>
                     </Border>
                     <Border Style="{StaticResource InfoPill}">
-                        <TextBlock Text="{Binding ViewerCurrent.TakenAtFormatted}" FontSize="12" Foreground="#CFCFD6"/>
+                        <TextBlock Text="{Binding ViewerCurrent.TakenAtFormatted}" FontSize="12" Foreground="{DynamicResource Brush.Text}"/>
                     </Border>
                     <Border Style="{StaticResource InfoPill}">
                         <Border.Visibility>
                             <Binding Path="ViewerCurrent.Resolution" Converter="{StaticResource NullToVisibility}"/>
                         </Border.Visibility>
-                        <TextBlock Text="{Binding ViewerCurrent.Resolution}" FontSize="12" Foreground="#CFCFD6"/>
+                        <TextBlock Text="{Binding ViewerCurrent.Resolution}" FontSize="12" Foreground="{DynamicResource Brush.Text}"/>
                     </Border>
                 </WrapPanel>
 
