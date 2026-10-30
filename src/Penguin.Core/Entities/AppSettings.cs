@@ -5,6 +5,12 @@ public class AppSettings
 {
     public string? SteamGridDbApiKey { get; set; }
 
+    /// <summary>Última ordenação escolhida na biblioteca (nome do LibrarySortOption) -- null cai no padrão (nome A-Z).</summary>
+    public string? LibrarySort { get; set; }
+
+    /// <summary>Último "jogos por linha" escolhido na biblioteca -- null (ou valor que não existe mais) cai no padrão, 6.</summary>
+    public int? GamesPerRow { get; set; }
+
     /// <summary>Últimas cores livres (hex "#RRGGBB") escolhidas ao criar tags, mais recente primeiro, no máximo 3 -- reaparecem na paleta de nova tag.</summary>
     public List<string>? RecentCustomTagColors { get; set; }
 

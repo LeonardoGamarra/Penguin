@@ -45,6 +45,77 @@
             </StackPanel>
         </StackPanel>
 
+        <!-- Fundo da página do jogo: a capa muito borrada e escurecida atrás de TODO o
+             conteúdo (menos a barra lateral). Só aparece na Biblioteca com a página de
+             detalhes aberta. CacheMode: o blur é calculado uma vez, não a cada rolagem. -->
+        <Grid Grid.Column="1" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsLibraryTabActive}" Value="True"/>
+                                <Condition Binding="{Binding Library.IsShowingDetail}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <!-- Sem hero: a capa muito borrada, preenchendo tudo. -->
+            <Border Margin="-80" Opacity="0.6" CacheMode="BitmapCache"
+                    Visibility="{Binding Library.SelectedGameDetail.HasNoHero, Converter={StaticResource BoolToVisibility}}">
+                <Border.OpacityMask>
+                    <RadialGradientBrush Center="0.4,0.25" RadiusX="1.1" RadiusY="1.1">
+                        <GradientStop Color="#FF000000" Offset="0"/>
+                        <GradientStop Color="#33000000" Offset="1"/>
+                    </RadialGradientBrush>
+                </Border.OpacityMask>
+                <Border.Background>
+                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.Game.CoverImage}" Stretch="UniformToFill"/>
+                </Border.Background>
+                <Border.Effect>
+                    <BlurEffect Radius="45" KernelType="Gaussian"/>
+                </Border.Effect>
+            </Border>
+            <!-- Com hero: o banner INTEIRO na largura da área (sem recorte/zoom), colado no
+                 topo e se dissolvendo no fundo escuro mais abaixo, como na Steam. -->
+            <Image Source="{Binding Library.SelectedGameDetail.HeroImage}" Stretch="Uniform" VerticalAlignment="Top" Opacity="{Binding Library.SelectedGameDetail.HeroOpacity}" RenderTransformOrigin="0.5,0"
+                   Visibility="{Binding Library.SelectedGameDetail.HasHero, Converter={StaticResource BoolToVisibility}}">
+                <Image.RenderTransform>
+                    <ScaleTransform ScaleX="1.04" ScaleY="1.04"/>
+                </Image.RenderTransform>
+                <Image.Effect>
+                    <BlurEffect Radius="{Binding Library.SelectedGameDetail.HeroBlur}" KernelType="Gaussian"/>
+                </Image.Effect>
+                <Image.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#FF000000" Offset="0.45"/>
+                        <GradientStop Color="#00000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Image.OpacityMask>
+            </Image>
+            <!-- Degradê lateral: escuro onde ficam capa e título (esquerda), a arte livre à direita. -->
+            <Border Visibility="{Binding Library.SelectedGameDetail.HasHero, Converter={StaticResource BoolToVisibility}}">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#B8131315" Offset="0"/>
+                        <GradientStop Color="#66131315" Offset="0.45"/>
+                        <GradientStop Color="#00131315" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Border>
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#59131315" Offset="0"/>
+                        <GradientStop Color="#EB131315" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+        </Grid>
+
         <!-- Conteúdo: as duas views ficam sobrepostas no mesmo Grid, só uma
              visível por vez; a Visibility usa RelativeSource pra ancorar
              no DataContext da Window (ShellViewModel), já que cada view

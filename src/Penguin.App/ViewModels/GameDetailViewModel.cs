@@ -169,6 +169,93 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     /// _gamePropertyChangedHandler sempre que Game.IsUninstalled muda por
     /// fora (ver MainViewModel.ToggleUninstalled).
     /// </summary>
+    private System.Windows.Media.ImageSource? _heroImage;
+
+    /// <summary>
+    /// Hero (banner largo da SteamGridDB/Steam) do fundo da página, quando já
+    /// chegou; sem ele, o fundo usa a capa borrada. É buscado em segundo plano ao abrir a página
+    /// (cacheado em disco) e troca o fundo quando fica pronto.
+    /// </summary>
+    public System.Windows.Media.ImageSource? HeroImage => _heroImage;
+    public bool HasHero => _heroImage is not null;
+
+    private double _heroOpacity = 0.9;
+
+    /// <summary>
+    /// Opacidade do hero, calculada da claridade média da imagem (ver MeasureBrightness):
+    /// banner escuro fica forte (0.9), banner claro é escurecido (até 0.4) pra o texto por
+    /// cima continuar legível. O fundo da janela é escuro, então menos opacidade = mais escuro.
+    /// </summary>
+    public double HeroOpacity => _heroOpacity;
+
+    private double _heroBlur;
+
+    /// <summary>Raio do desfoque do hero, proporcional ao detalhe da imagem (0 = liso, fica nítido; 10 = muito detalhado, vira só atmosfera) -- é o detalhe, mais que a claridade, que atrapalha a leitura do texto por cima.</summary>
+    public double HeroBlur => _heroBlur;
+    public bool HasNoHero => _heroImage is null;
+
+    private async Task LoadBackdropAsync(Func<Game, Task<string?>> findHero)
+    {
+        var path = await findHero(Game.Game);
+        if (path is null || !File.Exists(path))
+            return;
+
+        try
+        {
+            // Largura suficiente pra tela cheia sem decodificar o original gigante.
+            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = new Uri(path, UriKind.Absolute);
+            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = 1920;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            var analysis = HeroAnalysis.Measure(bitmap);
+            _heroOpacity = Math.Clamp(0.9 - (analysis.Brightness - 0.32) * 1.1, 0.4, 0.9);
+            _heroBlur = Math.Clamp((analysis.Detail - 0.018) * 250, 0, 10);
+            _heroImage = bitmap;
+            RaisePropertyChanged(nameof(HeroOpacity));
+            RaisePropertyChanged(nameof(HeroBlur));
+            RaisePropertyChanged(nameof(HeroImage));
+            RaisePropertyChanged(nameof(HasHero));
+            RaisePropertyChanged(nameof(HasNoHero));
+        }
+        catch (Exception)
+        {
+            // Arquivo corrompido: fica com a capa de fundo.
+        }
+    }
+
+    private readonly Action _toggleFavorite;
+    private readonly Action _toggleHidden;
+    private readonly Action _toggleUninstalled;
+
+    // Interruptores do popup de opções: o getter lê o jogo, o setter só dispara a ação
+    // (que muda o jogo e avisa de volta pelo PropertyChanged do GameViewModel).
+    public bool IsFavorite
+    {
+        get => Game.IsFavorite;
+        set { if (value != Game.IsFavorite) _toggleFavorite(); }
+    }
+
+    public bool IsHidden
+    {
+        get => Game.IsHidden;
+        set { if (value != Game.IsHidden) _toggleHidden(); }
+    }
+
+    public bool IsUninstalled
+    {
+        get => Game.IsUninstalled;
+        set { if (value != Game.IsUninstalled) _toggleUninstalled(); }
+    }
+
+    public bool AutoScreenshotsOn
+    {
+        get => Game.AutoScreenshotEnabled;
+        set { if (value != Game.AutoScreenshotEnabled) ToggleAutoScreenshot(); }
+    }
+
     public string ToggleUninstalledButtonText => Loc.Instance[Game.IsUninstalled
         ? "Detail_DeactivateUninstalledMode"
         : "Detail_ActivateUninstalledMode"];
@@ -279,6 +366,9 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         TagCatalog tagCatalog,
         Action launch,
         Action toggleUninstalled,
+        Action toggleFavorite,
+        Func<Game, Task<string?>>? findHero,
+        Action toggleHidden,
         Action<GameStatus> setStatus,
         Action back)
     {
@@ -291,6 +381,14 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", game.TotalPlaytimeFormatted);
         _gamePropertyChangedHandler = (_, e) =>
         {
+            switch (e.PropertyName)
+            {
+                case nameof(GameViewModel.IsFavorite): RaisePropertyChanged(nameof(IsFavorite)); break;
+                case nameof(GameViewModel.IsHidden): RaisePropertyChanged(nameof(IsHidden)); break;
+                case nameof(GameViewModel.IsUninstalled): RaisePropertyChanged(nameof(IsUninstalled)); break;
+                case nameof(GameViewModel.AutoScreenshotEnabled): RaisePropertyChanged(nameof(AutoScreenshotsOn)); break;
+            }
+
             if (e.PropertyName == nameof(GameViewModel.TotalPlaytimeFormatted))
                 PlaytimeLabel = Loc.Instance.Format("Detail_PlaytimeFormat", Game.TotalPlaytimeFormatted);
             else if (e.PropertyName is nameof(GameViewModel.AutoScreenshotEnabled) or nameof(GameViewModel.AutoScreenshotDisabledReason) or nameof(GameViewModel.AutoScreenshotStaleWarning))
@@ -340,6 +438,11 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         LaunchCommand = new RelayCommand(launch);
         ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
         _setStatus = setStatus;
+        _toggleFavorite = toggleFavorite;
+        if (findHero is not null)
+            _ = LoadBackdropAsync(findHero);
+        _toggleHidden = toggleHidden;
+        _toggleUninstalled = toggleUninstalled;
         _statusOptions = GameStatusDisplay.BuildOptions();
         BackCommand = new RelayCommand(back);
         RefreshDescriptionCommand = new RelayCommand(() => _ = FetchAndSaveDescriptionAsync());

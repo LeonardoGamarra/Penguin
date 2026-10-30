@@ -101,10 +101,19 @@ public partial class MemoriesView : UserControl
     /// com pelo menos uma selecionada apaga todas de uma vez, mesmo que
     /// espalhadas entre jogos diferentes (ver OnMemoriesViewKeyDown).
     /// </summary>
+    private object? _pressedThumbnail;
+
+    /// <summary>Só o clique que começou na miniatura vale (ver LibraryView.OnScreenshotThumbnailDown).</summary>
+    private void OnThumbnailDown(object sender, MouseButtonEventArgs e) => _pressedThumbnail = ((FrameworkElement)sender).DataContext;
+
     private void OnThumbnailClick(object sender, MouseButtonEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
             return;
+
+        if (!ReferenceEquals(_pressedThumbnail, screenshot))
+            return;
+        _pressedThumbnail = null;
 
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
             ViewModel.SelectRange(screenshot);

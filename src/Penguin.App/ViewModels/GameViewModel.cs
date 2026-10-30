@@ -87,6 +87,13 @@ public class GameViewModel : ObservableObject
     public bool IsManual => Game.Platform == CorePlatform.Manual;
     public bool IsHidden => Game.IsHidden;
 
+    /// <summary>Notifica IsHidden/ToggleHiddenMenuText depois que a ocultação muda por fora (a página do jogo guarda este mesmo objeto, enquanto a biblioteca recarrega instâncias novas).</summary>
+    public void RefreshHiddenState()
+    {
+        RaisePropertyChanged(nameof(IsHidden));
+        RaisePropertyChanged(nameof(ToggleHiddenMenuText));
+    }
+
     /// <summary>Texto do item de menu que alterna a ocultação — muda de sentido conforme o estado atual.</summary>
     public string ToggleHiddenMenuText => Loc.Instance[IsHidden ? "Game_ShowInLibrary" : "Game_HideFromLibrary"];
 

@@ -344,6 +344,40 @@
             </Setter>
         </Style>
 
+        <!-- Botão grande em pílula da página do jogo: o Background vem de quem usa
+             (vidro translúcido por padrão); o hover clareia por cima. Play/Campanha
+             trocam só Background/Foreground. -->
+        <Style x:Key="GlassPillButton" TargetType="Button">
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Width" Value="280"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" Padding="0,11"
+                                    CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Border x:Name="Hover" Background="#1AFFFFFF" Opacity="0" IsHitTestVisible="False"
+                                    CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource HalfRadius}}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Pílula de ação destrutiva (Apagar): vermelho suave. -->
         <Style x:Key="DangerPillButton" TargetType="Button">
             <Setter Property="Foreground" Value="#FF9A9D"/>
