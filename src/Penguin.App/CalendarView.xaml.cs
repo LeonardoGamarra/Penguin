@@ -146,9 +146,14 @@ public partial class CalendarView : UserControl
         if (DataContext is not CalendarViewModel viewModel)
             return;
 
-        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-            viewModel.SetMemoryCaption(screenshot, dialog.Caption);
+        CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => viewModel.SetMemoryCaption(screenshot, caption));
+    }
+
+    /// <summary>Legenda editada no próprio visualizador: persiste e atualiza a miniatura.</summary>
+    private void OnViewerCaptionCommitted(object? sender, string? caption)
+    {
+        if (DataContext is CalendarViewModel { SelectedMemory: { } screenshot } viewModel)
+            viewModel.SetMemoryCaption(screenshot, caption);
     }
 
 

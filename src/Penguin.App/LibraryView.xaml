@@ -5,6 +5,7 @@
              xmlns:vm="clr-namespace:Penguin.App.ViewModels"
              xmlns:core="clr-namespace:Penguin.Core.Entities;assembly=Penguin.Core"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
+             xmlns:local="clr-namespace:Penguin.App"
              KeyDown="OnLibraryViewKeyDown">
     <UserControl.Resources>
         <app:NullToVisibilityConverter x:Key="NullToVisibility"/>
@@ -434,7 +435,7 @@
                          vira o ScreenshotThumbnailViewModel); é assim que
                          elas alcançam de volta os comandos do visualizador,
                          que pertencem a este GameDetailViewModel. -->
-                    <Grid x:Name="GameDetailRoot" ClipToBounds="True">
+                    <Grid x:Name="GameDetailRoot">
                     <DockPanel>
                         <!-- Topo: Voltar à esquerda; à direita, o botão redondo "⋯" que abre o
                              popup de opções (status, favorito, oculto, desinstalado, screenshots
@@ -740,37 +741,9 @@
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- Visualizador em tela cheia das screenshots deste jogo;
-                         mesma UI da galeria de Memórias (ver MemoriesView). -->
-                    <Grid Background="#DD000000" Visibility="{Binding IsScreenshotViewerOpen, Converter={StaticResource BoolToVisibility}}">
-                        <Image Source="{Binding SelectedScreenshot.FullImage}" Stretch="Uniform" Margin="60,60,60,90"/>
-
-                        <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
-                                Background="#2D2D30" Command="{Binding CloseScreenshotViewerCommand}"/>
-
-                        <Button Content="🗑" FontSize="16" Width="40" Height="40" Padding="0"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16,64,16,0"
-                                ToolTip="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}"
-                                Background="#2D2D30" Click="OnScreenshotViewerDeleteClick"/>
-
-                        <Button Content="◀" FontSize="20" Width="48" Height="48" Padding="0"
-                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"
-                                Background="#2D2D30" Command="{Binding PreviousScreenshotCommand}" IsEnabled="{Binding CanGoToPreviousScreenshot}"/>
-                        <Button Content="▶" FontSize="20" Width="48" Height="48" Padding="0"
-                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
-                                Background="#2D2D30" Command="{Binding NextScreenshotCommand}" IsEnabled="{Binding CanGoToNextScreenshot}"/>
-
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="80,0,80,24">
-                            <TextBlock Text="{Binding SelectedScreenshot.Caption}" Foreground="White" FontSize="16"
-                                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
-                                       Visibility="{Binding SelectedScreenshot.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding SelectedScreenshot.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15"/>
-                                <TextBlock Text="{Binding SelectedScreenshot.Resolution, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#AAAAAA" FontSize="15"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Grid>
+                    <!-- Visualizador em tela cheia (controle compartilhado, ver ScreenshotViewer). -->
+                    <local:ScreenshotViewer Margin="-16,-16,-16,-4" Visibility="{Binding IsScreenshotViewerOpen, Converter={StaticResource BoolToVisibility}}"
+                                            DeleteRequested="OnViewerDeleteRequested" CaptionCommitted="OnViewerCaptionCommitted"/>
                     </Grid>
                 </DataTemplate>
             </ContentControl.ContentTemplate>

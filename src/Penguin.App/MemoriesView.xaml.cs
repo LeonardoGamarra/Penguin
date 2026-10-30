@@ -52,9 +52,7 @@ public partial class MemoriesView : UserControl
         if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
             return;
 
-        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-            ViewModel.SetCaption(screenshot, dialog.Caption);
+        CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => ViewModel.SetCaption(screenshot, caption));
     }
 
 
@@ -81,6 +79,19 @@ public partial class MemoriesView : UserControl
     {
         if (ViewModel.SelectedScreenshot is { } screenshot)
             DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    private void OnViewerDeleteRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.SelectedScreenshot is { } screenshot)
+            DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    /// <summary>Legenda editada no próprio visualizador: persiste e atualiza a miniatura.</summary>
+    private void OnViewerCaptionCommitted(object? sender, string? caption)
+    {
+        if (ViewModel.SelectedScreenshot is { } screenshot)
+            ViewModel.SetCaption(screenshot, caption);
     }
 
     private void DeleteScreenshotWithConfirmation(MemoryScreenshotViewModel screenshot)

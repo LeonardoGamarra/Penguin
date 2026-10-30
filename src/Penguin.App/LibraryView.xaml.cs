@@ -150,7 +150,7 @@ public partial class LibraryView : UserControl
             return;
 
         var owner = Window.GetWindow(this);
-        var dialog = new SelectProcessWindow { Owner = owner };
+        var dialog = new SelectProcessWindow(gameViewModel.Name) { Owner = owner };
 
         if (dialog.ShowDialog() != true)
             return;
@@ -337,9 +337,7 @@ public partial class LibraryView : UserControl
         if (ViewModel.SelectedGameDetail is not { } detail)
             return;
 
-        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-            detail.SetScreenshotCaption(screenshot, dialog.Caption);
+        CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => detail.SetScreenshotCaption(screenshot, caption));
     }
 
     /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>
@@ -366,6 +364,19 @@ public partial class LibraryView : UserControl
     {
         if (ViewModel.SelectedGameDetail?.SelectedScreenshot is { } screenshot)
             DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    private void OnViewerDeleteRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.SelectedGameDetail?.SelectedScreenshot is { } screenshot)
+            DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    /// <summary>Legenda editada no próprio visualizador: persiste e atualiza a miniatura.</summary>
+    private void OnViewerCaptionCommitted(object? sender, string? caption)
+    {
+        if (ViewModel.SelectedGameDetail is { SelectedScreenshot: { } screenshot } detail)
+            detail.SetScreenshotCaption(screenshot, caption);
     }
 
     private void DeleteScreenshotWithConfirmation(ScreenshotThumbnailViewModel screenshot)

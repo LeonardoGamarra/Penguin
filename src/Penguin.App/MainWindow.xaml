@@ -13,12 +13,12 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200"/>
+            <ColumnDefinition x:Name="SidebarColumn" Width="200"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="36"/>
+            <RowDefinition x:Name="FooterRow" Height="36"/>
         </Grid.RowDefinitions>
 
         <!-- Barra lateral -->

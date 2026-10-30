@@ -54,6 +54,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     private readonly System.ComponentModel.PropertyChangedEventHandler _gamePropertyChangedHandler;
 
     private readonly TagCatalog _tagCatalog;
+    public TagCatalog TagCatalog => _tagCatalog;
 
     /// <summary>Guardado pra cancelar a inscrição em Dispose() -- o TagCatalog vive o app inteiro, esta página não.</summary>
     private readonly EventHandler _tagsChangedHandler;
@@ -102,8 +103,42 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             RaisePropertyChanged(nameof(IsScreenshotViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPreviousScreenshot));
             RaisePropertyChanged(nameof(CanGoToNextScreenshot));
+            RaisePropertyChanged(nameof(ViewerCurrent));
+            RaisePropertyChanged(nameof(ViewerCounterText));
+            RaisePropertyChanged(nameof(CanViewerGoPrevious));
+            RaisePropertyChanged(nameof(CanViewerGoNext));
         }
     }
+
+    // ---- Contrato do ScreenshotViewer (controle compartilhado por Memórias, Calendário e página do jogo) ----
+    public System.Collections.IEnumerable ViewerItems => Screenshots;
+
+    /// <summary>A foto aberta; o setter existe pra faixa de miniaturas (clicar numa miniatura troca a foto).</summary>
+    public object? ViewerCurrent
+    {
+        get => SelectedScreenshot;
+        set
+        {
+            if (value is ScreenshotThumbnailViewModel thumbnail)
+                SelectedScreenshot = thumbnail;
+        }
+    }
+
+    public string ViewerGameName => Game.Name;
+    public string ViewerCounterText
+    {
+        get
+        {
+            var index = SelectedScreenshot is null ? -1 : IndexOfScreenshot(SelectedScreenshot);
+            return index < 0 ? string.Empty : $"{index + 1} / {Screenshots.Count}";
+        }
+    }
+
+    public RelayCommand ViewerCloseCommand => CloseScreenshotViewerCommand;
+    public RelayCommand ViewerPreviousCommand => PreviousScreenshotCommand;
+    public RelayCommand ViewerNextCommand => NextScreenshotCommand;
+    public bool CanViewerGoPrevious => CanGoToPreviousScreenshot;
+    public bool CanViewerGoNext => CanGoToNextScreenshot;
 
     /// <summary>Quais screenshots um clique direito atinge: todas as marcadas (Ctrl+clique) se a clicada faz parte da seleção; senão só a clicada.</summary>
     public IReadOnlyList<Guid> GetTagTargets(ScreenshotThumbnailViewModel clicked)

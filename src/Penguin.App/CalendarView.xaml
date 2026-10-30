@@ -4,6 +4,7 @@
              xmlns:app="clr-namespace:Penguin.App.Infrastructure"
              xmlns:vm="clr-namespace:Penguin.App.ViewModels"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
+             xmlns:local="clr-namespace:Penguin.App"
              Focusable="True" KeyDown="OnCalendarKeyDown">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
@@ -557,40 +558,8 @@
         </StackPanel>
     </ScrollViewer>
 
-    <!-- Visualizador em tela cheia das screenshots de "Lembranças do(s)
-         dia(s)/mês(es)": mesma UI da galeria de Memórias (MemoriesView). -->
-    <Grid Background="#DD000000" Visibility="{Binding IsMemoryViewerOpen, Converter={StaticResource BoolToVisibility}}">
-        <Image Source="{Binding SelectedMemory.FullImage}" Stretch="Uniform" Margin="60,60,60,110"/>
-
-        <Button Content="✕" FontSize="18" Width="40" Height="40" Padding="0"
-                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"
-                Background="#2D2D30" Command="{Binding CloseMemoryViewerCommand}"/>
-
-        <Button Content="◀" FontSize="20" Width="48" Height="48" Padding="0"
-                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"
-                Background="#2D2D30" Command="{Binding PreviousMemoryCommand}" IsEnabled="{Binding CanGoToPreviousMemory}"/>
-        <Button Content="▶" FontSize="20" Width="48" Height="48" Padding="0"
-                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
-                Background="#2D2D30" Command="{Binding NextMemoryCommand}" IsEnabled="{Binding CanGoToNextMemory}"/>
-
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="80,0,80,24">
-            <TextBlock Text="{Binding SelectedMemory.Caption}" Foreground="White" FontSize="16"
-                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
-                       Visibility="{Binding SelectedMemory.HasCaption, Converter={StaticResource BoolToVisibility}}"/>
-            <ItemsControl ItemsSource="{Binding SelectedMemory.Tags}" ItemTemplate="{StaticResource TagChipTemplate}"
-                          HorizontalAlignment="Center" Margin="0,0,0,6">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <TextBlock Text="{Binding SelectedMemory.GameName}" FontWeight="Bold" Foreground="White" FontSize="15"/>
-                <TextBlock Text="{Binding SelectedMemory.TakenAtFormatted}" Foreground="#AAAAAA" FontSize="15" Margin="10,0,0,0"/>
-                <TextBlock Text="{Binding SelectedMemory.Resolution, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#AAAAAA" FontSize="15"/>
-            </WrapPanel>
-        </StackPanel>
-    </Grid>
+    <!-- Visualizador em tela cheia (controle compartilhado, ver ScreenshotViewer); aqui não apaga. -->
+    <local:ScreenshotViewer CanDelete="False" Visibility="{Binding IsMemoryViewerOpen, Converter={StaticResource BoolToVisibility}}"
+                            CaptionCommitted="OnViewerCaptionCommitted"/>
     </Grid>
 </UserControl>
