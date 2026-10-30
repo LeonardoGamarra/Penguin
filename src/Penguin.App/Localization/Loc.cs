@@ -114,6 +114,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_Tip2"] = "• Clique do meio (botão do scroll) num jogo já inicia ele direto, sem abrir a página de detalhes.",
         ["Settings_Tip3"] = "• Clique direito num jogo abre um menu rápido (jogar, screenshots, remover).",
         ["Settings_Tip4"] = "• O card \"Adicionar Jogo\" no final da biblioteca cadastra um jogo que não está em nenhuma das plataformas suportadas.",
+        ["Settings_DangerZone"] = "Zona de perigo",
+        ["Settings_Data"] = "Dados",
+        ["Settings_DataDesc"] = "Leve seu histórico para outra máquina e mantenha cópias de segurança.",
+        ["Settings_ExportHistory"] = "Exportar histórico",
+        ["Settings_ImportHistory"] = "Importar histórico",
+        ["Settings_AutoBackup"] = "Backup automático (últimas 5 cópias)",
+        ["Settings_ComingSoon"] = "Em breve",
 
         // Biblioteca
         ["Library_SearchPlaceholder"] = "Buscar...",
@@ -458,6 +465,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["Settings_Tip2"] = "• Middle-clicking (scroll button) a game launches it right away, without opening the details page.",
         ["Settings_Tip3"] = "• Right-clicking a game opens a quick menu (play, screenshots, remove).",
         ["Settings_Tip4"] = "• The \"Add Game\" card at the end of the library registers a game that isn't on any of the supported platforms.",
+        ["Settings_DangerZone"] = "Danger zone",
+        ["Settings_Data"] = "Data",
+        ["Settings_DataDesc"] = "Take your history to another machine and keep backup copies.",
+        ["Settings_ExportHistory"] = "Export history",
+        ["Settings_ImportHistory"] = "Import history",
+        ["Settings_AutoBackup"] = "Automatic backup (last 5 copies)",
+        ["Settings_ComingSoon"] = "Coming soon",
 
         // Library
         ["Library_SearchPlaceholder"] = "Search...",

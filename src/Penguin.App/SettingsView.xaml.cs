@@ -16,6 +16,13 @@ public partial class SettingsView : UserControl
         InitializeComponent();
     }
 
+    /// <summary>Ao voltar pra aba, a página começa do topo (senão podia reaparecer rolada, escondendo o título).</summary>
+    private void OnPageVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+            PageScroll.ScrollToTop();
+    }
+
     private void OnSteamGridDbLinkClick(object sender, RequestNavigateEventArgs e)
     {
         Process.Start(new ProcessStartInfo { FileName = e.Uri.AbsoluteUri, UseShellExecute = true });
