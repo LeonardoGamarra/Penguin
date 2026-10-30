@@ -47,6 +47,7 @@ public partial class ScreenshotViewer : UserControl
             if (_editingCaption)
                 EndCaptionEdit(commit: false);
 
+            SetFullscreen(false);
             SetImmersive(false);
         }
     }
@@ -59,9 +60,13 @@ public partial class ScreenshotViewer : UserControl
         switch (e.Key)
         {
             case Key.Escape:
-                // Esc sai do modo imersivo primeiro; de novo, fecha o visualizador.
-                if (_immersive) SetImmersive(false);
+                // Esc sai da tela cheia (e do imersivo) primeiro; de novo, fecha o visualizador.
+                if (_fullscreen) { SetFullscreen(false); SetImmersive(false); }
+                else if (_immersive) SetImmersive(false);
                 else Execute("ViewerCloseCommand");
+                break;
+            case Key.F11:
+                ToggleFullscreen();
                 break;
             case Key.Left:
             case Key.A:
@@ -111,6 +116,34 @@ public partial class ScreenshotViewer : UserControl
     // ---- Modo imersivo: a print ocupa a janela; os controles só aparecem ao mexer o mouse ----
 
     private bool _immersive;
+    private bool _fullscreen;
+
+    /// <summary>Tela cheia de verdade (F11 e o botão do topo): imersivo + a janela cobrindo o monitor inteiro; de novo, volta.</summary>
+    private void ToggleFullscreen()
+    {
+        if (_fullscreen)
+        {
+            SetFullscreen(false);
+            SetImmersive(false);
+        }
+        else
+        {
+            SetImmersive(true);
+            SetFullscreen(true);
+        }
+    }
+
+    private void OnFullscreenClick(object sender, RoutedEventArgs e) => ToggleFullscreen();
+
+    private void SetFullscreen(bool on)
+    {
+        if (_fullscreen == on)
+            return;
+
+        _fullscreen = on;
+        if (Window.GetWindow(this)?.DataContext is ViewModels.ShellViewModel shell)
+            shell.IsViewerFullscreen = on;
+    }
     private readonly System.Windows.Threading.DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _timerWired;
 
@@ -126,6 +159,8 @@ public partial class ScreenshotViewer : UserControl
             shell.IsViewerImmersive = on;
 
         MainImage.Margin = on ? new Thickness(0) : new Thickness(96, 76, 96, 196);
+        // Sem os botões da janela (somem no imersivo), a barra do topo usa a largura toda: os botões vão pra ponta.
+        TopBar.Margin = on ? new Thickness(18, 16, 18, 0) : new Thickness(18, 16, 151, 0);
         TopScrim.Visibility = BottomScrim.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
         if (!_timerWired)

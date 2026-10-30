@@ -75,8 +75,8 @@
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
-            <!-- Sem hero: a capa muito borrada, preenchendo tudo. -->
-            <Border Margin="-80" Opacity="0.6" CacheMode="BitmapCache"
+            <!-- Sem hero: a capa muito borrada, preenchendo tudo. A capa já vem desfocada do cache (ver BackdropLoader): sem BlurEffect ao vivo. -->
+            <Border Margin="-80" Opacity="0.6"
                     Visibility="{Binding Library.SelectedGameDetail.HasNoHero, Converter={StaticResource BoolToVisibility}}">
                 <Border.OpacityMask>
                     <RadialGradientBrush Center="0.4,0.25" RadiusX="1.1" RadiusY="1.1">
@@ -85,11 +85,8 @@
                     </RadialGradientBrush>
                 </Border.OpacityMask>
                 <Border.Background>
-                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.Game.CoverImage}" Stretch="UniformToFill"/>
+                    <ImageBrush ImageSource="{Binding Library.SelectedGameDetail.BackdropCover}" Stretch="UniformToFill"/>
                 </Border.Background>
-                <Border.Effect>
-                    <BlurEffect Radius="45" KernelType="Gaussian"/>
-                </Border.Effect>
             </Border>
             <!-- Com hero: o banner INTEIRO na largura da área (sem recorte/zoom), colado no
                  topo e se dissolvendo no fundo escuro mais abaixo, como na Steam. -->
@@ -98,9 +95,6 @@
                 <Image.RenderTransform>
                     <ScaleTransform ScaleX="1.04" ScaleY="1.04"/>
                 </Image.RenderTransform>
-                <Image.Effect>
-                    <BlurEffect Radius="{Binding Library.SelectedGameDetail.HeroBlur}" KernelType="Gaussian"/>
-                </Image.Effect>
                 <Image.OpacityMask>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#FF000000" Offset="0.45"/>

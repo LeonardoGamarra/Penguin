@@ -363,7 +363,15 @@ public class MainViewModel : ObservableObject
     }
 
     /// <summary>Lida direto do assembly (Penguin.App.csproj &lt;Version&gt;) -- exibida no rodapé das Configurações, nunca precisa ser mantida em sincronia manualmente em dois lugares.</summary>
-    public string AppVersionDisplay => $"Penguin v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
+    /// <summary>"Penguin v0.3": a versão sem o ".0" final (0.3.0 aparece como 0.3; 0.3.1 continua 0.3.1).</summary>
+    public string AppVersionDisplay
+    {
+        get
+        {
+            var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            return $"Penguin v{(version is null ? "?" : version.Build > 0 ? version.ToString(3) : version.ToString(2))}";
+        }
+    }
 
     private StatusBarState _statusBarState = StatusBarState.Idle;
 

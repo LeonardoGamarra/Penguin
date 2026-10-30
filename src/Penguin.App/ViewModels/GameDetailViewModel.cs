@@ -223,11 +223,19 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     /// </summary>
     public double HeroOpacity => _heroOpacity;
 
-    private double _heroBlur;
-
-    /// <summary>Raio do desfoque do hero, proporcional ao detalhe da imagem (0 = liso, fica nítido; 10 = muito detalhado, vira só atmosfera) -- é o detalhe, mais que a claridade, que atrapalha a leitura do texto por cima.</summary>
-    public double HeroBlur => _heroBlur;
     public bool HasNoHero => _heroImage is null;
+
+    private System.Windows.Media.ImageSource? _backdropCover;
+
+    /// <summary>A capa já desfocada (cacheada em disco, ver BackdropLoader), usada como fundo quando o jogo não tem hero.</summary>
+    public System.Windows.Media.ImageSource? BackdropCover => _backdropCover;
+
+    private async Task LoadBlurredCoverAsync()
+    {
+        var cover = await Task.Run(() => BackdropLoader.LoadBlurredCover(Game.Game.CoverImagePath));
+        _backdropCover = cover;
+        RaisePropertyChanged(nameof(BackdropCover));
+    }
 
     private async Task LoadBackdropAsync(Func<Game, Task<string?>> findHero)
     {
@@ -235,30 +243,17 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         if (path is null || !File.Exists(path))
             return;
 
-        try
-        {
-            // Largura suficiente pra tela cheia sem decodificar o original gigante.
-            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-            bitmap.BeginInit();
-            bitmap.UriSource = new Uri(path, UriKind.Absolute);
-            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 1920;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            var analysis = HeroAnalysis.Measure(bitmap);
-            _heroOpacity = Math.Clamp(0.9 - (analysis.Brightness - 0.32) * 1.1, 0.4, 0.9);
-            _heroBlur = Math.Clamp((analysis.Detail - 0.018) * 250, 0, 10);
-            _heroImage = bitmap;
-            RaisePropertyChanged(nameof(HeroOpacity));
-            RaisePropertyChanged(nameof(HeroBlur));
-            RaisePropertyChanged(nameof(HeroImage));
-            RaisePropertyChanged(nameof(HasHero));
-            RaisePropertyChanged(nameof(HasNoHero));
-        }
-        catch (Exception)
-        {
-            // Arquivo corrompido: fica com a capa de fundo.
-        }
+        // Decodificar, analisar e desfocar (só na primeira vez; depois vem do cache) sai da thread da interface.
+        var hero = await Task.Run(() => BackdropLoader.LoadHero(path));
+        if (hero is null)
+            return; // Arquivo corrompido: fica com a capa de fundo.
+
+        _heroOpacity = hero.Opacity;
+        _heroImage = hero.Image;
+        RaisePropertyChanged(nameof(HeroOpacity));
+        RaisePropertyChanged(nameof(HeroImage));
+        RaisePropertyChanged(nameof(HasHero));
+        RaisePropertyChanged(nameof(HasNoHero));
     }
 
     private readonly Action _toggleFavorite;
@@ -475,6 +470,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
         ToggleUninstalledCommand = new RelayCommand(toggleUninstalled);
         _setStatus = setStatus;
         _toggleFavorite = toggleFavorite;
+        _ = LoadBlurredCoverAsync();
         if (findHero is not null)
             _ = LoadBackdropAsync(findHero);
         _toggleHidden = toggleHidden;

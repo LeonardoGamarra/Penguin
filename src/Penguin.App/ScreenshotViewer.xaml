@@ -98,11 +98,11 @@
             </Border>
 
             <!-- Topo: contador à esquerda; tags, abrir por fora e apagar à direita; Voltar à esquerda. -->
-            <Grid VerticalAlignment="Top" Margin="18,16,151,0">
+            <Grid x:Name="TopBar" VerticalAlignment="Top" Margin="18,16,151,0">
                 <!-- Voltar (sair do visualizador) à esquerda, como na página do jogo: o "X" que havia aqui se
                      confundia com o Fechar da janela, que fica logo ao lado. Esc também sai. -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <Button Style="{StaticResource GlassPillButton}" Background="#8C000000" Width="96" Height="40" Command="{Binding ViewerCloseCommand}"
+                    <Button Style="{StaticResource OutlinePillButton}" Background="#8C000000" Width="96" Height="40" Command="{Binding ViewerCloseCommand}"
                             Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}"/>
                     <Border Style="{StaticResource InfoPill}" VerticalAlignment="Center" Padding="10,2" Margin="10,0,0,0" CornerRadius="12">
                         <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
@@ -140,6 +140,12 @@
                     <Button x:Name="DeleteButton" Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Click="OnDeleteClick"
                             ToolTip="{Binding Path=[Screenshot_Delete], Source={x:Static loc:Loc.Instance}}">
                         <Path Data="M4,7 h16 M9,7 V4 h6 v3 M6,7 l1,13 h10 l1,-13" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Button>
+                    <!-- Tela cheia (o mesmo que F11): cobre o monitor inteiro; clicar de novo sai. -->
+                    <Button Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Click="OnFullscreenClick"
+                            ToolTip="{Binding Path=[ScreenshotViewer_Fullscreen], Source={x:Static loc:Loc.Instance}}">
+                        <Path Data="M4,9 V4 h5 M15,4 h5 v5 M20,15 v5 h-5 M9,20 H4 v-5" Stroke="White" StrokeThickness="2" Width="17" Height="17" Stretch="Uniform"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                     </Button>
 

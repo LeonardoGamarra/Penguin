@@ -96,6 +96,10 @@ public class CalendarViewModel : ObservableObject
         _screenshotRepository.SetFavorite(targets.Select(s => s.ScreenshotId), favorite);
         foreach (var target in targets)
             target.IsFavorite = favorite;
+
+        // Com o chip "Favoritas" ligado, desfavoritar tira a miniatura da tela na hora.
+        if (ShowOnlyFavorites)
+            ApplyMemoriesSort(closeViewer: false);
     }
 
     // ---- Tags nas lembranças: filtro por chips, seleção de miniaturas e modo apagar tag (mesma ideia das Memórias) ----
@@ -111,8 +115,24 @@ public class CalendarViewModel : ObservableObject
     /// <summary>True enquanto nenhum filtro de tag está ligado -- é o chip "Todas" aceso.</summary>
     public bool AllTagsActive => !HasActiveTagFilter;
 
+    private bool _showOnlyFavorites;
+    /// <summary>Chip "Favoritas": mostra só as lembranças com estrela (combina com o filtro de tags: precisa passar nos dois).</summary>
+    public bool ShowOnlyFavorites
+    {
+        get => _showOnlyFavorites;
+        set
+        {
+            if (_showOnlyFavorites == value)
+                return;
+
+            SetField(ref _showOnlyFavorites, value);
+            ApplyMemoriesSort(closeViewer: false);
+        }
+    }
+
     private bool PassesTagFilter(MemoryScreenshotViewModel screenshot) =>
-        !HasActiveTagFilter || screenshot.Tags.Any(t => _activeTagFilterIds.Contains(t.Id));
+        (!ShowOnlyFavorites || screenshot.IsFavorite)
+        && (!HasActiveTagFilter || screenshot.Tags.Any(t => _activeTagFilterIds.Contains(t.Id)));
 
     /// <summary>Chip "Todas": desliga todos os filtros de tag.</summary>
     public void ClearTagFilters()

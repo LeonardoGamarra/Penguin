@@ -483,7 +483,8 @@
                              hit-test: o clique neles vira um clique "fora" e fecha o popup, em vez
                              de fechar e reabrir na hora (StaysOpen=False). -->
                         <Grid DockPanel.Dock="Top" Margin="0,0,135,16">
-                            <Button Style="{StaticResource PillButton}" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
+                            <Button Style="{StaticResource OutlinePillButton}" Height="42" Background="{DynamicResource Brush.GlassStrong}"
+                                    Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
                                     HorizontalAlignment="Left"/>
                             <ToggleButton x:Name="DetailStatusButton" HorizontalAlignment="Right" Width="42" Height="42"
                                           ToolTip="{Binding Path=[Detail_OptionsTooltip], Source={x:Static loc:Loc.Instance}}"

@@ -328,7 +328,7 @@
                             ToolTip="{Binding Path=[Calendar_Next], Source={x:Static loc:Loc.Instance}}">
                         <Image Source="{DynamicResource Icon.ChevronRight}" Width="18" Height="18"/>
                     </Button>
-                    <Button Style="{StaticResource PillButton}" Margin="10,0,0,0" Command="{Binding TodayCommand}"
+                    <Button Style="{StaticResource OutlinePillButton}" Margin="10,0,0,0" Command="{Binding TodayCommand}"
                             Content="{Binding Path=[Calendar_Today], Source={x:Static loc:Loc.Instance}}"/>
                     <Button Style="{StaticResource IconButton}" Width="36" Height="36" Margin="10,0,0,0" Command="{Binding RefreshCommand}"
                             ToolTip="{Binding Path=[Calendar_Refresh], Source={x:Static loc:Loc.Instance}}">
@@ -563,6 +563,15 @@
                         <Button DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource AllChip}"
                                 Selector.IsSelected="{Binding AllTagsActive, Mode=OneWay}" Content="{Binding Path=[Memories_AllChip], Source={x:Static loc:Loc.Instance}}"
                                 Click="OnAllTagsClick"/>
+                        <!-- Favoritas: filtro à parte das tags (precisa passar nos dois), igual às Memórias. -->
+                        <ToggleButton DockPanel.Dock="Left" VerticalAlignment="Top" Style="{StaticResource TagFilterChip}"
+                                      IsChecked="{Binding ShowOnlyFavorites, Mode=TwoWay}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Geo.Star}" Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource Brush.Star}"
+                                      Fill="{DynamicResource Brush.Star}" StrokeThickness="1" StrokeLineJoin="Round" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Path=[Memories_FavoritesChip], Source={x:Static loc:Loc.Instance}}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </ToggleButton>
                         <ItemsControl ItemsSource="{Binding TagFilters}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>

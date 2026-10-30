@@ -48,6 +48,12 @@ public partial class MainWindow : Window
         // Modo imersivo do visualizador de prints: some a barra lateral e o rodapé (a print vira a janela inteira).
         _viewModel.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(ViewModels.ShellViewModel.IsViewerFullscreen))
+            {
+                SetFullscreen(_viewModel.IsViewerFullscreen);
+                return;
+            }
+
             if (e.PropertyName != nameof(ViewModels.ShellViewModel.IsViewerImmersive))
                 return;
 
@@ -59,6 +65,9 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => UpdateFrameForState();
         WindowContent.SizeChanged += (_, _) => ApplyFrameClip();
         Closing += OnClosing;
+        EnsureTaskbarsVisible();
+        // Qualquer saída do app (inclusive pela bandeja) devolve a barra de tarefas se estava em tela cheia.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => RestoreTaskbars();
 
         // Força a criação do handle nativo da janela mesmo sem mostrá-la
         // (ver App.OnStartup) -- SourceInitialized (que registra o atalho
@@ -145,6 +154,140 @@ public partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
+    private static bool _fullscreenFrame;
+    private WindowState _stateBeforeFullscreen;
+    private readonly List<IntPtr> _hiddenTaskbars = new();
+
+    private NativeRect _boundsBeforeFullscreen;
+
+    /// <summary>
+    /// F11 no visualizador: a janela cobre o monitor inteiro, fica Topmost e esconde a barra de tarefas (o Windows não
+    /// a esconde sozinho: a janela é transparente, sem moldura nativa). A janela NÃO fica maximizada: maximizada ela é
+    /// desenhada só até a área de trabalho (uma faixa do tamanho da barra ficava transparente); então ela volta ao
+    /// estado normal e é posicionada direto sobre o retângulo do monitor. Sair devolve posição, tamanho e estado de antes.
+    /// </summary>
+    private void SetFullscreen(bool on)
+    {
+        if (on == _fullscreenFrame)
+            return;
+
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (on)
+        {
+            _stateBeforeFullscreen = WindowState;
+            // Maximizada: o retângulo "de antes" é o de restauro (o da janela agora é a tela toda).
+            if (WindowState == WindowState.Maximized)
+            {
+                var restore = RestoreBounds;
+                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+                _boundsBeforeFullscreen = new NativeRect
+                {
+                    Left = (int)Math.Round(restore.Left * dpi.DpiScaleX),
+                    Top = (int)Math.Round(restore.Top * dpi.DpiScaleY),
+                    Right = (int)Math.Round(restore.Right * dpi.DpiScaleX),
+                    Bottom = (int)Math.Round(restore.Bottom * dpi.DpiScaleY),
+                };
+            }
+            else
+            {
+                GetWindowRect(hwnd, out _boundsBeforeFullscreen);
+            }
+
+            var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            var info = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+            if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
+                return;
+
+            _fullscreenFrame = true;
+            Topmost = true;
+            HideTaskbars();
+            WindowState = WindowState.Normal;
+            UpdateFrameForState();
+            SetWindowPos(hwnd, new IntPtr(-1), info.Monitor.Left, info.Monitor.Top,
+                info.Monitor.Right - info.Monitor.Left, info.Monitor.Bottom - info.Monitor.Top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+        else
+        {
+            _fullscreenFrame = false;
+            Topmost = false;
+            RestoreTaskbars();
+            var back = _boundsBeforeFullscreen;
+            SetWindowPos(hwnd, IntPtr.Zero, back.Left, back.Top, back.Right - back.Left, back.Bottom - back.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+            if (_stateBeforeFullscreen == WindowState.Maximized)
+                WindowState = WindowState.Maximized;
+            UpdateFrameForState();
+        }
+    }
+
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+
+    private static IEnumerable<IntPtr> FindTaskbars()
+    {
+        foreach (var className in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+        {
+            var found = IntPtr.Zero;
+            while ((found = FindWindowEx(IntPtr.Zero, found, className, null)) != IntPtr.Zero)
+                yield return found;
+        }
+    }
+
+    /// <summary>Esconde as barras de tarefas que ficam no monitor desta janela (guarda quais, pra devolver depois).</summary>
+    private void HideTaskbars()
+    {
+        var monitor = MonitorFromWindow(new WindowInteropHelper(this).Handle, MONITOR_DEFAULTTONEAREST);
+        var monitorInfo = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref monitorInfo))
+            return;
+
+        foreach (var taskbar in FindTaskbars())
+        {
+            if (!IsWindowVisible(taskbar) || !GetWindowRect(taskbar, out var rect))
+                continue;
+
+            var onThisMonitor = rect.Left < monitorInfo.Monitor.Right && rect.Right > monitorInfo.Monitor.Left
+                && rect.Top < monitorInfo.Monitor.Bottom && rect.Bottom > monitorInfo.Monitor.Top;
+            if (!onThisMonitor)
+                continue;
+
+            ShowWindow(taskbar, 0); // SW_HIDE
+            _hiddenTaskbars.Add(taskbar);
+        }
+    }
+
+    /// <summary>Devolve as barras de tarefas escondidas pela tela cheia. Chamado ao sair dela, ao fechar a janela e na saída do processo.</summary>
+    private void RestoreTaskbars()
+    {
+        foreach (var taskbar in _hiddenTaskbars)
+            ShowWindow(taskbar, 8); // SW_SHOWNA
+
+        _hiddenTaskbars.Clear();
+    }
+
+    /// <summary>Se uma execução anterior morreu em tela cheia (a barra ficou escondida), a abertura seguinte a traz de volta.</summary>
+    private static void EnsureTaskbarsVisible()
+    {
+        foreach (var taskbar in FindTaskbars())
+        {
+            if (!IsWindowVisible(taskbar))
+                ShowWindow(taskbar, 8); // SW_SHOWNA
+        }
+    }
+
     /// <summary>Sem a moldura nativa, o Windows maximiza por cima da barra de tarefas; aqui o tamanho/posição máximos viram a área de trabalho do monitor.</summary>
     private static IntPtr FrameWindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -157,8 +300,9 @@ public partial class MainWindow : Window
             return IntPtr.Zero;
 
         var minMax = System.Runtime.InteropServices.Marshal.PtrToStructure<MinMaxInfo>(lParam);
-        minMax.MaxPosition = new NativePoint { X = info.Work.Left - info.Monitor.Left, Y = info.Work.Top - info.Monitor.Top };
-        minMax.MaxSize = new NativePoint { X = info.Work.Right - info.Work.Left, Y = info.Work.Bottom - info.Work.Top };
+        var area = info.Work;
+        minMax.MaxPosition = new NativePoint { X = area.Left - info.Monitor.Left, Y = area.Top - info.Monitor.Top };
+        minMax.MaxSize = new NativePoint { X = area.Right - area.Left, Y = area.Bottom - area.Top };
         System.Runtime.InteropServices.Marshal.StructureToPtr(minMax, lParam, true);
         handled = true;
         return IntPtr.Zero;
@@ -229,7 +373,7 @@ public partial class MainWindow : Window
     /// <summary>Maximizada, a janela perde o arredondamento e a borda.</summary>
     private void UpdateFrameForState()
     {
-        var maximized = WindowState == WindowState.Maximized;
+        var maximized = WindowState == WindowState.Maximized || _fullscreenFrame;
         WindowFrame.CornerRadius = new CornerRadius(maximized ? 0 : FrameCornerRadius);
         WindowFrame.BorderThickness = new Thickness(maximized ? 0 : 1);
         WindowFrame.Margin = new Thickness(0);
@@ -308,6 +452,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        RestoreTaskbars();
         if (_isExiting)
             return;
 
