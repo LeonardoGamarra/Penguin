@@ -47,12 +47,42 @@ public class ProcessWatcher : IProcessWatcher, IDisposable
 
     private void Poll()
     {
+        // Uma única listagem de processos por rodada, agrupada pelo nome: antes cada jogo da biblioteca
+        // fazia a própria Process.GetProcessesByName (que lista TODOS os processos do sistema de novo),
+        // o que com dezenas de jogos mantinha o app em ~1-2% de CPU parado.
+        var byName = SnapshotProcessesByName();
+        try
+        {
+            PollGames(byName);
+        }
+        finally
+        {
+            foreach (var process in byName.Values.SelectMany(list => list))
+                process.Dispose();
+        }
+    }
+
+    private static Dictionary<string, List<Process>> SnapshotProcessesByName()
+    {
+        var byName = new Dictionary<string, List<Process>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in Process.GetProcesses())
+        {
+            if (!byName.TryGetValue(process.ProcessName, out var list))
+                byName[process.ProcessName] = list = new List<Process>();
+            list.Add(process);
+        }
+
+        return byName;
+    }
+
+    private void PollGames(Dictionary<string, List<Process>> byName)
+    {
         foreach (var game in _library)
         {
             if (string.IsNullOrWhiteSpace(game.ProcessName))
                 continue;
 
-            var isRunning = IsGameProcessRunning(game);
+            var isRunning = IsGameProcessRunning(game, byName);
             var hasActiveSession = _activeSessions.ContainsKey(game.Id);
 
             if (isRunning && !hasActiveSession)
@@ -80,35 +110,27 @@ public class ProcessWatcher : IProcessWatcher, IDisposable
     /// jogos de plataformas diferentes). Sem essa checagem, uma sessão podia
     /// ser atribuída ao jogo errado.
     /// </summary>
-    private static bool IsGameProcessRunning(Game game)
+    private static bool IsGameProcessRunning(Game game, Dictionary<string, List<Process>> byName)
     {
         var nameWithoutExtension = Path.GetFileNameWithoutExtension(game.ProcessName);
-        var processes = Process.GetProcessesByName(nameWithoutExtension);
-        try
-        {
-            if (processes.Length == 0)
-                return false;
-
-            // Sem caminho do executável conhecido, não há como confirmar —
-            // cai no comportamento antigo (só pelo nome) como último recurso.
-            if (string.IsNullOrWhiteSpace(game.ExecutablePath))
-                return true;
-
-            foreach (var process in processes)
-            {
-                if (TryGetExecutablePath(process, out var path) &&
-                    string.Equals(path, game.ExecutablePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
+        if (!byName.TryGetValue(nameWithoutExtension, out var processes) || processes.Count == 0)
             return false;
-        }
-        finally
+
+        // Sem caminho do executável conhecido, não há como confirmar —
+        // cai no comportamento antigo (só pelo nome) como último recurso.
+        if (string.IsNullOrWhiteSpace(game.ExecutablePath))
+            return true;
+
+        foreach (var process in processes)
         {
-            foreach (var p in processes) p.Dispose();
+            if (TryGetExecutablePath(process, out var path) &&
+                string.Equals(path, game.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
         }
+
+        return false;
     }
 
     private static bool TryGetExecutablePath(Process process, out string? path)

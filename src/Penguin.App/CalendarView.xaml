@@ -302,11 +302,15 @@
     </UserControl.Resources>
 
     <Grid Background="Transparent" PreviewMouseLeftButtonDown="OnBackgroundMouseDown">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="16,16,16,16">
-            <!-- Cabeçalho: período grande, botões redondos de navegação, "Hoje" em pílula,
-                 atualizar, e a troca Mês/Ano como controle segmentado. -->
-            <Grid Margin="0,0,135,8" MinHeight="42">
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <!-- Cabeçalho fixo (fora da rolagem): período grande, botões redondos de navegação, "Hoje" em pílula,
+         atualizar, e a troca Mês/Ano como controle segmentado. Fica fora do ScrollViewer pra a barra de
+         rolagem não passar atrás dos botões da janela; a reserva à direita deixa espaço pra eles. -->
+    <Grid Grid.Row="0" Margin="16,16,151,8" MinHeight="42">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -332,14 +336,11 @@
 
                 <ListBox Grid.Column="1" Width="150" VerticalAlignment="Center" Style="{StaticResource SegmentedListBox}"
                          ItemsSource="{Binding ViewModeOptions}" SelectedItem="{Binding SelectedViewModeOption}"/>
-            </Grid>
+    </Grid>
 
-            <TextBlock Text="{Binding Path=[Calendar_DayHintText], Source={x:Static loc:Loc.Instance}}"
-                       Foreground="{StaticResource Brush.Muted}" FontSize="12" Margin="0,0,0,14"
-                       Visibility="{Binding IsDayGridView, Converter={StaticResource BoolToVisibility}}"/>
-            <TextBlock Text="{Binding Path=[Calendar_MonthHintText], Source={x:Static loc:Loc.Instance}}"
-                       Foreground="{StaticResource Brush.Muted}" FontSize="12" Margin="0,0,0,14"
-                       Visibility="{Binding IsYearView, Converter={StaticResource BoolToVisibility}}"/>
+    <ScrollViewer Grid.Row="1" Margin="0,0,16,0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,0,16,16">
+
 
             <!-- Resumo do ano inteiro: diferente do painel de seleção abaixo,
                  esse sempre aparece na visão Ano (não depende de seleção). -->
@@ -622,7 +623,7 @@
     </ScrollViewer>
 
     <!-- Visualizador em tela cheia (controle compartilhado, ver ScreenshotViewer); aqui não apaga. -->
-    <local:ScreenshotViewer CanDelete="False" Visibility="{Binding IsMemoryViewerOpen, Converter={StaticResource BoolToVisibility}}"
+    <local:ScreenshotViewer Grid.RowSpan="2" CanDelete="False" Visibility="{Binding IsMemoryViewerOpen, Converter={StaticResource BoolToVisibility}}"
                             CaptionCommitted="OnViewerCaptionCommitted"/>
     </Grid>
 </UserControl>

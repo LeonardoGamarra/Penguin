@@ -1,4 +1,4 @@
-<UserControl x:Class="Penguin.App.ScreenshotViewer"
+﻿<UserControl x:Class="Penguin.App.ScreenshotViewer"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
@@ -91,11 +91,17 @@
                 </Border.Background>
             </Border>
 
-            <!-- Topo: contador à esquerda; tags, abrir por fora, apagar e fechar à direita. -->
-            <Grid VerticalAlignment="Top" Margin="18,16,143,0">
-                <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,2" Margin="0" CornerRadius="12">
-                    <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
-                </Border>
+            <!-- Topo: contador à esquerda; tags, abrir por fora e apagar à direita; Voltar à esquerda. -->
+            <Grid VerticalAlignment="Top" Margin="18,16,151,0">
+                <!-- Voltar (sair do visualizador) à esquerda, como na página do jogo: o "X" que havia aqui se
+                     confundia com o Fechar da janela, que fica logo ao lado. Esc também sai. -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Button Style="{StaticResource GlassPillButton}" Background="#8C000000" Width="96" Height="40" Command="{Binding ViewerCloseCommand}"
+                            Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}"/>
+                    <Border Style="{StaticResource InfoPill}" VerticalAlignment="Center" Padding="10,2" Margin="10,0,0,0" CornerRadius="12">
+                        <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <!-- Tags: só existe se o usuário já criou alguma; abre a lista pra ligar/desligar na foto aberta. -->
                     <Button x:Name="AddTagButton" Style="{StaticResource GlassRoundButton}" Margin="0,0,8,0" Visibility="Collapsed" Click="OnAddTagClick"
@@ -113,10 +119,7 @@
                         <Path Data="M4,7 h16 M9,7 V4 h6 v3 M6,7 l1,13 h10 l1,-13" Stroke="White" StrokeThickness="2" Width="18" Height="18" Stretch="Uniform"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                     </Button>
-                    <Button Style="{StaticResource GlassRoundButton}" Margin="8,0,0,0" Command="{Binding ViewerCloseCommand}">
-                        <Path Data="M6,6 l12,12 M18,6 l-12,12" Stroke="White" StrokeThickness="2" Width="16" Height="16" Stretch="Uniform"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                    </Button>
+
                 </StackPanel>
             </Grid>
 
