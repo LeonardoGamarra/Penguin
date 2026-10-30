@@ -41,7 +41,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Ring" Width="66" Height="42" CornerRadius="9" BorderThickness="2" BorderBrush="Transparent" Background="#1A1A1A">
+                        <Border x:Name="Ring" Width="66" Height="42" CornerRadius="9" BorderThickness="2" BorderBrush="Transparent" Background="#1A1A1A" app:LazyThumbnails.Lease="True">
                             <Border CornerRadius="7">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>

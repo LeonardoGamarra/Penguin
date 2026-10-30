@@ -203,7 +203,7 @@
              anel no hover); clique esquerdo abre o visualizador, direito oferece
              abrir por fora/local/legendar/tags. -->
         <DataTemplate x:Key="CalendarMemoryThumbnailTemplate" DataType="{x:Type vm:MemoryScreenshotViewModel}">
-            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent" ContextMenuOpening="OnMemoryContextMenuOpening"
+            <Grid x:Name="Root" Width="224" Height="140" Margin="0,0,12,12" Cursor="Hand" Background="Transparent" app:LazyThumbnails.Track="True" ContextMenuOpening="OnMemoryContextMenuOpening"
                   ToolTip="{Binding TakenAtFormatted}"
                   MouseLeftButtonDown="OnMemoryThumbnailDown" MouseLeftButtonUp="OnMemoryThumbnailClick">
                 <Grid.ContextMenu>

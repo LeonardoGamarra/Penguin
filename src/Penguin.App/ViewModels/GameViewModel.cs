@@ -24,7 +24,7 @@ public class GameViewModel : ObservableObject
         Game = game;
         _totalPlaytime = totalPlaytime;
         _lastPlayedAt = lastPlayedAt;
-        CoverImage = ResolveCoverImage(game);
+        CoverImage = LoadCover(game.CoverImagePath, CardCoverWidth);
     }
 
     /// <summary>
@@ -174,18 +174,30 @@ public class GameViewModel : ObservableObject
         set => SetField(ref _isRunning, value);
     }
 
-    private static ImageSource? ResolveCoverImage(Game game)
+    /// <summary>
+    /// Largura (px) em que a capa do card fica na memória. A capa original (600x900 da Steam, mais ainda as da SteamGridDB)
+    /// decodificada inteira custava ~2-6 MB por jogo, só pra desenhar um card de ~270 px: 400 px sobra, mesmo com o aumento do hover.
+    /// A página do jogo carrega a sua própria versão grande (ver GameDetailViewModel.DetailCover).
+    /// </summary>
+    public const int CardCoverWidth = 400;
+
+    /// <summary>Carrega a capa decodificada em, no máximo, <paramref name="maxWidth"/> px de largura (nunca amplia uma imagem menor); null se não existe ou não abre.</summary>
+    public static ImageSource? LoadCover(string? path, int maxWidth)
     {
-        if (string.IsNullOrWhiteSpace(game.CoverImagePath) || !File.Exists(game.CoverImagePath))
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return null;
 
         try
         {
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
-            bitmap.UriSource = new Uri(game.CoverImagePath, UriKind.Absolute);
+            bitmap.UriSource = new Uri(path, UriKind.Absolute);
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            // Só a leitura do cabeçalho: decodificar numa largura maior que a da imagem ampliaria (e gastaria memória à toa).
+            var naturalWidth = BitmapDecoder.Create(new Uri(path, UriKind.Absolute), BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0].PixelWidth;
+            if (naturalWidth > maxWidth)
+                bitmap.DecodePixelWidth = maxWidth;
             bitmap.EndInit();
             if (bitmap.CanFreeze) bitmap.Freeze();
             return bitmap;

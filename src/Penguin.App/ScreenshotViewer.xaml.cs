@@ -35,9 +35,23 @@ public partial class ScreenshotViewer : UserControl
         InitializeComponent();
     }
 
+    private static readonly HashSet<ScreenshotViewer> VisibleViewers = new();
+
+    /// <summary>Algum visualizador (de qualquer tela) está aberto ou não -- os botões da janela viram escuros enquanto ele está (ver MainWindow), porque o visualizador é sempre escuro.</summary>
+    public static event EventHandler<bool>? AnyViewerVisibleChanged;
+
     /// <summary>Ao aparecer, pega o foco (pra Esc e as setas funcionarem sem clicar antes); ao sumir, sai do modo imersivo.</summary>
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        var wasAny = VisibleViewers.Count > 0;
+        if (e.NewValue is true)
+            VisibleViewers.Add(this);
+        else
+            VisibleViewers.Remove(this);
+
+        if (wasAny != VisibleViewers.Count > 0)
+            AnyViewerVisibleChanged?.Invoke(null, VisibleViewers.Count > 0);
+
         if (e.NewValue is true)
         {
             Dispatcher.BeginInvoke(new Action(() => Focus()), System.Windows.Threading.DispatcherPriority.Input);
