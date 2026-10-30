@@ -22,6 +22,9 @@ public partial class SettingsView : UserControl
     {
         if (e.NewValue is true)
             PageScroll.ScrollToTop();
+
+        if (e.NewValue is true && DataContext is MainViewModel viewModel)
+            viewModel.RefreshNvidiaAvailability(); // o usuário pode ter instalado/ligado o app da NVIDIA com o Penguin aberto
     }
 
     /// <summary>Exporta o histórico (sessões, campanhas, marcações) pra um arquivo JSON escolhido pelo usuário.</summary>
