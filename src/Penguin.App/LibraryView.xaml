@@ -551,8 +551,9 @@
                                                     TextWrapping="Wrap" Foreground="White">
                                             <TextBlock.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
                                         </TextBlock>
-                                        <!-- Status: etiqueta clicável logo abaixo do título (abre o mesmo popup de opções). -->
+                                        <!-- Status: etiqueta clicável logo abaixo do título (abre o mesmo popup de opções); sem status, não aparece (o status se define no popup do botão "⋯"). -->
                                         <ToggleButton HorizontalAlignment="Left" Margin="0,12,0,0" FontSize="12"
+                                                      Visibility="{Binding Game.HasStatus, Converter={StaticResource BoolToVisibility}}"
                                                       IsChecked="{Binding IsOpen, ElementName=DetailStatusPopup, Mode=TwoWay}">
                                             <ToggleButton.Style>
                                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource PillToggleButton}">
