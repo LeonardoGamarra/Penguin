@@ -81,7 +81,7 @@
             </Border>
             <!-- Com hero: o banner INTEIRO na largura da área (sem recorte/zoom), colado no
                  topo e se dissolvendo no fundo escuro mais abaixo, como na Steam. -->
-            <Image Source="{Binding Library.SelectedGameDetail.HeroImage}" Stretch="Uniform" VerticalAlignment="Top" Opacity="0.9"
+            <Image Source="{Binding Library.SelectedGameDetail.HeroImage}" Stretch="Uniform" VerticalAlignment="Top" Opacity="{Binding Library.SelectedGameDetail.HeroOpacity}"
                    Visibility="{Binding Library.SelectedGameDetail.HasHero, Converter={StaticResource BoolToVisibility}}">
                 <Image.OpacityMask>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">

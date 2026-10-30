@@ -436,73 +436,48 @@
                          que pertencem a este GameDetailViewModel. -->
                     <Grid x:Name="GameDetailRoot" ClipToBounds="True">
                     <DockPanel>
-                        <Button DockPanel.Dock="Top" Style="{StaticResource PillButton}" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
-                                HorizontalAlignment="Left" Margin="0,0,0,16"/>
-
-                        <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
-                                <!-- Capa | Nome/plataforma/tempo/botões | Descrição, lado a lado -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="340"/>
-                                        <ColumnDefinition Width="340"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border Width="320" Height="480" CornerRadius="18"
-                                            Background="#1A1A1A" VerticalAlignment="Top">
-                                        <Border.Effect>
-                                            <DropShadowEffect BlurRadius="34" ShadowDepth="10" Opacity="0.55"/>
-                                        </Border.Effect>
-                                        <Grid>
-                                            <!-- Capa como Background (ImageBrush), não Image filho; ver
-                                                 comentário equivalente no card da grade (LibraryView.xaml). -->
-                                            <Border CornerRadius="18" Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}">
-                                                <Border.Background>
-                                                    <ImageBrush ImageSource="{Binding Game.CoverImage}" Stretch="UniformToFill"/>
-                                                </Border.Background>
-                                            </Border>
-                                            <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
-                                                       FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="#AAAAAA"
-                                                       Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
-                                        </Grid>
-                                    </Border>
-
-                                    <StackPanel Grid.Column="1" Margin="28,0,28,0">
-                                        <TextBlock Text="{Binding Game.Name}" FontSize="38" FontWeight="Bold"
-                                                    TextWrapping="Wrap" Foreground="White"/>
-                                        <TextBlock Text="{Binding PlatformLabel}"
-                                                    FontSize="17" Margin="0,14,0,0" Foreground="#CCCCCC"/>
-                                        <TextBlock Text="{Binding PlaytimeLabel}"
-                                                    FontSize="17" Margin="0,6,0,0" Foreground="#CCCCCC"/>
-
-                                        <!-- Status do jogo: uma pílula com o status atual (ponto
-                                             colorido + texto, ou "Definir status") que abre um
-                                             popup com as opções. Ocupa uma linha só, em vez de
-                                             empurrar o Jogar pra baixo com uma fileira de chips.
-                                             Com o popup aberto o botão fica sem hit-test: o clique
-                                             nele vira um clique "fora" e fecha o popup, em vez de
-                                             fechar e reabrir na hora (StaysOpen=False). -->
-                                        <Grid HorizontalAlignment="Left" Margin="0,18,0,0">
-                                            <ToggleButton x:Name="DetailStatusButton" ToolTip="{Binding Path=[Detail_OptionsTooltip], Source={x:Static loc:Loc.Instance}}"
-                                                          IsChecked="{Binding IsOpen, ElementName=DetailStatusPopup, Mode=TwoWay}">
-                                                <ToggleButton.Style>
-                                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource PillToggleButton}">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsOpen, ElementName=DetailStatusPopup}" Value="True">
-                                                                <Setter Property="IsHitTestVisible" Value="False"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </ToggleButton.Style>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="10" Height="10" Fill="{Binding Game.StatusBrush}" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding Path=[Detail_Options], Source={x:Static loc:Loc.Instance}}" Margin="9,0,0,0" VerticalAlignment="Center"/>
-                                                    <Path Data="M0,0 L4,4 L8,0" Stroke="#AAAAAA" StrokeThickness="1.6" Margin="10,2,0,0"
-                                                          VerticalAlignment="Center" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                                </StackPanel>
-                                            </ToggleButton>
-                                            <Popup x:Name="DetailStatusPopup" PlacementTarget="{Binding ElementName=DetailStatusButton}"
+                        <!-- Topo: Voltar à esquerda; à direita, o botão redondo "⋯" que abre o
+                             popup de opções (status, favorito, oculto, desinstalado, screenshots
+                             automáticas). Com o popup aberto os botões que o abrem ficam sem
+                             hit-test: o clique neles vira um clique "fora" e fecha o popup, em vez
+                             de fechar e reabrir na hora (StaysOpen=False). -->
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <Button Style="{StaticResource PillButton}" Content="{Binding Path=[Detail_Back], Source={x:Static loc:Loc.Instance}}" Command="{Binding BackCommand}"
+                                    HorizontalAlignment="Left"/>
+                            <ToggleButton x:Name="DetailStatusButton" HorizontalAlignment="Right" Width="42" Height="42"
+                                          ToolTip="{Binding Path=[Detail_OptionsTooltip], Source={x:Static loc:Loc.Instance}}"
+                                          IsChecked="{Binding IsOpen, ElementName=DetailStatusPopup, Mode=TwoWay}">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton">
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border x:Name="Bd" CornerRadius="21" Background="#80000000"
+                                                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                                        <TextBlock Text="⋯" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Brush.Text}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-6,0,0"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#5A5A62"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOpen, ElementName=DetailStatusPopup}" Value="True">
+                                                <Setter Property="IsHitTestVisible" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ToggleButton.Style>
+                            </ToggleButton>
+                                            <Popup x:Name="DetailStatusPopup" PlacementTarget="{Binding ElementName=DetailStatusButton}" HorizontalOffset="-272"
                                                    Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
                                                 <Border Width="290" Margin="12" Padding="8" CornerRadius="16"
                                                         Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
@@ -540,7 +515,69 @@
                                                     </StackPanel>
                                                 </Border>
                                             </Popup>
+                        </Grid>
+
+                        <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <!-- Capa | Nome/plataforma/tempo/botões | Descrição, lado a lado -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="340"/>
+                                        <ColumnDefinition Width="340"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Width="320" Height="480" CornerRadius="18"
+                                            Background="#1A1A1A" VerticalAlignment="Top">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="34" ShadowDepth="10" Opacity="0.55"/>
+                                        </Border.Effect>
+                                        <Grid>
+                                            <!-- Capa como Background (ImageBrush), não Image filho; ver
+                                                 comentário equivalente no card da grade (LibraryView.xaml). -->
+                                            <Border CornerRadius="18" Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibility}}">
+                                                <Border.Background>
+                                                    <ImageBrush ImageSource="{Binding Game.CoverImage}" Stretch="UniformToFill"/>
+                                                </Border.Background>
+                                            </Border>
+                                            <TextBlock Text="{Binding Game.Name}" TextWrapping="Wrap" TextAlignment="Center"
+                                                       FontSize="18" VerticalAlignment="Center" Margin="16" FontWeight="Bold" Foreground="#AAAAAA"
+                                                       Visibility="{Binding Game.CoverImage, Converter={StaticResource NullToVisibilityInverted}}"/>
                                         </Grid>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" Margin="28,0,28,0">
+                                        <TextBlock Text="{Binding Game.Name}" FontSize="38" FontWeight="Bold"
+                                                    TextWrapping="Wrap" Foreground="White">
+                                            <TextBlock.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
+                                        </TextBlock>
+                                        <!-- Status: etiqueta clicável logo abaixo do título (abre o mesmo popup de opções). -->
+                                        <ToggleButton HorizontalAlignment="Left" Margin="0,12,0,0" FontSize="12"
+                                                      IsChecked="{Binding IsOpen, ElementName=DetailStatusPopup, Mode=TwoWay}">
+                                            <ToggleButton.Style>
+                                                <Style TargetType="ToggleButton" BasedOn="{StaticResource PillToggleButton}">
+                                                    <Setter Property="Background" Value="#80000000"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOpen, ElementName=DetailStatusPopup}" Value="True">
+                                                            <Setter Property="IsHitTestVisible" Value="False"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ToggleButton.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="9" Height="9" Fill="{Binding Game.StatusBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding StatusPillText}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <TextBlock Text="{Binding PlatformLabel}"
+                                                    FontSize="17" Margin="0,14,0,0" Foreground="#DDDDDD">
+                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding PlaytimeLabel}"
+                                                    FontSize="17" Margin="0,6,0,0" Foreground="#DDDDDD">
+                                            <TextBlock.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.85"/></TextBlock.Effect>
+                                        </TextBlock>
+
 
                                         <!-- Aviso vem ANTES do botão que ele descreve ("clique abaixo
                                              pra jogar de novo" só faz sentido apontando pra baixo). -->

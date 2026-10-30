@@ -178,7 +178,42 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     /// </summary>
     public System.Windows.Media.ImageSource? HeroImage => _heroImage;
     public bool HasHero => _heroImage is not null;
+
+    private double _heroOpacity = 0.9;
+
+    /// <summary>
+    /// Opacidade do hero, calculada da claridade média da imagem (ver MeasureBrightness):
+    /// banner escuro fica forte (0.9), banner claro é escurecido (até 0.4) pra o texto por
+    /// cima continuar legível. O fundo da janela é escuro, então menos opacidade = mais escuro.
+    /// </summary>
+    public double HeroOpacity => _heroOpacity;
     public bool HasNoHero => _heroImage is null;
+
+    /// <summary>Claridade média (0 a 1) da parte de cima do hero, que é a que fica atrás do texto: amostra uma versão minúscula da imagem.</summary>
+    private static double MeasureBrightness(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        const double sampleWidth = 48;
+        var scaled = new System.Windows.Media.Imaging.TransformedBitmap(image,
+            new System.Windows.Media.ScaleTransform(sampleWidth / image.PixelWidth, sampleWidth / image.PixelWidth));
+        var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(scaled, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var width = converted.PixelWidth;
+        var height = Math.Max(1, (int)(converted.PixelHeight * 0.7));
+        var stride = width * 4;
+        var pixels = new byte[stride * converted.PixelHeight];
+        converted.CopyPixels(pixels, stride, 0);
+
+        double sum = 0;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var i = y * stride + x * 4;
+                sum += (0.2126 * pixels[i + 2] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i]) / 255;
+            }
+        }
+
+        return sum / (width * height);
+    }
 
     private async Task LoadBackdropAsync(Func<Game, Task<string?>> findHero)
     {
@@ -196,7 +231,9 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             bitmap.DecodePixelWidth = 1920;
             bitmap.EndInit();
             bitmap.Freeze();
+            _heroOpacity = Math.Clamp(0.9 - (MeasureBrightness(bitmap) - 0.32) * 1.1, 0.4, 0.9);
             _heroImage = bitmap;
+            RaisePropertyChanged(nameof(HeroOpacity));
             RaisePropertyChanged(nameof(HeroImage));
             RaisePropertyChanged(nameof(HasHero));
             RaisePropertyChanged(nameof(HasNoHero));
