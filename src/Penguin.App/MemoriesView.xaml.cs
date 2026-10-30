@@ -81,6 +81,19 @@ public partial class MemoriesView : UserControl
             DeleteScreenshotWithConfirmation(screenshot);
     }
 
+    private void OnViewerDeleteRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.SelectedScreenshot is { } screenshot)
+            DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    /// <summary>Legenda editada no próprio visualizador: persiste e atualiza a miniatura.</summary>
+    private void OnViewerCaptionCommitted(object? sender, string? caption)
+    {
+        if (ViewModel.SelectedScreenshot is { } screenshot)
+            ViewModel.SetCaption(screenshot, caption);
+    }
+
     private void DeleteScreenshotWithConfirmation(MemoryScreenshotViewModel screenshot)
     {
         var owner = Window.GetWindow(this);

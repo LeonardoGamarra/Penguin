@@ -149,6 +149,13 @@ public partial class CalendarView : UserControl
         CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => viewModel.SetMemoryCaption(screenshot, caption));
     }
 
+    /// <summary>Legenda editada no próprio visualizador: persiste e atualiza a miniatura.</summary>
+    private void OnViewerCaptionCommitted(object? sender, string? caption)
+    {
+        if (DataContext is CalendarViewModel { SelectedMemory: { } screenshot } viewModel)
+            viewModel.SetMemoryCaption(screenshot, caption);
+    }
+
 
     private void OnMemoryContextMenuOpening(object sender, ContextMenuEventArgs e)
     {

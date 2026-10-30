@@ -181,12 +181,55 @@ public class CalendarViewModel : ObservableObject
             if (!ReferenceEquals(_selectedMemory, value))
                 _selectedMemory?.UnloadFullImage();
 
+            // Ao abrir, congela a lista que a faixa de miniaturas do visualizador mostra.
+            if (_selectedMemory is null && value is not null)
+            {
+                _viewerItems = FlatMemories;
+                RaisePropertyChanged(nameof(ViewerItems));
+            }
+
             SetField(ref _selectedMemory, value);
             RaisePropertyChanged(nameof(IsMemoryViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPreviousMemory));
             RaisePropertyChanged(nameof(CanGoToNextMemory));
+            RaisePropertyChanged(nameof(ViewerCurrent));
+            RaisePropertyChanged(nameof(ViewerGameName));
+            RaisePropertyChanged(nameof(ViewerCounterText));
+            RaisePropertyChanged(nameof(CanViewerGoPrevious));
+            RaisePropertyChanged(nameof(CanViewerGoNext));
         }
     }
+
+    // ---- Contrato do ScreenshotViewer (controle compartilhado por Memórias, Calendário e página do jogo) ----
+    private IReadOnlyList<MemoryScreenshotViewModel> _viewerItems = Array.Empty<MemoryScreenshotViewModel>();
+    public IReadOnlyList<MemoryScreenshotViewModel> ViewerItems => _viewerItems;
+
+    /// <summary>A foto aberta; o setter existe pra faixa de miniaturas (clicar numa miniatura troca a foto).</summary>
+    public object? ViewerCurrent
+    {
+        get => SelectedMemory;
+        set
+        {
+            if (value is MemoryScreenshotViewModel memory)
+                SelectedMemory = memory;
+        }
+    }
+
+    public string ViewerGameName => SelectedMemory?.GameName ?? string.Empty;
+    public string ViewerCounterText
+    {
+        get
+        {
+            var index = SelectedMemory is null ? -1 : _viewerItems.ToList().IndexOf(SelectedMemory);
+            return index < 0 ? string.Empty : $"{index + 1} / {_viewerItems.Count}";
+        }
+    }
+
+    public RelayCommand ViewerCloseCommand => CloseMemoryViewerCommand;
+    public RelayCommand ViewerPreviousCommand => PreviousMemoryCommand;
+    public RelayCommand ViewerNextCommand => NextMemoryCommand;
+    public bool CanViewerGoPrevious => CanGoToPreviousMemory;
+    public bool CanViewerGoNext => CanGoToNextMemory;
 
     public bool IsMemoryViewerOpen => SelectedMemory is not null;
     public bool CanGoToPreviousMemory => SelectedMemory is not null && FlatMemoryIndexOf(SelectedMemory) > 0;

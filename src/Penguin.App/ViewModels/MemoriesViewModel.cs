@@ -73,11 +73,59 @@ public class MemoriesViewModel : ObservableObject
             if (!ReferenceEquals(_selectedScreenshot, value))
                 _selectedScreenshot?.UnloadFullImage();
 
+            // Ao abrir, congela a lista que a faixa de miniaturas do visualizador mostra.
+            if (_selectedScreenshot is null && value is not null)
+            {
+                _viewerItems = FlatVisibleScreenshots;
+                RaisePropertyChanged(nameof(ViewerItems));
+            }
+
             SetField(ref _selectedScreenshot, value);
             RaisePropertyChanged(nameof(IsViewerOpen));
             RaisePropertyChanged(nameof(CanGoToPrevious));
             RaisePropertyChanged(nameof(CanGoToNext));
+            RaiseViewerChanged();
         }
+    }
+
+    // ---- Contrato do ScreenshotViewer (controle compartilhado por Memórias, Calendário e página do jogo) ----
+    private IReadOnlyList<MemoryScreenshotViewModel> _viewerItems = Array.Empty<MemoryScreenshotViewModel>();
+    public IReadOnlyList<MemoryScreenshotViewModel> ViewerItems => _viewerItems;
+
+    /// <summary>A foto aberta; o setter existe pra faixa de miniaturas (clicar numa miniatura troca a foto).</summary>
+    public object? ViewerCurrent
+    {
+        get => SelectedScreenshot;
+        set
+        {
+            if (value is MemoryScreenshotViewModel memory)
+                SelectedScreenshot = memory;
+        }
+    }
+
+    public string ViewerGameName => SelectedScreenshot?.GameName ?? string.Empty;
+    public string ViewerCounterText
+    {
+        get
+        {
+            var index = SelectedScreenshot is null ? -1 : _viewerItems.ToList().IndexOf(SelectedScreenshot);
+            return index < 0 ? string.Empty : $"{index + 1} / {_viewerItems.Count}";
+        }
+    }
+
+    public RelayCommand ViewerCloseCommand => CloseViewerCommand;
+    public RelayCommand ViewerPreviousCommand => PreviousCommand;
+    public RelayCommand ViewerNextCommand => NextCommand;
+    public bool CanViewerGoPrevious => CanGoToPrevious;
+    public bool CanViewerGoNext => CanGoToNext;
+
+    private void RaiseViewerChanged()
+    {
+        RaisePropertyChanged(nameof(ViewerCurrent));
+        RaisePropertyChanged(nameof(ViewerGameName));
+        RaisePropertyChanged(nameof(ViewerCounterText));
+        RaisePropertyChanged(nameof(CanViewerGoPrevious));
+        RaisePropertyChanged(nameof(CanViewerGoNext));
     }
 
     public bool IsViewerOpen => SelectedScreenshot is not null;
@@ -480,6 +528,12 @@ public class MemoriesViewModel : ObservableObject
 
         RaisePropertyChanged(nameof(HasNoScreenshotsAtAll));
         RaisePropertyChanged(nameof(HasNoSearchResults));
+
+        if (IsViewerOpen)
+        {
+            _viewerItems = FlatVisibleScreenshots;
+            RaisePropertyChanged(nameof(ViewerItems));
+        }
 
         if (wasSelected)
         {

@@ -366,6 +366,19 @@ public partial class LibraryView : UserControl
             DeleteScreenshotWithConfirmation(screenshot);
     }
 
+    private void OnViewerDeleteRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.SelectedGameDetail?.SelectedScreenshot is { } screenshot)
+            DeleteScreenshotWithConfirmation(screenshot);
+    }
+
+    /// <summary>Legenda editada no próprio visualizador: persiste e atualiza a miniatura.</summary>
+    private void OnViewerCaptionCommitted(object? sender, string? caption)
+    {
+        if (ViewModel.SelectedGameDetail is { SelectedScreenshot: { } screenshot } detail)
+            detail.SetScreenshotCaption(screenshot, caption);
+    }
+
     private void DeleteScreenshotWithConfirmation(ScreenshotThumbnailViewModel screenshot)
     {
         if (ViewModel.SelectedGameDetail is not { } detail)
