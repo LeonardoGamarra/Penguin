@@ -1451,6 +1451,7 @@ public class MainViewModel : ObservableObject
             if (vm is not null)
             {
                 vm.IsRunning = true;
+                vm.RunningSince = DateTime.UtcNow;
                 vm.LastPlayedAt = DateTime.UtcNow;
                 StatusMessage = Loc.Instance.Format("Status_GameRunningFormat", vm.Name);
                 StatusBarState = StatusBarState.Running;
@@ -1468,6 +1469,7 @@ public class MainViewModel : ObservableObject
             if (vm is not null)
             {
                 vm.IsRunning = false;
+                vm.RunningSince = null;
                 vm.LastPlayedAt = session.EndedAt ?? DateTime.UtcNow;
                 vm.TotalPlaytime = _sessionRepository.GetTotalPlaytime(session.GameId);
                 StatusMessage = Loc.Instance.Format("Status_SessionRecordedFormat", vm.Name, session.Duration.ToString(@"hh\:mm\:ss"));

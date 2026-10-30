@@ -403,6 +403,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_StartWithWindowsDisabled"] = "Não vai mais iniciar com o Windows.",
         ["Tray_Open"] = "Abrir Penguin",
         ["Tray_Exit"] = "Sair",
+        ["Tray_Running"] = "Rodando: {0} · {1}",
+        ["Tray_RecentGames"] = "JOGOS RECENTES",
+        ["Tray_NoRecentGames"] = "Nenhum jogo jogado ainda",
+        ["Tray_AutoScreenshots"] = "Screenshots automáticas",
+        ["Tray_PlayedToday"] = "Hoje · {0}",
+        ["Tray_PlayedYesterday"] = "Ontem · {0}",
+        ["Tray_PlayedDaysAgo"] = "Há {0} dias · {1}",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -754,5 +761,12 @@ public sealed class Loc : INotifyPropertyChanged
         ["Status_StartWithWindowsDisabled"] = "Will no longer start with Windows.",
         ["Tray_Open"] = "Open Penguin",
         ["Tray_Exit"] = "Exit",
+        ["Tray_Running"] = "Running: {0} · {1}",
+        ["Tray_RecentGames"] = "RECENT GAMES",
+        ["Tray_NoRecentGames"] = "No games played yet",
+        ["Tray_AutoScreenshots"] = "Automatic screenshots",
+        ["Tray_PlayedToday"] = "Today · {0}",
+        ["Tray_PlayedYesterday"] = "Yesterday · {0}",
+        ["Tray_PlayedDaysAgo"] = "{0} days ago · {1}",
     };
 }
