@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Penguin.App.Infrastructure"
              xmlns:vm="clr-namespace:Penguin.App.ViewModels"
-             xmlns:loc="clr-namespace:Penguin.App.Localization">
+             xmlns:loc="clr-namespace:Penguin.App.Localization"
+             Focusable="True" KeyDown="OnCalendarKeyDown">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <app:RatioConverter x:Key="Ratio"/>
@@ -264,7 +265,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid Background="Transparent" PreviewMouseLeftButtonDown="OnBackgroundMouseDown">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="16,16,16,16">
             <!-- Cabeçalho: período grande, botões redondos de navegação, "Hoje" em pílula,
