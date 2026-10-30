@@ -139,7 +139,7 @@
             <!-- Topo: busca em pílula + atualizar como ícone redondo. A dica de
                  Ctrl+clique saiu daqui: a barra de seleção (abaixo) aparece
                  quando há screenshots marcadas. -->
-            <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Grid DockPanel.Dock="Top" Margin="0,0,135,14">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>

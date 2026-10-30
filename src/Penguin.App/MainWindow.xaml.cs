@@ -55,6 +55,8 @@ public partial class MainWindow : Window
         };
 
         SourceInitialized += OnSourceInitialized;
+        StateChanged += (_, _) => UpdateFrameForState();
+        WindowContent.SizeChanged += (_, _) => ApplyFrameClip();
         Closing += OnClosing;
 
         // Força a criação do handle nativo da janela mesmo sem mostrá-la
@@ -68,6 +70,96 @@ public partial class MainWindow : Window
 
         _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
         _viewModel.Library.ScreenshotShortcutChanged += (_, _) => RegisterScreenshotHotkey();
+    }
+
+
+    // ---- Maximizar respeitando a barra de tarefas (janela sem moldura nativa) ----
+
+    private const int WM_GETMINMAXINFO = 0x0024;
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativePoint { public int X, Y; }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MinMaxInfo { public NativePoint Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize; }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public uint Flags; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    /// <summary>Sem a moldura nativa, o Windows maximiza por cima da barra de tarefas; aqui o tamanho/posição máximos viram a área de trabalho do monitor.</summary>
+    private static IntPtr FrameWindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WM_GETMINMAXINFO)
+            return IntPtr.Zero;
+
+        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        var info = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
+            return IntPtr.Zero;
+
+        var minMax = System.Runtime.InteropServices.Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        minMax.MaxPosition = new NativePoint { X = info.Work.Left - info.Monitor.Left, Y = info.Work.Top - info.Monitor.Top };
+        minMax.MaxSize = new NativePoint { X = info.Work.Right - info.Work.Left, Y = info.Work.Bottom - info.Work.Top };
+        System.Runtime.InteropServices.Marshal.StructureToPtr(minMax, lParam, true);
+        handled = true;
+        return IntPtr.Zero;
+    }
+    // ---- Janela sem moldura nativa: arrastar, maximizar, cantos arredondados ----
+
+    private const double TopDragStripHeight = 70;
+    private const double FrameCornerRadius = 12;
+
+    /// <summary>Clique numa área livre do topo arrasta a janela (duplo clique alterna maximizar); controles e campos tratam o próprio clique.</summary>
+    private void OnFrameMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled || e.ChangedButton != MouseButton.Left || e.GetPosition(WindowFrame).Y > TopDragStripHeight)
+            return;
+
+        for (var node = e.OriginalSource as DependencyObject; node is not null; node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.Primitives.Selector or System.Windows.Controls.Primitives.ScrollBar
+                or System.Windows.Controls.ComboBox or ScreenshotViewer)
+            {
+                return;
+            }
+        }
+
+        if (e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            return;
+        }
+
+        try { DragMove(); } catch (InvalidOperationException) { /* botão já solto */ }
+    }
+
+    /// <summary>Maximizada, a janela perde o arredondamento e a borda.</summary>
+    private void UpdateFrameForState()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        WindowFrame.CornerRadius = new CornerRadius(maximized ? 0 : FrameCornerRadius);
+        WindowFrame.BorderThickness = new Thickness(maximized ? 0 : 1);
+        WindowFrame.Margin = new Thickness(0);
+        ApplyFrameClip();
+    }
+
+    /// <summary>Recorta o conteúdo nos cantos arredondados (Border.CornerRadius sozinho não recorta os filhos).</summary>
+    private void ApplyFrameClip()
+    {
+        var radius = Math.Max(0, WindowFrame.CornerRadius.TopLeft - (WindowFrame.BorderThickness.Left));
+        WindowContent.Clip = new System.Windows.Media.RectangleGeometry(
+            new Rect(0, 0, WindowContent.ActualWidth, WindowContent.ActualHeight), radius, radius);
     }
 
     private void OnLibraryTabClick(object sender, RoutedEventArgs e) => _viewModel.ActiveTab = AppTab.Library;
@@ -85,6 +177,7 @@ public partial class MainWindow : Window
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         WindowDarkModeHelper.EnableDarkTitleBar(this);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(FrameWindowProc);
         RegisterScreenshotHotkey();
     }
 

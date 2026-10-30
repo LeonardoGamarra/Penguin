@@ -1,0 +1,59 @@
+<UserControl x:Class="Penguin.App.WindowButtons"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             HorizontalAlignment="Right" VerticalAlignment="Top">
+    <UserControl.Resources>
+        <!-- Botão redondo de vidro do controle da janela; o Fechar fica vermelho no hover. -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="17" Background="#26FFFFFF">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#40FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseCaptionButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="17" Background="#26FFFFFF">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E5484D"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Horizontal">
+        <!-- Barrinha que separa os botões da janela dos botões do app; some onde não há botões do app no topo (Configurações). -->
+        <Border x:Name="Separator" Width="1" Height="22" Background="#3A3A40" Margin="0,0,4,0" VerticalAlignment="Center"/>
+        <Button Style="{StaticResource CaptionButton}" Click="OnMinimizeClick" ToolTip="Minimizar">
+            <Path Data="M0,0 L10,0" Stroke="White" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="2" Stretch="Fill"/>
+        </Button>
+        <Button Style="{StaticResource CaptionButton}" Click="OnMaximizeClick" x:Name="MaximizeButton" ToolTip="Maximizar">
+            <Path x:Name="MaximizeIcon" Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" Stroke="White" StrokeThickness="1.4" StrokeLineJoin="Round" Width="10" Height="10" Stretch="Fill"/>
+        </Button>
+        <Button Style="{StaticResource CloseCaptionButton}" Click="OnCloseClick" ToolTip="Fechar">
+            <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="White" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="Fill"/>
+        </Button>
+    </StackPanel>
+</UserControl>
