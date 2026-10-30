@@ -113,7 +113,7 @@ public class ProcessWatcher : IProcessWatcher, IDisposable
     private static bool IsGameProcessRunning(Game game, Dictionary<string, List<Process>> byName)
     {
         var nameWithoutExtension = Path.GetFileNameWithoutExtension(game.ProcessName);
-        if (!byName.TryGetValue(nameWithoutExtension, out var processes) || processes.Count == 0)
+        if (nameWithoutExtension is null || !byName.TryGetValue(nameWithoutExtension, out var processes) || processes.Count == 0)
             return false;
 
         // Sem caminho do executável conhecido, não há como confirmar —

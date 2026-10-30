@@ -295,9 +295,27 @@ da sua jornada pelos jogos.
   redimensionar pelas bordas e respeito à barra de tarefas ao maximizar.
 - ✅ **Configurações redesenhadas**: cartões em duas colunas, interruptores,
   atalho manual como uma tecla e "Zona de perigo" separada. O cartão
-  **Dados** (exportar/importar histórico e backup automático) já está na
-  tela, mas desligado com a etiqueta "Em breve" — as funções ainda não
-  existem (ver Próximos passos).
+  **Dados** reúne exportar/importar o histórico e o backup automático
+  (próximo item).
+- ✅ **Exportar/importar histórico + backup automático**: Configurações >
+  Dados. *Exportar* grava um arquivo JSON com o tempo jogado (sessões), as
+  campanhas e as marcações do usuário (oculto, favorito, status), sem
+  screenshots, tags nem capas. *Importar* junta esse arquivo ao banco da
+  outra máquina sem apagar nada: o `Game.Id` é gerado por máquina, então o
+  arquivo identifica o jogo por plataforma + id da plataforma (jogos
+  manuais, por nome), e importar o mesmo arquivo de novo não duplica
+  sessões nem campanhas (dedup por jogo + início + fim). Marcações só
+  ligam (oculto/favorito) ou só entram se o jogo ainda não tem status;
+  "desinstalado" não viaja (é um fato de cada máquina). Jogos do arquivo que
+  não estão na biblioteca de destino ficam de fora e são listados no
+  resumo (instalar/escanear e importar de novo). O **backup automático**
+  copia o banco (API de backup do SQLite, segura com o app aberto) para
+  `%LOCALAPPDATA%\Penguin\Backups` na abertura do app, no máximo uma vez a
+  cada ~20 h, mantendo as últimas 5 cópias; dá pra desligar, abrir a pasta
+  e **restaurar** uma cópia pelas Configurações ("Restaurar backup...": confere
+  que é um banco do Penguin, reinicia o app e troca o banco na abertura
+  seguinte, guardando o estado de antes como `antes-da-restauracao-*.db` na
+  pasta de backups).
 - ✅ **Menu da bandeja próprio**: clique direito no ícone abre um menu
   escuro com o jogo rodando agora (e há quanto tempo), os 3 últimos jogos
   com botão de jogar, o interruptor das screenshots automáticas, Abrir e
@@ -423,27 +441,19 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
    implementadas): uma estrela pra marcar os melhores momentos sem
    precisar escrever nada, com chip "Favoritas" no filtro das Memórias.
    (O calendário e a página do jogo já têm o visual novo.)
-3. **Exportar/importar o histórico + backup automático do `penguin.db`.**
-   Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
-   marcações (oculto/desinstalado), sem as screenshots; importa pra levar
-   o histórico entre máquinas. O `Game.Id` é gerado por máquina, então o
-   arquivo identifica o jogo por plataforma + id da plataforma (jogos
-   manuais, por nome), e importar duas vezes não pode duplicar sessões
-   (desduplicar por jogo + início + fim). Backup automático: poucas
-   cópias rotativas do banco, na mesma etapa.
-4. **Importar horas antigas da Steam**, pra história não começar do zero:
+3. **Importar horas antigas da Steam**, pra história não começar do zero:
    ou pelo `localconfig.vdf` local, ou pelo `playtime_forever` da Web API
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-5. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
+4. **Tutorial de primeiro uso.** As dicas escritas saíram da tela (as do
    Calendário, por exemplo) pra deixar a interface limpa; elas voltam num
    tutorial passo a passo que abre na primeira vez que o app é aberto
    (biblioteca, Ctrl+clique pra marcar prints, tags, calendário, bandeja,
-   atalho de screenshot) e que dá pra refazer a qualquer momento por um
+   atalho de screenshot, exportar/importar e backup) e que dá pra refazer a qualquer momento por um
    botão nas Configurações. As frases das dicas antigas continuam no
    dicionário (`Loc`) e podem ser reaproveitadas.
-6. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
+5. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
    visualizador de prints; e, se pesar, pré-borrar o fundo da página do
    jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
    cacheado em bitmap, mas ainda é um efeito sobre uma área grande).

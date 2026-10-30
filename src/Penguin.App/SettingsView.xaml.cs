@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -21,6 +22,132 @@ public partial class SettingsView : UserControl
     {
         if (e.NewValue is true)
             PageScroll.ScrollToTop();
+    }
+
+    /// <summary>Exporta o histórico (sessões, campanhas, marcações) pra um arquivo JSON escolhido pelo usuário.</summary>
+    private void OnExportHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel || !viewModel.CanTransferHistory)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var dialog = new SaveFileDialog
+        {
+            Title = Loc.Instance["Settings_ExportHistory"],
+            Filter = Loc.Instance["Dialog_HistoryFileFilter"],
+            FileName = $"penguin-historico-{DateTime.Now:yyyyMMdd}.json",
+            DefaultExt = ".json",
+        };
+
+        if (dialog.ShowDialog(owner) != true)
+            return;
+
+        try
+        {
+            var result = viewModel.ExportHistory(dialog.FileName);
+            ThemedDialog.Show(owner, Loc.Instance.Format("Settings_DataExportDone", result.Games, result.Sessions),
+                Loc.Instance["Settings_ExportHistory"], MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ThemedDialog.Show(owner, Loc.Instance.Format("Settings_ExportFailed", ex.Message),
+                Loc.Instance["Settings_ExportHistory"], MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Importa um histórico exportado: junta ao que já existe (não duplica) e mostra o resumo, incluindo jogos que não estão nesta biblioteca.</summary>
+    private void OnImportHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel || !viewModel.CanTransferHistory)
+            return;
+
+        var owner = Window.GetWindow(this);
+        var dialog = new OpenFileDialog
+        {
+            Title = Loc.Instance["Settings_ImportHistory"],
+            Filter = Loc.Instance["Dialog_HistoryFileFilter"],
+        };
+
+        if (dialog.ShowDialog(owner) != true)
+            return;
+
+        try
+        {
+            var result = viewModel.ImportHistory(dialog.FileName);
+
+            var message = Loc.Instance.Format("Settings_ImportSummaryFormat",
+                result.GamesMatched, result.SessionsAdded, result.SessionsSkipped, result.CampaignsAdded, result.CampaignsSkipped);
+            if (result.GamesNotFound.Count > 0)
+            {
+                const int shownNames = 8;
+                var names = string.Join(", ", result.GamesNotFound.Take(shownNames));
+                if (result.GamesNotFound.Count > shownNames)
+                    names += $" (+{result.GamesNotFound.Count - shownNames})";
+                message += Loc.Instance.Format("Settings_ImportNotFoundFormat", result.GamesNotFound.Count, names);
+            }
+
+            ThemedDialog.Show(owner, message, Loc.Instance["Settings_ImportTitle"], MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (InvalidDataException)
+        {
+            ThemedDialog.Show(owner, Loc.Instance["Settings_ImportInvalid"], Loc.Instance["Settings_ImportTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ThemedDialog.Show(owner, ex.Message, Loc.Instance["Settings_ImportTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>
+    /// Restaurar uma cópia do banco: escolhe o arquivo na pasta de backups, confirma e reinicia o app. A troca em
+    /// si acontece na abertura seguinte (o banco atual está em uso), guardando antes o estado de agora.
+    /// </summary>
+    private void OnRestoreBackupClick(object sender, RoutedEventArgs e)
+    {
+        var owner = Window.GetWindow(this);
+        var backupDirectory = Penguin.Infrastructure.Persistence.DatabaseBackupService.GetDefaultBackupDirectory();
+        Directory.CreateDirectory(backupDirectory);
+
+        var dialog = new OpenFileDialog
+        {
+            Title = Loc.Instance["Settings_RestoreBackup"],
+            Filter = Loc.Instance["Dialog_BackupFileFilter"],
+            InitialDirectory = backupDirectory,
+        };
+
+        if (dialog.ShowDialog(owner) != true)
+            return;
+
+        var confirmed = ThemedDialog.Show(owner,
+            Loc.Instance.Format("Settings_RestoreConfirmFormat", Path.GetFileName(dialog.FileName)),
+            Loc.Instance["Settings_RestoreTitle"], MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirmed != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            Penguin.Infrastructure.Persistence.DatabaseBackupService.PrepareRestore(
+                dialog.FileName, Penguin.Infrastructure.Persistence.DatabaseInitializer.GetDefaultDatabasePath());
+        }
+        catch (InvalidDataException)
+        {
+            ThemedDialog.Show(owner, Loc.Instance["Settings_RestoreInvalid"], Loc.Instance["Settings_RestoreTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ThemedDialog.Show(owner, ex.Message, Loc.Instance["Settings_RestoreTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        (owner as MainWindow)?.RestartApplication();
+    }
+
+    private void OnOpenBackupsFolderClick(object sender, RoutedEventArgs e)
+    {
+        var directory = Penguin.Infrastructure.Persistence.DatabaseBackupService.GetDefaultBackupDirectory();
+        System.IO.Directory.CreateDirectory(directory);
+        Process.Start(new ProcessStartInfo { FileName = directory, UseShellExecute = true });
     }
 
     private void OnSteamGridDbLinkClick(object sender, RequestNavigateEventArgs e)

@@ -39,6 +39,7 @@ public class MainViewModel : ObservableObject
     private readonly ICoverArtService _coverArtService;
     private readonly ICoverArtService _steamCdnCoverArtService;
     private readonly IHeroArtService? _heroArtService;
+    private readonly IHistoryTransferService? _historyTransferService;
     private readonly IAppSettingsStore _settingsStore;
     private readonly TagCatalog _tagCatalog;
 
@@ -614,7 +615,8 @@ public class MainViewModel : ObservableObject
         ICoverArtService steamCdnCoverArtService,
         IAppSettingsStore settingsStore,
         TagCatalog tagCatalog,
-        IHeroArtService? heroArtService = null)
+        IHeroArtService? heroArtService = null,
+        IHistoryTransferService? historyTransferService = null)
     {
         _scanners = scanners;
         _launchersByPlatform = launchers.ToDictionary(l => l.Platform);
@@ -630,6 +632,7 @@ public class MainViewModel : ObservableObject
         _coverArtService = coverArtService;
         _steamCdnCoverArtService = steamCdnCoverArtService;
         _heroArtService = heroArtService;
+        _historyTransferService = historyTransferService;
         _settingsStore = settingsStore;
         _tagCatalog = tagCatalog;
 
@@ -705,6 +708,7 @@ public class MainViewModel : ObservableObject
         ScreenshotShortcutModifiers = (ModifierKeys)(loadedSettings.ScreenshotShortcutModifiers ?? (int)ModifierKeys.None);
         ScreenshotShortcutDisplay = FormatShortcut(ScreenshotShortcutModifiers, ScreenshotShortcutKey);
 
+        _autoBackupEnabled = loadedSettings.AutoBackupEnabled != false;
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
@@ -1204,6 +1208,47 @@ public class MainViewModel : ObservableObject
     /// campanhas ou screenshots. Irreversível -- a confirmação com o
     /// usuário é responsabilidade da UI (code-behind), antes de chamar
     /// este método.
+
+    // ---- Exportar/importar histórico e backup automático ----
+
+    /// <summary>Exportar/importar só existem quando o serviço foi fornecido (sempre, no app; testes de VM podem omitir).</summary>
+    public bool CanTransferHistory => _historyTransferService is not null;
+
+    private bool _autoBackupEnabled = true;
+    /// <summary>Backup automático do banco ao abrir o app (ver DatabaseBackupService) -- ligado por padrão.</summary>
+    public bool AutoBackupEnabled
+    {
+        get => _autoBackupEnabled;
+        set
+        {
+            if (_autoBackupEnabled == value)
+                return;
+
+            SetField(ref _autoBackupEnabled, value);
+            var settings = _settingsStore.Load();
+            settings.AutoBackupEnabled = value;
+            _settingsStore.Save(settings);
+        }
+    }
+
+    public HistoryExportResult ExportHistory(string filePath)
+    {
+        var result = _historyTransferService!.Export(filePath);
+        StatusMessage = Loc.Instance.Format("Status_HistoryExportedFormat", result.Games, result.Sessions);
+        return result;
+    }
+
+    /// <summary>Junta o histórico do arquivo ao banco e recarrega a biblioteca (tempo jogado, favoritos, ocultos) e o Calendário.</summary>
+    public HistoryImportResult ImportHistory(string filePath)
+    {
+        var result = _historyTransferService!.Import(filePath);
+
+        LoadFromDatabase();
+        _processWatcher.SetWatchedLibrary(WatchableGames());
+        StatusMessage = Loc.Instance.Format("Status_HistoryImportedFormat", result.SessionsAdded, result.CampaignsAdded);
+        PlaytimeChanged?.Invoke(this, EventArgs.Empty);
+        return result;
+    }
     /// </summary>
     public void ResetAllPlaytimes()
     {
