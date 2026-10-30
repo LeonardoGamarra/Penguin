@@ -236,17 +236,46 @@ da sua jornada pelos jogos.
   filtros. Preferência sua, como favoritar: um rescan não desfaz. O popup
   de filtros rola por dentro quando tem conteúdo demais, com "Limpar
   filtros" fixo embaixo.
-- ✅ **Tags nas screenshots**: tags com nome e cor própria (paleta fixa),
-  criadas/renomeadas/recoloridas/apagadas pela popup "Nova tag".
-  Criam-se pelo botão "+ Tag" (popup "Nova tag") na linha de chips. Ligam-se pelo clique direito (submenu "Tags", vale pra todas as
-  marcadas com Ctrl+clique) ou clicando na tag com screenshots marcadas
-  (aplica no grupo em vez de filtrar; clicar num espaço vazio desfaz a seleção). Aparecem como etiquetas coloridas nas miniaturas
-  (Memórias, Calendário e página do jogo) e no visualizador; nas Memórias
-  viram chips de filtro ("Todas" + uma por tag). A galeria de Memórias
-  atualiza só o que mudou (abrir a aba e aplicar/remover tags não refaz
-  mais tudo), e ganhou o visual do mockup: busca em pílula, miniaturas
-  arredondadas; os menus de contexto do app agora
-  são escuros e arredondados.
+- ✅ **Tags nas screenshots**: tags com nome e cor própria. Criam-se pelo
+  botão "+ Tag" (popup "Nova tag": nome + paleta fixa, ou o círculo
+  tracejado de arco-íris pra uma cor livre, com as 3 últimas cores livres
+  guardadas). Apagam-se pelo botão "Apagar tag" (modo: clicar numa tag a
+  apaga, Esc/clicar fora cancela) ou com o botão do meio do mouse na tag.
+  Ligam-se pelo clique direito (submenu "Tags", que só aparece quando já
+  existe alguma tag), pelo botão de etiqueta do visualizador, ou clicando
+  na tag com screenshots marcadas (aplica no grupo em vez de filtrar).
+  Aparecem como etiquetas coloridas nas miniaturas (texto preto em cores
+  claras) e viram chips de filtro nas Memórias ("Todas" + uma por tag).
+- ✅ **Memórias rápida e redesenhada**: a galeria atualiza só o que mudou
+  (abrir a aba passou de segundos a milissegundos com ~1500 prints, e
+  aplicar/remover tag não refaz mais tudo). Busca em pílula, miniaturas
+  arredondadas com anel/check na seleção; Ctrl+clique marca, Ctrl+Shift+
+  clique marca o intervalo, Esc ou clicar num espaço vazio desfaz.
+- ✅ **Página do jogo nova**: o fundo é o "hero" do jogo (SteamGridDB,
+  com a CDN da Steam e a capa borrada como alternativas), inteiro e sem
+  zoom, e se ajusta sozinho pra manter o texto legível (escurece conforme a
+  claridade e desfoca conforme o detalhe, com degradê lateral e painel
+  atrás da descrição). Botões em pílula; as opções ficam num botão redondo
+  "⋯" no topo (status, favorito, oculto, modo desinstalado e screenshots
+  automáticas), com o status como etiqueta sob o título quando existe.
+- ✅ **Calendário redesenhado (visual novo)**: mapa de calor discreto nos
+  dias (mais horas = fundo mais intenso), hoje em âmbar, Mês/Ano em
+  controle segmentado, resumo da seleção em cartões, e na visão Ano um
+  selo "🏆 N" por mês com um botão "🏆 N zerados" que abre a lista num
+  popup. Ctrl+Shift+clique soma um intervalo à seleção; Esc ou clique fora
+  desfaz. Lembranças sempre da mais antiga pra mais recente.
+- ✅ **Visualizador de prints novo** (Memórias, Calendário e página do
+  jogo): fundo com a própria print desfocada, botões de vidro, contador,
+  legenda editável no lugar (clique nela), tags, jogo/data/resolução e
+  faixa de miniaturas. Teclado: ← → ou A D navegam, Home/End, Delete apaga,
+  F ou duplo clique entra no modo imersivo (a print ocupa a janela; os
+  controles aparecem ao mexer o mouse), Esc sai.
+- ✅ **Legenda em popup** ancorado na miniatura (Ctrl+Enter salva, Esc
+  cancela) e **seleção de processo** em cartão com abas Lista / Por PID,
+  selo "provável" no processo parecido com o jogo.
+- ✅ **Detalhes de acabamento**: menus de contexto e dicas (tooltips)
+  escuros e arredondados em todo o app; a biblioteca lembra a ordenação e
+  o "jogos por linha" da última vez.
 
 ### Nota sobre captura de screenshot (fullscreen exclusivo e cor)
 
@@ -363,8 +392,7 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
 2. **Favoritar screenshots.** Complementa a legenda e as tags (já
    implementadas): uma estrela pra marcar os melhores momentos sem
    precisar escrever nada, com chip "Favoritas" no filtro das Memórias.
-   Depois, levar o visual do mockup (`docs/design`) pro Calendário e
-   pras Configurações.
+   (O calendário e a página do jogo já têm o visual novo.)
 3. **Exportar/importar o histórico + backup automático do `penguin.db`.**
    Exporta tempo de jogo, sessões (calendário), campanhas concluídas e
    marcações (oculto/desinstalado), sem as screenshots; importa pra levar
@@ -378,12 +406,12 @@ prontas, com o popup de filtros; o acabamento pesado fica por último):
    (exige API key + SteamID64). Em qualquer um dos dois só vem o total
    acumulado, sem histórico por dia, então entraria como um acumulado
    anterior ao tracking local, sem substituí-lo.
-5. **Visual moderno, estilo PS5.** Bordas mais arredondadas e, atrás da
-   página de cada jogo, uma imagem do jogo bem borrada. A imagem deve ser
-   pré-borrada uma vez e guardada em cache (como as miniaturas), não
-   `BlurEffect` ao vivo, que é pesado em áreas grandes e o app fica o dia
-   todo aberto na bandeja. Fonte: "heroes" da SteamGridDB (já usamos a
-   API pras capas), com a capa borrada como alternativa.
+5. **Acabamento visual que falta.** Levar o visual do mockup (`docs/design`,
+   só local) pras Configurações e pras janelas "Adicionar jogo" e "Renomear
+   jogo", que ainda estão no estilo antigo; tela cheia real do Windows (F11)
+   no visualizador de prints; e, se pesar, pré-borrar o fundo da página do
+   jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
+   cacheado em bitmap, mas ainda é um efeito sobre uma área grande).
 
 Avaliados e deixados de fora por ora: aviso de nova versão (o app não é
 público), não contar tempo parado (polêmico) e "Executar como
