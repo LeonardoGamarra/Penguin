@@ -30,6 +30,15 @@ public class ShellViewModel : ObservableObject
         set => SetField(ref _isViewerImmersive, value);
     }
 
+    private bool _isViewerFullscreen;
+
+    /// <summary>Tela cheia de verdade (F11 no visualizador): a janela cobre o monitor inteiro, barra de tarefas incluída (ver MainWindow). Sempre junto com o modo imersivo.</summary>
+    public bool IsViewerFullscreen
+    {
+        get => _isViewerFullscreen;
+        set => SetField(ref _isViewerFullscreen, value);
+    }
+
     private AppTab _activeTab = AppTab.Library;
     public AppTab ActiveTab
     {

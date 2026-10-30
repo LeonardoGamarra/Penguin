@@ -223,6 +223,15 @@ da sua jornada pelos jogos.
   "Atualizar" como ícone cuja setinha gira enquanto a biblioteca é
   reescaneada em segundo plano. Memórias, Calendário e Configurações ainda
   estão no visual antigo por dentro (ver próximos passos).
+- ✅ **Tela cheia real no visualizador de prints** (F11): liga o modo imersivo e a janela
+  passa a cobrir o monitor inteiro, barra de tarefas incluída; F11 ou Esc voltam ao estado de
+  antes (normal ou maximizado), e fechar o visualizador também sai da tela cheia.
+- ✅ **Fundo da página do jogo pré-borrado**: o hero e a capa deixaram de usar `BlurEffect` ao
+  vivo. Na primeira vez o app desfoca a imagem na CPU (box blur em 3 passadas, numa thread de
+  background) e guarda em `%LOCALAPPDATA%\Penguin\BlurCache` (JPEG pequeno: hero em 1280 px,
+  capa em 320 px, além da claridade/detalhe já analisados); das próximas vezes só lê o arquivo.
+  Medido nesta biblioteca: gerar leva ~70-80 ms por hero e ~20 ms por capa, ler do cache
+  ~0,1 ms, e cada arquivo pesa ~14-42 KB (contra ~1,5 MB do hero original).
 - ✅ **Tutorial de primeiro uso**: na primeira vez que a janela aparece, um cartão de
   boas-vindas deixa o usuário escolher entre fazer o passeio ou "Agora não". O passeio escurece
   o app e ilumina uma parte por vez, com um balão explicando (biblioteca, busca e filtros,
@@ -240,8 +249,8 @@ da sua jornada pelos jogos.
 - ✅ **Favoritar screenshots**: estrela no canto superior esquerdo da miniatura
   (aparece com o mouse em cima e fica dourada, sempre visível, quando favorita),
   também pelo menu de contexto e pelo botão de estrela do visualizador. Vale pra
-  todas as marcadas com Ctrl+clique. Chip "Favoritas" nas Memórias, combinado com
-  o filtro de tags.
+  todas as marcadas com Ctrl+clique. Chip "Favoritas" nas Memórias e nas Lembranças do
+  Calendário, combinado com o filtro de tags.
 - ✅ **Favoritar jogos**: estrela no canto do card (aparece com o mouse
   sobre o card e fica dourada, sempre visível, quando o jogo é favorito),
   também pelo menu de contexto ("Favoritar"/"Remover dos favoritos"), e
@@ -456,13 +465,8 @@ dotnet test
 
 ## Próximos passos sugeridos
 
-Na ordem sugerida (a base visual e a barra superior da biblioteca já estão
-prontas, com o popup de filtros; o acabamento pesado fica por último):
-
-1. **Acabamento visual que falta.** Tela cheia real do Windows (F11) no
-   visualizador de prints; e, se pesar, pré-borrar o fundo da página do
-   jogo uma vez e guardar em cache em vez do `BlurEffect` ao vivo (hoje é
-   cacheado em bitmap, mas ainda é um efeito sobre uma área grande).
+O roadmap original está fechado: não há itens pendentes. Ideia que sobrou, se algum dia valer a pena: atualizar
+as horas da Steam sozinho pela Web API (exige API key e SteamID64).
 
 Avaliados e deixados de fora por ora: aviso de nova versão (o app não é
 público), não contar tempo parado (polêmico) e "Executar como
