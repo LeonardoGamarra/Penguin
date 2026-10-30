@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly ShellViewModel _viewModel;
     private GlobalHotkey? _screenshotHotkey;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
+    private TrayMenuWindow? _trayMenu;
 
     /// <summary>
     /// True só depois de "Sair" ser escolhido de verdade (menu da bandeja)
@@ -235,40 +236,28 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Monta o ícone da bandeja (sempre presente, independente de ter
-    /// iniciado minimizado ou não) com um menu de clique direito pra abrir
-    /// a janela de volta ou sair do app de verdade.
+    /// iniciado minimizado ou não). O clique direito abre o menu
+    /// próprio do app (TrayMenuWindow) em vez do ContextMenuStrip do Windows;
+    /// o clique esquerdo abre a janela.
     /// </summary>
     private void InitializeTrayIcon()
     {
-        var openItem = new System.Windows.Forms.ToolStripMenuItem(Loc.Instance["Tray_Open"]);
-        openItem.Click += (_, _) => ShowMainWindow();
-
-        var exitItem = new System.Windows.Forms.ToolStripMenuItem(Loc.Instance["Tray_Exit"]);
-        exitItem.Click += (_, _) => ExitApplication();
-
-        var contextMenu = new System.Windows.Forms.ContextMenuStrip();
-        contextMenu.Items.Add(openItem);
-        contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        contextMenu.Items.Add(exitItem);
-
-        // O ToolStripMenuItem não é um binding do WPF -- precisa
-        // retraduzir o texto na mão quando o idioma mudar.
-        Loc.Instance.LanguageChanged += (_, _) =>
-        {
-            openItem.Text = Loc.Instance["Tray_Open"];
-            exitItem.Text = Loc.Instance["Tray_Exit"];
-        };
-
-        var icon = LoadTrayIcon();
+        _trayMenu = new TrayMenuWindow(_viewModel.Library, ShowMainWindow, ExitApplication);
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
-            Icon = icon,
+            Icon = LoadTrayIcon(),
             Text = "Penguin",
             Visible = true,
-            ContextMenuStrip = contextMenu,
         };
-        _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+        // Clique esquerdo abre o app; o direito abre o menu.
+        _trayIcon.MouseUp += (_, e) =>
+        {
+            if (e.Button == System.Windows.Forms.MouseButtons.Left)
+                ShowMainWindow();
+            else if (e.Button == System.Windows.Forms.MouseButtons.Right)
+                _trayMenu.ShowAt(System.Windows.Forms.Cursor.Position);
+        };
     }
 
     /// <summary>

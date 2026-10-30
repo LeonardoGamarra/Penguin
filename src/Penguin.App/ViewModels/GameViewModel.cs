@@ -164,6 +164,9 @@ public class GameViewModel : ObservableObject
         set => SetField(ref _lastPlayedAt, value);
     }
 
+    /// <summary>Quando a sessão atual começou (UTC), só enquanto o jogo roda -- o menu da bandeja mostra "Rodando: X · 1h 12m" a partir disso.</summary>
+    public DateTime? RunningSince { get; set; }
+
     private bool _isRunning;
     public bool IsRunning
     {
