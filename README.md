@@ -502,8 +502,14 @@ versão) não perde nada. O perfil está em `src/Penguin.App/Properties/PublishP
 
 ## Próximos passos sugeridos
 
-O roadmap original está fechado: não há itens pendentes. Ideia que sobrou, se algum dia valer a pena: atualizar
-as horas da Steam sozinho pela Web API (exige API key e SteamID64).
+O roadmap original está fechado. Pendente:
+
+1. **Impedir uma segunda cópia aberta.** Hoje não há nenhuma proteção: abrir o Penguin (pelo Iniciar, por
+   exemplo) enquanto ele já roda na bandeja sobe uma segunda cópia, com dois ícones na bandeja e duas
+   contagens de tempo de jogo. O certo: a segunda abertura só traz a janela da cópia que já roda para
+   a frente e se fecha (mutex nomeado + um evento para avisar a primeira cópia).
+
+Ideia que sobrou, se algum dia valer a pena: atualizar as horas da Steam sozinho pela Web API (exige API key e SteamID64).
 
 Avaliados e deixados de fora por ora: aviso de nova versão (o app não é
 público), não contar tempo parado (polêmico) e "Executar como
