@@ -95,6 +95,10 @@
                         </StackPanel>
                     </DockPanel>
 
+                    <!-- Ponto fixo de "hoje" (além do anel azul, que a seleção pode sobrepor). -->
+                    <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Accent}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                             Visibility="{Binding IsToday, Converter={StaticResource BoolToVisibility}}"/>
+
                     <!-- Marcadores de campanha: 🚩 começo, 🏆 conclusão. -->
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 ToolTipService.ToolTip="{Binding TooltipText}">
@@ -533,7 +537,7 @@
                             <DataTemplate DataType="{x:Type vm:CalendarMemoryDayGroupViewModel}">
                                 <StackPanel Margin="0,0,0,12">
                                     <TextBlock Text="{Binding DayLabel}" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" Foreground="{StaticResource Brush.Text}"/>
-                                    <ItemsControl ItemsSource="{Binding VisibleScreenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
+                                    <ItemsControl ItemsSource="{Binding Screenshots}" ItemTemplate="{StaticResource CalendarMemoryThumbnailTemplate}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel Orientation="Horizontal"/>
