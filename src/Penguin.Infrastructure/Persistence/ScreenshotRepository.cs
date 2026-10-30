@@ -48,6 +48,16 @@ public class ScreenshotRepository : IScreenshotRepository
         return screenshots;
     }
 
+    public int Count()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM screenshots;";
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
     public IReadOnlyList<Screenshot> GetAll()
     {
         using var connection = new SqliteConnection(_connectionString);

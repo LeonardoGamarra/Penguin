@@ -238,12 +238,28 @@ da sua jornada pelos jogos.
   Memórias, Calendário, bandeja e Configurações); troca de aba sozinho, setas ← → navegam e Esc
   sai. Dá pra refazer em Configurações → Tutorial. As dicas escritas antigas saíram das telas e
   viraram esses passos. Os alvos são marcados com a propriedade anexada `Tutorial.Target`.
+- ✅ **Pílula de status no rodapé** (no lugar do texto em itálico e da barrinha com brilho): resumo da
+  biblioteca ("55 jogos · 1.562 screenshots"), mensagens de evento por ~5 s (borda verde = feito, âmbar
+  = aviso, vermelha = erro; avisos e erros ficam ~15 s, com fundo âmbar/vermelho), "Abrindo Hades…"
+  com um arco azul girando sobre um anel fraco (até 90 s) e, com o jogo rodando, ponto verde + nome +
+  "jogando há 12 min". Cada informação nova entra subindo uns pixels e aparecendo (~0,3 s, uma vez; os
+  relógios da animação são soltos no fim). Só o arco girando anima continuamente, e só enquanto está
+  na pílula e a janela está à vista; o relógio do jogo atualiza em minutos de
+  propósito (a janela é transparente e redesenhada por software: atualizar a cada segundo custava ~1% de
+  CPU). Medido: ~0-0,3% de CPU parado, com jogo rodando, visível ou na bandeja.
 - ✅ **Menos memória**: com ~1500 screenshots e 55 jogos o app usava ~900 MB. As miniaturas
   das galerias (Memórias, Calendário, página do jogo) agora só ficam na RAM enquanto estão
   perto da área visível (uma tela de folga), e saem do cache de disco em ~2 ms quando voltam;
   a capa do card é decodificada em 400 px (a página do jogo carrega a sua em 900 px). Resultado:
   ~450 MB com o app aberto, e ~10-20 MB de memória em uso quando ele está na bandeja (5 s
-  depois de a janela sumir ele faz uma coleta e devolve ao Windows as páginas sem uso).
+  depois de a janela sumir ele faz uma coleta e devolve ao Windows as páginas sem uso). Essa
+  limpeza se repete sozinha quando o menu da bandeja fecha, quando uma sessão de jogo termina e
+  a cada 30 s enquanto a memória em uso passar de ~40 MB com tudo escondido (jogo rodando com
+  screenshots, por exemplo), então a memória não fica "presa" no valor alto depois de atividade.
+- ✅ **Esconder a janela durante o jogo** (Configurações → Inicialização, ligado por padrão): 1
+  minuto depois de um jogo começar, se a janela está aberta e o usuário não está nela, ela vai
+  pra bandeja (o app segue contando tempo e tirando prints) e volta quando o último jogo fecha.
+  Só volta se foi o app que a escondeu; não esconde com o tutorial aberto.
 - ✅ **Botões da janela no visualizador**: nos temas claros eles ficavam quase invisíveis sobre o
   visualizador (sempre escuro); enquanto ele está aberto usam as cores do tema escuro.
 - ✅ **Importar horas da Steam** (Configurações → Dados): lê o `localconfig.vdf` que a

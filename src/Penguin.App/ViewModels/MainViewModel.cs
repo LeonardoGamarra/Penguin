@@ -84,6 +84,9 @@ public class MainViewModel : ObservableObject
     /// </summary>
     public event EventHandler? PlaytimeChanged;
 
+    /// <summary>Algum jogo começou a rodar (true) ou o último que rodava fechou (false) -- a janela usa isso pra se esconder durante o jogo (ver MainWindow).</summary>
+    public event EventHandler<bool>? GameplayChanged;
+
     /// <summary>
     /// Pede uma notificação de verdade do Windows (não só a mensagem
     /// discreta da barra de status) -- disparado quando a captura
@@ -356,11 +359,25 @@ public class MainViewModel : ObservableObject
         TileWidth = GamesPerRowOption.CalculateTileWidth(_libraryViewportWidth, SelectedGamesPerRow.Columns);
 
     private string _statusMessage = Loc.Instance["Status_Ready"];
+    /// <summary>Última mensagem de status. Atribuir mostra a mensagem na pílula do rodapé por alguns segundos (como Info); use <see cref="SetStatus"/> pra marcar sucesso/aviso/erro.</summary>
     public string StatusMessage
     {
         get => _statusMessage;
-        set => SetField(ref _statusMessage, value);
+        set => SetStatus(value, StatusKind.Info);
     }
+
+    /// <summary>A pílula de status do rodapé (resumo, mensagem, jogo abrindo ou rodando).</summary>
+    public StatusPillViewModel Pill { get; }
+
+    /// <summary>Define a mensagem e a mostra na pílula, com a cor do tipo (verde = feito, âmbar = atenção, vermelho = erro).</summary>
+    public void SetStatus(string message, StatusKind kind)
+    {
+        SetStatusQuiet(message);
+        Pill?.ShowMessage(message, kind);
+    }
+
+    /// <summary>Guarda a mensagem sem mostrá-la na pílula (a pílula já mostra o estado: jogo abrindo/rodando).</summary>
+    private void SetStatusQuiet(string message) => SetField(ref _statusMessage, message, nameof(StatusMessage));
 
     /// <summary>Lida direto do assembly (Penguin.App.csproj &lt;Version&gt;) -- exibida no rodapé das Configurações, nunca precisa ser mantida em sincronia manualmente em dois lugares.</summary>
     /// <summary>"Penguin v0.3": a versão sem o ".0" final (0.3.0 aparece como 0.3; 0.3.1 continua 0.3.1).</summary>
@@ -371,20 +388,6 @@ public class MainViewModel : ObservableObject
             var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             return $"Penguin v{(version is null ? "?" : version.Build > 0 ? version.ToString(3) : version.ToString(2))}";
         }
-    }
-
-    private StatusBarState _statusBarState = StatusBarState.Idle;
-
-    /// <summary>
-    /// Estado por trás da barrinha de status (ver MainWindow.xaml): azul
-    /// enquanto um jogo está sendo lançado (entre o clique e o processo
-    /// de fato aparecer pro ProcessWatcher), verde enquanto algum jogo
-    /// está rodando, neutro/escondida no resto do tempo.
-    /// </summary>
-    public StatusBarState StatusBarState
-    {
-        get => _statusBarState;
-        private set => SetField(ref _statusBarState, value);
     }
 
     private bool _autoScreenshotEnabled;
@@ -607,7 +610,7 @@ public class MainViewModel : ObservableObject
         var isFunctionKey = key is >= Key.F1 and <= Key.F24;
         if (modifiers == ModifierKeys.None && !isFunctionKey)
         {
-            StatusMessage = Loc.Instance["Status_ScreenshotShortcutNeedsModifier"];
+            SetStatus(Loc.Instance["Status_ScreenshotShortcutNeedsModifier"], StatusKind.Warning);
             return false;
         }
 
@@ -681,6 +684,8 @@ public class MainViewModel : ObservableObject
         _sessionRepository = sessionRepository;
         _processWatcher = processWatcher;
         _screenshotRepository = screenshotRepository;
+        // Resumo: só os jogos "de verdade" da biblioteca (sem os ocultos nem os desinstalados), o mesmo número que a busca de jogos mostra.
+        Pill = new StatusPillViewModel(() => (Games.Count(g => !g.IsHidden && !g.IsUninstalled), _screenshotRepository.Count()));
         _campaignRepository = campaignRepository;
         _screenshotService = screenshotService;
         _screenshotsDirectory = screenshotService.ScreenshotsRootDirectory;
@@ -717,7 +722,8 @@ public class MainViewModel : ObservableObject
         Loc.Instance.LanguageChanged += (_, _) =>
         {
             ReloadLocalizedOptions();
-            StatusMessage = Loc.Instance["Status_Ready"];
+            SetStatusQuiet(Loc.Instance["Status_Ready"]);
+            Pill.Refresh();
             foreach (var gameViewModel in Games)
                 gameViewModel.RefreshLocalizedText();
         };
@@ -767,6 +773,7 @@ public class MainViewModel : ObservableObject
         ScreenshotShortcutDisplay = FormatShortcut(ScreenshotShortcutModifiers, ScreenshotShortcutKey);
 
         _autoBackupEnabled = loadedSettings.AutoBackupEnabled != false;
+        _hideWindowWhilePlaying = loadedSettings.HideWindowWhilePlaying != false;
         ApplySort();
 
         _processWatcher.GameStarted += OnGameStarted;
@@ -1013,16 +1020,17 @@ public class MainViewModel : ObservableObject
         FileLogger.Log($"[MainViewModel] CaptureManualScreenshot: {runningGames.Count} jogo(s) marcado(s) como em execução.");
         if (runningGames.Count == 0)
         {
-            StatusMessage = Loc.Instance["Status_NoRunningGameForScreenshot"];
+            SetStatus(Loc.Instance["Status_NoRunningGameForScreenshot"], StatusKind.Warning);
             return;
         }
 
         foreach (var gameViewModel in runningGames)
         {
             var screenshot = _screenshotService.TryCapture(gameViewModel.Game);
-            StatusMessage = screenshot is not null
-                ? Loc.Instance.Format("Status_ScreenshotSavedFormat", gameViewModel.Name)
-                : Loc.Instance.Format("Status_ScreenshotFailedFormat", gameViewModel.Name);
+            if (screenshot is not null)
+                SetStatus(Loc.Instance.Format("Status_ScreenshotSavedFormat", gameViewModel.Name), StatusKind.Success);
+            else
+                SetStatus(Loc.Instance.Format("Status_ScreenshotFailedFormat", gameViewModel.Name), StatusKind.Error);
         }
     }
 
@@ -1031,7 +1039,7 @@ public class MainViewModel : ObservableObject
         RunOnUiThread(() =>
         {
             var vm = Games.FirstOrDefault(g => g.Game.Id == screenshot.GameId);
-            StatusMessage = Loc.Instance.Format("Status_AutoScreenshotSavedFormat", vm?.Name ?? Loc.Instance["Status_AutoScreenshotFallbackGameName"]);
+            SetStatus(Loc.Instance.Format("Status_AutoScreenshotSavedFormat", vm?.Name ?? Loc.Instance["Status_AutoScreenshotFallbackGameName"]), StatusKind.Success);
         });
     }
 
@@ -1050,12 +1058,14 @@ public class MainViewModel : ObservableObject
             vm?.RefreshAutoScreenshotState();
 
             var name = vm?.Name ?? Loc.Instance["Status_AutoScreenshotFallbackGameName"];
-            StatusMessage = e.Kind switch
+            var warning = e.Kind switch
             {
                 AutoScreenshotStateChangeKind.AutoDisabledNoWindow => Loc.Instance.Format("Status_AutoScreenshotAutoDisabledFormat", name),
                 AutoScreenshotStateChangeKind.StaleWarningRaised => Loc.Instance.Format("Status_AutoScreenshotStaleWarningFormat", name),
-                _ => StatusMessage,
+                _ => null,
             };
+            if (warning is not null)
+                SetStatus(warning, StatusKind.Warning);
 
             // Notificação de verdade do Windows (não só a barra de status)
             // pros dois casos acionáveis -- pensado especificamente pra
@@ -1231,7 +1241,7 @@ public class MainViewModel : ObservableObject
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(WatchableGames());
 
-        StatusMessage = Loc.Instance.Format("Status_GameAddedFormat", name);
+        SetStatus(Loc.Instance.Format("Status_GameAddedFormat", name), StatusKind.Success);
 
         // Busca a capa só desse jogo (não precisa esperar o próximo
         // "Atualizar biblioteca"/reabrir o app) -- só funciona de verdade
@@ -1317,6 +1327,23 @@ public class MainViewModel : ObservableObject
     /// <summary>Exportar/importar só existem quando o serviço foi fornecido (sempre, no app; testes de VM podem omitir).</summary>
     public bool CanTransferHistory => _historyTransferService is not null;
 
+    private bool _hideWindowWhilePlaying = true;
+    /// <summary>Esconde a janela na bandeja depois de um tempo de jogo e a traz de volta quando o jogo fecha (poupa memória e tira o Penguin da frente) -- ligado por padrão.</summary>
+    public bool HideWindowWhilePlaying
+    {
+        get => _hideWindowWhilePlaying;
+        set
+        {
+            if (_hideWindowWhilePlaying == value)
+                return;
+
+            SetField(ref _hideWindowWhilePlaying, value);
+            var settings = _settingsStore.Load();
+            settings.HideWindowWhilePlaying = value;
+            _settingsStore.Save(settings);
+        }
+    }
+
     private bool _autoBackupEnabled = true;
     /// <summary>Backup automático do banco ao abrir o app (ver DatabaseBackupService) -- ligado por padrão.</summary>
     public bool AutoBackupEnabled
@@ -1337,7 +1364,7 @@ public class MainViewModel : ObservableObject
     public HistoryExportResult ExportHistory(string filePath)
     {
         var result = _historyTransferService!.Export(filePath);
-        StatusMessage = Loc.Instance.Format("Status_HistoryExportedFormat", result.Games, result.Sessions);
+        SetStatus(Loc.Instance.Format("Status_HistoryExportedFormat", result.Games, result.Sessions), StatusKind.Success);
         return result;
     }
 
@@ -1363,7 +1390,7 @@ public class MainViewModel : ObservableObject
         foreach (var gameViewModel in Games)
             gameViewModel.TotalPlaytime = _sessionRepository.GetTotalPlaytime(gameViewModel.Game.Id);
 
-        StatusMessage = Loc.Instance.Format("Status_SteamPlaytimeImportedFormat", result.GamesUpdated);
+        SetStatus(Loc.Instance.Format("Status_SteamPlaytimeImportedFormat", result.GamesUpdated), StatusKind.Success);
         PlaytimeChanged?.Invoke(this, EventArgs.Empty);
         return result;
     }
@@ -1375,7 +1402,7 @@ public class MainViewModel : ObservableObject
 
         LoadFromDatabase();
         _processWatcher.SetWatchedLibrary(WatchableGames());
-        StatusMessage = Loc.Instance.Format("Status_HistoryImportedFormat", result.SessionsAdded, result.CampaignsAdded);
+        SetStatus(Loc.Instance.Format("Status_HistoryImportedFormat", result.SessionsAdded, result.CampaignsAdded), StatusKind.Success);
         PlaytimeChanged?.Invoke(this, EventArgs.Empty);
         return result;
     }
@@ -1585,37 +1612,42 @@ public class MainViewModel : ObservableObject
 
         if (gameViewModel.IsUninstalled)
         {
-            StatusMessage = Loc.Instance.Format("Status_CannotLaunchUninstalledFormat", gameViewModel.Name);
+            SetStatus(Loc.Instance.Format("Status_CannotLaunchUninstalledFormat", gameViewModel.Name), StatusKind.Warning);
             return;
         }
 
         if (!_launchersByPlatform.TryGetValue(gameViewModel.Game.Platform, out var launcher))
         {
-            StatusMessage = Loc.Instance.Format("Status_PlatformNotSupportedFormat", gameViewModel.Game.Platform);
+            SetStatus(Loc.Instance.Format("Status_PlatformNotSupportedFormat", gameViewModel.Game.Platform), StatusKind.Warning);
             return;
         }
 
         try
         {
             launcher.Launch(gameViewModel.Game);
-            StatusMessage = Loc.Instance.Format("Status_LaunchingGameFormat", gameViewModel.Name);
-            if (StatusBarState != StatusBarState.Running)
-                StatusBarState = StatusBarState.Launching;
+            var launching = Loc.Instance.Format("Status_LaunchingGameFormat", gameViewModel.Name);
+            SetStatusQuiet(launching);
+            if (!Games.Any(g => g.IsRunning))
+                Pill.SetLaunching(launching);
         }
         catch (Exception ex)
         {
             // Falhas síncronas (ex.: executável não encontrado) não podem
             // derrubar a UI inteira — viram mensagem de status.
-            StatusMessage = Loc.Instance.Format("Status_LaunchFailedFormat", gameViewModel.Name, ex.Message);
             if (!Games.Any(g => g.IsRunning))
-                StatusBarState = StatusBarState.Idle;
+                Pill.SetIdle();
+            SetStatus(Loc.Instance.Format("Status_LaunchFailedFormat", gameViewModel.Name, ex.Message), StatusKind.Error);
         }
     }
 
     private void OnLaunchStatusChanged(object? sender, string message)
     {
         FileLogger.Log($"[MainViewModel] LaunchStatusChanged recebido: {message}");
-        RunOnUiThread(() => StatusMessage = message);
+        RunOnUiThread(() =>
+        {
+            SetStatusQuiet(message);
+            Pill.UpdateLaunchingText(message);
+        });
     }
 
     private void OnGameStarted(object? sender, Game game)
@@ -1628,8 +1660,9 @@ public class MainViewModel : ObservableObject
                 vm.IsRunning = true;
                 vm.RunningSince = DateTime.UtcNow;
                 vm.LastPlayedAt = DateTime.UtcNow;
-                StatusMessage = Loc.Instance.Format("Status_GameRunningFormat", vm.Name);
-                StatusBarState = StatusBarState.Running;
+                SetStatusQuiet(Loc.Instance.Format("Status_GameRunningFormat", vm.Name));
+                Pill.SetRunning(vm.Name, vm.RunningSince ?? DateTime.UtcNow);
+                GameplayChanged?.Invoke(this, true);
             }
         });
     }
@@ -1650,9 +1683,15 @@ public class MainViewModel : ObservableObject
                 StatusMessage = Loc.Instance.Format("Status_SessionRecordedFormat", vm.Name, session.Duration.ToString(@"hh\:mm\:ss"));
             }
 
-            StatusBarState = Games.Any(g => g.IsRunning) ? StatusBarState.Running : StatusBarState.Idle;
+            var stillRunning = Games.FirstOrDefault(g => g.IsRunning);
+            if (stillRunning is not null)
+                Pill.SetRunning(stillRunning.Name, stillRunning.RunningSince ?? DateTime.UtcNow);
+            else
+                Pill.SetIdle();
 
             PlaytimeChanged?.Invoke(this, EventArgs.Empty);
+            if (!Games.Any(g => g.IsRunning))
+                GameplayChanged?.Invoke(this, false);
         });
     }
 }

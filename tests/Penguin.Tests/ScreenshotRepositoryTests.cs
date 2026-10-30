@@ -127,4 +127,20 @@ public class ScreenshotRepositoryTests : IDisposable
         screenshotRepo.SetFavorite(new[] { first.Id }, false);
         Assert.All(screenshotRepo.GetAll(), s => Assert.False(s.IsFavorite));
     }
+
+    [Fact]
+    public void Count_ReturnsTheTotalNumberOfScreenshots()
+    {
+        DatabaseInitializer.Initialize(ConnectionString);
+        var gameRepo = new GameRepository(ConnectionString);
+        var screenshotRepo = new ScreenshotRepository(ConnectionString);
+        Assert.Equal(0, screenshotRepo.Count());
+
+        var game = new Game { Name = "A Short Hike", Platform = Platform.Steam, PlatformGameId = "1" };
+        gameRepo.Upsert(game);
+        screenshotRepo.Add(new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow, FilePath = @"C:\shots1.png" });
+        screenshotRepo.Add(new Screenshot { GameId = game.Id, TakenAt = DateTime.UtcNow.AddMinutes(1), FilePath = @"C:\shots2.png" });
+
+        Assert.Equal(2, screenshotRepo.Count());
+    }
 }

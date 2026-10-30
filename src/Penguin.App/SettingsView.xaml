@@ -122,6 +122,9 @@
                         <TextBlock Text="{Binding Path=[Settings_StartWithWindowsDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
                         <CheckBox Style="{StaticResource SwitchCheckBox}" IsChecked="{Binding StartWithWindows}"
                                   Content="{Binding Path=[Settings_StartWithWindows], Source={x:Static loc:Loc.Instance}}"/>
+                        <CheckBox Style="{StaticResource SwitchCheckBox}" Margin="0,12,0,0" IsChecked="{Binding HideWindowWhilePlaying}"
+                                  Content="{Binding Path=[Settings_HideWhilePlaying], Source={x:Static loc:Loc.Instance}}"/>
+                        <TextBlock Text="{Binding Path=[Settings_HideWhilePlayingDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
 

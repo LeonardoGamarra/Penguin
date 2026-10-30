@@ -91,14 +91,19 @@
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="40" ShadowDepth="10" Opacity="0.55"/>
                 </Border.Effect>
-                <StackPanel>
-                    <Border Height="150" CornerRadius="22,22,0,0">
+                <Grid>
+                    <!-- Brilho azul atrás do cartão inteiro: nasce no logo e se dissolve devagar por trás do texto (antes ficava preso ao bloco do logo e era cortado). -->
+                    <Border CornerRadius="22" IsHitTestVisible="False">
                         <Border.Background>
-                            <RadialGradientBrush Center="0.5,0.4" RadiusX="0.7" RadiusY="0.9">
-                                <GradientStop Color="#33407FD8" Offset="0"/>
+                            <RadialGradientBrush Center="0.5,0.24" RadiusX="0.85" RadiusY="0.78" GradientOrigin="0.5,0.24">
+                                <GradientStop Color="#40407FD8" Offset="0"/>
+                                <GradientStop Color="#18407FD8" Offset="0.55"/>
                                 <GradientStop Color="#00407FD8" Offset="1"/>
                             </RadialGradientBrush>
                         </Border.Background>
+                    </Border>
+                <StackPanel>
+                    <Border Height="150">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Image Source="pack://application:,,,/Assets/penguin_icon.png" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality"/>
                             <TextBlock FontFamily="{StaticResource Font.Brand}" FontWeight="Bold" FontSize="40" VerticalAlignment="Center" Margin="12,6,0,0"
@@ -120,6 +125,7 @@
                                 Content="{Binding Path=[Tutorial_Start], Source={x:Static loc:Loc.Instance}}"/>
                     </Grid>
                 </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Grid>
