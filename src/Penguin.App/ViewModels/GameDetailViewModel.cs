@@ -187,33 +187,12 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     /// cima continuar legível. O fundo da janela é escuro, então menos opacidade = mais escuro.
     /// </summary>
     public double HeroOpacity => _heroOpacity;
+
+    private double _heroBlur;
+
+    /// <summary>Raio do desfoque do hero, proporcional ao detalhe da imagem (0 = liso, fica nítido; 10 = muito detalhado, vira só atmosfera) -- é o detalhe, mais que a claridade, que atrapalha a leitura do texto por cima.</summary>
+    public double HeroBlur => _heroBlur;
     public bool HasNoHero => _heroImage is null;
-
-    /// <summary>Claridade média (0 a 1) da parte de cima do hero, que é a que fica atrás do texto: amostra uma versão minúscula da imagem.</summary>
-    private static double MeasureBrightness(System.Windows.Media.Imaging.BitmapSource image)
-    {
-        const double sampleWidth = 48;
-        var scaled = new System.Windows.Media.Imaging.TransformedBitmap(image,
-            new System.Windows.Media.ScaleTransform(sampleWidth / image.PixelWidth, sampleWidth / image.PixelWidth));
-        var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(scaled, System.Windows.Media.PixelFormats.Bgra32, null, 0);
-        var width = converted.PixelWidth;
-        var height = Math.Max(1, (int)(converted.PixelHeight * 0.7));
-        var stride = width * 4;
-        var pixels = new byte[stride * converted.PixelHeight];
-        converted.CopyPixels(pixels, stride, 0);
-
-        double sum = 0;
-        for (var y = 0; y < height; y++)
-        {
-            for (var x = 0; x < width; x++)
-            {
-                var i = y * stride + x * 4;
-                sum += (0.2126 * pixels[i + 2] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i]) / 255;
-            }
-        }
-
-        return sum / (width * height);
-    }
 
     private async Task LoadBackdropAsync(Func<Game, Task<string?>> findHero)
     {
@@ -231,9 +210,12 @@ public class GameDetailViewModel : ObservableObject, IDisposable
             bitmap.DecodePixelWidth = 1920;
             bitmap.EndInit();
             bitmap.Freeze();
-            _heroOpacity = Math.Clamp(0.9 - (MeasureBrightness(bitmap) - 0.32) * 1.1, 0.4, 0.9);
+            var analysis = HeroAnalysis.Measure(bitmap);
+            _heroOpacity = Math.Clamp(0.9 - (analysis.Brightness - 0.32) * 1.1, 0.4, 0.9);
+            _heroBlur = Math.Clamp((analysis.Detail - 0.018) * 250, 0, 10);
             _heroImage = bitmap;
             RaisePropertyChanged(nameof(HeroOpacity));
+            RaisePropertyChanged(nameof(HeroBlur));
             RaisePropertyChanged(nameof(HeroImage));
             RaisePropertyChanged(nameof(HasHero));
             RaisePropertyChanged(nameof(HasNoHero));

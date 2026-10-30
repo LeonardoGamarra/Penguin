@@ -635,7 +635,10 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <StackPanel Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left">
+                                    <!-- Painel escuro translúcido atrás da descrição: texto longo sobre o hero é o que mais sofre. -->
+                                    <Border Grid.Column="2" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="20,16"
+                                            CornerRadius="16" Background="#8C131315" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                    <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                             <TextBlock Text="{Binding Path=[Detail_Description], Source={x:Static loc:Loc.Instance}}" FontSize="22" FontWeight="Bold" Foreground="#AAAAAA" VerticalAlignment="Center"/>
                                             <Button Content="{Binding Path=[Detail_RefreshDescription], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshDescriptionCommand}"
@@ -650,6 +653,7 @@
                                         <TextBlock Text="{Binding Path=[Detail_NoDescription], Source={x:Static loc:Loc.Instance}}" FontSize="14" Foreground="#777777" FontStyle="Italic"
                                                    Visibility="{Binding HasDescription, Converter={StaticResource InverseBoolToVisibility}}"/>
                                     </StackPanel>
+                                    </Border>
                                 </Grid>
 
                                 <!-- Fileira de screenshots (miniaturas lado a lado, centralizadas) -->
