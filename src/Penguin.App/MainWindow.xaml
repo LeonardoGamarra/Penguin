@@ -31,10 +31,13 @@
 
         <!-- Barra lateral -->
         <StackPanel Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Background="{StaticResource Brush.Sidebar}">
-            <StackPanel Orientation="Horizontal" Margin="20,20,16,26">
-                <Image Source="pack://application:,,,/Assets/penguin_icon.png" Width="28" Height="28"/>
-                <TextBlock Text="Penguin" FontSize="16" FontWeight="Bold" Foreground="White"
-                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="18,18,12,22">
+                <Image Source="pack://application:,,,/Assets/penguin_icon.png" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- Nome: "Pen" branco, "guin" no azul do app e o ponto laranja (o bico), em Outfit Bold. -->
+                <TextBlock FontFamily="{StaticResource Font.Brand}" FontWeight="Bold" FontSize="23" VerticalAlignment="Center" Margin="9,5,0,0" Foreground="White"
+                           AutomationProperties.Name="Penguin">
+                    <Run Text="Pen"/><Run Text="guin" Foreground="{StaticResource Brush.Accent}"/><Run Text="." Foreground="{StaticResource Brush.Beak}"/>
+                </TextBlock>
             </StackPanel>
 
             <StackPanel Margin="12,0">

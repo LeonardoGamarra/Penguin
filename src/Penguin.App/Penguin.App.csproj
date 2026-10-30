@@ -41,6 +41,9 @@
          unha pro tamanho da bandeja dava exatamente o quadrado preto que
          motivou usar o PNG ali em vez do ico. -->
     <Resource Include="Assets\penguin_icon.png" />
+    <!-- Outfit Bold (licença livre OFL, ver Assets\Fonts\Outfit-OFL.txt): fonte só do nome "Penguin" na barra
+         lateral, embutida pra não depender de instalar nada no Windows. -->
+    <Resource Include="Assets\Fonts\Outfit-Bold.ttf" />
   </ItemGroup>
 
 </Project>
