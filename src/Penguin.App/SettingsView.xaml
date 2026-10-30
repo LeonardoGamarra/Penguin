@@ -6,128 +6,283 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <app:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibility"/>
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-        </Style>
+
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
         </Style>
-        <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Padding" Value="8,6"/>
+
+        <!-- Cartão de um assunto: superfície arredondada com borda fina (a "Zona de perigo" troca a borda por vermelho). -->
+        <Style x:Key="SettingsCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Brush.Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#555"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="18,16"/>
+            <Setter Property="Margin" Value="7"/>
         </Style>
-        <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="FontSize" Value="16"/>
+        <Style x:Key="CardTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+        </Style>
+        <Style x:Key="CardDesc" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RowHint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+
+        <!-- Tecla do atalho: botão que parece uma tecla (borda inferior mais grossa). -->
+        <Style x:Key="KbdButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinWidth" Value="64"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{StaticResource Brush.Surface2}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1,1,1,3" CornerRadius="8" Padding="14,4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
-        <Style x:Key="SectionBlock" TargetType="StackPanel">
-            <Setter Property="Margin" Value="0,0,0,32"/>
+
+        <!-- Etiqueta âmbar de funcionalidade que ainda não existe. -->
+        <Style x:Key="SoonBadge" TargetType="Border">
+            <Setter Property="Background" Value="#E0A030"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
-            <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="24" FontWeight="Bold" Margin="0,0,0,24"/>
+    <!-- Título fixo no topo (alinhado aos botões da janela); só os cartões rolam, com a barra de rolagem recuada 16 px como nas outras telas. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="{Binding Path=[Settings_Title], Source={x:Static loc:Loc.Instance}}" FontSize="26" FontWeight="Bold"
+                   Height="42" Margin="16,16,0,0" VerticalAlignment="Center"/>
+    <ScrollViewer x:Name="PageScroll" Grid.Row="1" Margin="0,6,16,0" VerticalScrollBarVisibility="Auto" IsVisibleChanged="OnPageVisibleChanged">
+        <StackPanel Margin="9,0,9,24">
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_Language], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguageOption}"/>
-                <TextBlock Text="{Binding Path=[Settings_LanguageDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_Startup], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <CheckBox Content="{Binding Path=[Settings_StartWithWindows], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding StartWithWindows}"/>
-                <TextBlock Text="{Binding Path=[Settings_StartWithWindowsDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
+                <!-- Idioma -->
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_Language], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="{Binding Path=[Settings_LanguageDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
+                        <ComboBox HorizontalAlignment="Left" MinWidth="200" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguageOption}"/>
+                    </StackPanel>
+                </Border>
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_Library], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <Button Content="{Binding Path=[Settings_RefreshLibrary], Source={x:Static loc:Loc.Instance}}" Command="{Binding RefreshLibraryCommand}"/>
-                <TextBlock Text="{Binding Path=[Settings_RefreshLibraryDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0"/>
-            </StackPanel>
+                <!-- Inicialização -->
+                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_Startup], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="{Binding Path=[Settings_StartWithWindowsDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
+                        <CheckBox Style="{StaticResource SwitchCheckBox}" IsChecked="{Binding StartWithWindows}"
+                                  Content="{Binding Path=[Settings_StartWithWindows], Source={x:Static loc:Loc.Instance}}"/>
+                    </StackPanel>
+                </Border>
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_Screenshots], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <CheckBox Content="{Binding Path=[Settings_AutoScreenshot], Source={x:Static loc:Loc.Instance}}" IsChecked="{Binding AutoScreenshotEnabled}"/>
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <TextBlock Text="{Binding Path=[Settings_Every], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
-                    <ComboBox ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding SelectedAutoScreenshotInterval}" Width="90"/>
-                    <TextBlock Text="{Binding Path=[Settings_MinWhilePlaying], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="6,0,0,0" Opacity="0.8"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                    <TextBlock Text="{Binding Path=[Settings_ManualShortcutLabel], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
-                    <Button Content="{Binding ScreenshotShortcutDisplay}" Width="140" Click="OnChangeScreenshotShortcutClick"
-                            Visibility="{Binding IsCapturingScreenshotShortcut, Converter={StaticResource InverseBoolToVisibility}}"/>
-                    <Button x:Name="ScreenshotShortcutCaptureButton" Content="{Binding Path=[Settings_PressAKey], Source={x:Static loc:Loc.Instance}}" Width="140"
-                            PreviewKeyDown="OnScreenshotShortcutCaptureKeyDown" IsVisibleChanged="OnScreenshotShortcutCaptureButtonVisibleChanged"
-                            Visibility="{Binding IsCapturingScreenshotShortcut, Converter={StaticResource BoolToVisibility}}"/>
-                </StackPanel>
-                <TextBlock Text="{Binding Path=[Settings_ManualShortcutDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <!-- Biblioteca -->
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_Library], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="{Binding Path=[Settings_RefreshLibraryDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
+                        <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Command="{Binding RefreshLibraryCommand}"
+                                Content="{Binding Path=[Settings_RefreshLibrary], Source={x:Static loc:Loc.Instance}}"/>
+                    </StackPanel>
+                </Border>
 
-                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                    <TextBlock Text="{Binding Path=[Settings_CaptureMode], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8"/>
-                    <ComboBox ItemsSource="{Binding ScreenshotCaptureModeOptions}" SelectedItem="{Binding SelectedScreenshotCaptureMode}" Width="180"/>
-                </StackPanel>
-                <TextBlock Text="{Binding Path=[Settings_CaptureModeDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <!-- Capas -->
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_CoversTitle], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Style="{StaticResource CardDesc}">
+                            <Run Text="{Binding Path=[Settings_CoversIntro1], Source={x:Static loc:Loc.Instance}, Mode=OneWay}"/>
+                            <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api" RequestNavigate="OnSteamGridDbLinkClick">steamgriddb.com</Hyperlink>
+                            <Run Text="{Binding Path=[Settings_CoversIntro2], Source={x:Static loc:Loc.Instance}, Mode=OneWay}"/>
+                        </TextBlock>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border CornerRadius="12" Background="{StaticResource Brush.Bg}" BorderThickness="1" Padding="12,7">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBox Background="Transparent" BorderThickness="0" Padding="0" Foreground="{StaticResource Brush.Text}"
+                                         CaretBrush="{StaticResource Brush.Text}" Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}"/>
+                            </Border>
+                            <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="8,0,0,0" Command="{Binding SaveSteamGridDbApiKeyCommand}"
+                                    Content="{Binding Path=[Settings_SaveKey], Source={x:Static loc:Loc.Instance}}"/>
+                        </Grid>
+                        <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Command="{Binding FetchMissingCoverArtCommand}"
+                                Content="{Binding Path=[Settings_FetchMissingCovers], Source={x:Static loc:Loc.Instance}}"/>
+                        <TextBlock Text="{Binding Path=[Settings_FetchMissingCoversDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource RowHint}" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
 
-                <TextBlock Text="{Binding Path=[Settings_ScreenshotsFolder], Source={x:Static loc:Loc.Instance}}" Margin="0,18,0,6" Opacity="0.9"/>
-                <TextBlock Text="{Binding ScreenshotsDirectory}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Opacity="0.8"/>
-                <Button Content="{Binding Path=[Settings_ChangeScreenshotsFolder], Source={x:Static loc:Loc.Instance}}" Click="OnChangeScreenshotsFolderClick" Margin="0,8,0,0"/>
-                <TextBlock Text="{Binding Path=[Settings_ScreenshotsFolderDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
+                <!-- Screenshots -->
+                <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_Screenshots], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_CoversTitle], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,10">
-                    <Run Text="{Binding Path=[Settings_CoversIntro1], Source={x:Static loc:Loc.Instance}, Mode=OneWay}"/>
-                    <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api" RequestNavigate="OnSteamGridDbLinkClick">steamgriddb.com</Hyperlink>
-                    <Run Text="{Binding Path=[Settings_CoversIntro2], Source={x:Static loc:Loc.Instance}, Mode=OneWay}"/>
-                </TextBlock>
-                <StackPanel Orientation="Horizontal">
-                    <TextBox Width="360" Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}"/>
-                    <Button Content="{Binding Path=[Settings_SaveKey], Source={x:Static loc:Loc.Instance}}" Command="{Binding SaveSteamGridDbApiKeyCommand}" Margin="8,0,0,0"/>
-                </StackPanel>
-                <Button Content="{Binding Path=[Settings_FetchMissingCovers], Source={x:Static loc:Loc.Instance}}" Command="{Binding FetchMissingCoverArtCommand}" Margin="0,10,0,0"/>
-                <TextBlock Text="{Binding Path=[Settings_FetchMissingCoversDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
+                        <CheckBox Style="{StaticResource SwitchCheckBox}" Margin="0,8,0,0" IsChecked="{Binding AutoScreenshotEnabled}"
+                                  Content="{Binding Path=[Settings_AutoScreenshot], Source={x:Static loc:Loc.Instance}}"/>
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_ResetPlaytimes], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <Button Content="{Binding Path=[Settings_ResetPlaytimes], Source={x:Static loc:Loc.Instance}}" Click="OnResetPlaytimesClick"
-                        Background="#E74C3C" Foreground="White"/>
-                <TextBlock Text="{Binding Path=[Settings_ResetPlaytimesDesc], Source={x:Static loc:Loc.Instance}}"
-                           Opacity="0.6" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource RowLabel}" Margin="0,0,10,0" Text="{Binding Path=[Settings_Every], Source={x:Static loc:Loc.Instance}}"/>
+                            <ComboBox Width="90" ItemsSource="{Binding AutoScreenshotIntervalOptions}" SelectedItem="{Binding SelectedAutoScreenshotInterval}"/>
+                            <TextBlock Style="{StaticResource RowLabel}" Margin="2,0,0,0" Foreground="{StaticResource Brush.Muted}"
+                                       Text="{Binding Path=[Settings_MinWhilePlaying], Source={x:Static loc:Loc.Instance}}"/>
+                        </StackPanel>
 
-            <StackPanel Style="{StaticResource SectionBlock}">
-                <TextBlock Text="{Binding Path=[Settings_Tips], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource SectionTitle}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip1], Source={x:Static loc:Loc.Instance}}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip2], Source={x:Static loc:Loc.Instance}}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,4" Text="{Binding Path=[Settings_Tip3], Source={x:Static loc:Loc.Instance}}"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="{Binding Path=[Settings_Tip4], Source={x:Static loc:Loc.Instance}}"/>
-            </StackPanel>
+                        <!-- Atalho manual: o botão vira "Pressione uma tecla..." enquanto captura. -->
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="{Binding Path=[Settings_ManualShortcutLabel], Source={x:Static loc:Loc.Instance}}"/>
+                            <StackPanel Grid.Column="1">
+                                <Button Style="{StaticResource KbdButton}" Content="{Binding ScreenshotShortcutDisplay}" Click="OnChangeScreenshotShortcutClick"
+                                        Visibility="{Binding IsCapturingScreenshotShortcut, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                <Button x:Name="ScreenshotShortcutCaptureButton" Style="{StaticResource KbdButton}" Content="{Binding Path=[Settings_PressAKey], Source={x:Static loc:Loc.Instance}}"
+                                        PreviewKeyDown="OnScreenshotShortcutCaptureKeyDown" IsVisibleChanged="OnScreenshotShortcutCaptureButtonVisibleChanged"
+                                        Visibility="{Binding IsCapturingScreenshotShortcut, Converter={StaticResource BoolToVisibility}}"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding Path=[Settings_ManualShortcutDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource RowHint}"/>
 
-            <TextBlock Text="{Binding AppVersionDisplay}" Opacity="0.4" FontSize="11" HorizontalAlignment="Left"/>
+                        <!-- Modo de captura -->
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="{Binding Path=[Settings_CaptureMode], Source={x:Static loc:Loc.Instance}}"/>
+                            <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding ScreenshotCaptureModeOptions}" SelectedItem="{Binding SelectedScreenshotCaptureMode}"/>
+                        </Grid>
+                        <TextBlock Text="{Binding Path=[Settings_CaptureModeDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource RowHint}"/>
+
+                        <!-- Pasta das screenshots -->
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource RowLabel}" VerticalAlignment="Top" Text="{Binding Path=[Settings_ScreenshotsFolder], Source={x:Static loc:Loc.Instance}}"/>
+                                <TextBlock Text="{Binding Path=[Settings_ScreenshotsFolderDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource RowHint}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Border CornerRadius="12" Background="{StaticResource Brush.Surface2}" Padding="12,7" MaxWidth="280" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ScreenshotsDirectory}" ToolTip="{Binding ScreenshotsDirectory}" FontFamily="Consolas" FontSize="12"
+                                               Foreground="{StaticResource Brush.Muted}" TextTrimming="CharacterEllipsis"/>
+                                </Border>
+                                <Button Style="{StaticResource PillButton}" Margin="8,0,0,0" Click="OnChangeScreenshotsFolderClick"
+                                        Content="{Binding Path=[Settings_ChangeScreenshotsFolder], Source={x:Static loc:Loc.Instance}}"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Dados: funcionalidades ainda não implementadas (desligadas, com a etiqueta "Em breve"). -->
+                <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Path=[Settings_Data], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                            <Border Style="{StaticResource SoonBadge}">
+                                <TextBlock Text="{Binding Path=[Settings_ComingSoon], Source={x:Static loc:Loc.Instance}}" FontSize="9" FontWeight="Bold" Foreground="#2A1A00"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_DataDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
+                        <StackPanel Orientation="Horizontal" Opacity="0.45">
+                            <Button Style="{StaticResource PillButton}" IsEnabled="False" Margin="0,0,8,0"
+                                    ToolTip="{Binding Path=[Settings_ComingSoon], Source={x:Static loc:Loc.Instance}}"
+                                    Content="{Binding Path=[Settings_ExportHistory], Source={x:Static loc:Loc.Instance}}"/>
+                            <Button Style="{StaticResource PillButton}" IsEnabled="False"
+                                    ToolTip="{Binding Path=[Settings_ComingSoon], Source={x:Static loc:Loc.Instance}}"
+                                    Content="{Binding Path=[Settings_ImportHistory], Source={x:Static loc:Loc.Instance}}"/>
+                        </StackPanel>
+                        <CheckBox Style="{StaticResource SwitchCheckBox}" IsEnabled="False" Opacity="0.45" Margin="0,10,0,0"
+                                  ToolTip="{Binding Path=[Settings_ComingSoon], Source={x:Static loc:Loc.Instance}}"
+                                  Content="{Binding Path=[Settings_AutoBackup], Source={x:Static loc:Loc.Instance}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Zona de perigo -->
+                <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}" BorderBrush="#80E5484D">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_DangerZone], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="{Binding Path=[Settings_ResetPlaytimesDesc], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardDesc}"/>
+                        <Button Style="{StaticResource DangerPillButton}" HorizontalAlignment="Left" Click="OnResetPlaytimesClick"
+                                Content="{Binding Path=[Settings_ResetPlaytimes], Source={x:Static loc:Loc.Instance}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Dicas -->
+                <Border Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Path=[Settings_Tips], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip1], Source={x:Static loc:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip2], Source={x:Static loc:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip3], Source={x:Static loc:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource RowHint}" FontSize="12" Text="{Binding Path=[Settings_Tip4], Source={x:Static loc:Loc.Instance}}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="{Binding AppVersionDisplay}" Foreground="{StaticResource Brush.Muted}" FontSize="11" HorizontalAlignment="Center" Margin="0,10,0,0"/>
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </UserControl>
