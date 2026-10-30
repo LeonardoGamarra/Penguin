@@ -13,6 +13,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Penguin.App</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <AssemblyName>Penguin</AssemblyName>
     <AssemblyTitle>Penguin</AssemblyTitle>
     <Product>Penguin</Product>
     <Version>0.3.0</Version>
