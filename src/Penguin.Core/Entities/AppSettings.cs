@@ -58,4 +58,7 @@ public class AppSettings
 
     /// <summary>Flags do enum System.Windows.Input.ModifierKeys (None=0, Alt=1, Control=2, Shift=4, Windows=8). Null (nunca configurado) cai no padrão None.</summary>
     public int? ScreenshotShortcutModifiers { get; set; }
+
+    /// <summary>Backup automático do banco (uma cópia por dia de uso, só as últimas ficam) -- null (nunca configurado) é tratado como ligado, o padrão do app.</summary>
+    public bool? AutoBackupEnabled { get; set; }
 }

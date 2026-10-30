@@ -362,6 +362,16 @@ public partial class MainWindow : Window
     private void ShowTrayNotification(string title, string message) =>
         _trayIcon?.ShowBalloonTip(4000, title, message, System.Windows.Forms.ToolTipIcon.Warning);
 
+    /// <summary>Fecha de verdade e abre o app de novo (usado ao restaurar um backup, que só vale na próxima abertura).</summary>
+    public void RestartApplication()
+    {
+        var executable = Environment.ProcessPath;
+        if (executable is not null)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = executable, UseShellExecute = true });
+
+        ExitApplication();
+    }
+
     /// <summary>
     /// Único caminho de saída de verdade do app -- fecha tudo que roda em
     /// background (tracking de tempo, screenshot automático), tira o
@@ -384,6 +394,32 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Backup automático do banco ao abrir o app (uma cópia por dia de uso, só as últimas 5 ficam), em segundo
+    /// plano pra não atrasar a abertura. Antes de qualquer outra coisa mexer no banco, pra a cópia sair do
+    /// estado em que o usuário o deixou. Falha de backup nunca derruba o app: só vai pro log.
+    /// </summary>
+    private static void StartAutomaticBackup(string databasePath)
+    {
+        var settingsFilePath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(databasePath)!, "settings.json");
+        if (new JsonAppSettingsStore(settingsFilePath).Load().AutoBackupEnabled == false)
+            return;
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var created = DatabaseBackupService.CreateIfDue(databasePath, DatabaseBackupService.GetDefaultBackupDirectory());
+                if (created is not null)
+                    FileLogger.Log($"[MainWindow] Backup do banco criado: {created}");
+            }
+            catch (Exception ex)
+            {
+                FileLogger.LogException("[MainWindow] Backup automático do banco", ex);
+            }
+        });
+    }
+
+    /// <summary>
     /// Composition root manual (sem container de DI ainda — desnecessário
     /// para o tamanho atual do projeto). Se a lista de dependências crescer
     /// muito, é aqui que entraria Microsoft.Extensions.DependencyInjection.
@@ -392,7 +428,12 @@ public partial class MainWindow : Window
     {
         var dbPath = DatabaseInitializer.GetDefaultDatabasePath();
         var connectionString = $"Data Source={dbPath}";
+        // Restauração de backup pedida na sessão anterior (Configurações > Dados): a troca do banco só pode ser feita agora, antes de abri-lo.
+        if (DatabaseBackupService.ApplyPendingRestore(dbPath, DatabaseBackupService.GetDefaultBackupDirectory()))
+            FileLogger.Log("[MainWindow] Backup restaurado no lugar do banco.");
+
         DatabaseInitializer.Initialize(connectionString);
+        StartAutomaticBackup(dbPath);
 
         IGameRepository gameRepository = new GameRepository(connectionString);
         ISessionRepository sessionRepository = new SessionRepository(connectionString);
@@ -413,6 +454,7 @@ public partial class MainWindow : Window
             new EaPlatform.EaLauncher(),
             new ManualPlatform.ManualLauncher(),
         };
+        IHistoryTransferService historyTransferService = new HistoryTransferService(gameRepository, sessionRepository, campaignRepository);
         IProcessWatcher processWatcher = new ProcessWatcher();
 
         var settingsFilePath = System.IO.Path.Combine(
@@ -446,7 +488,7 @@ public partial class MainWindow : Window
         var libraryViewModel = new MainViewModel(
             scanners, launchers, gameRepository, sessionRepository, processWatcher,
             screenshotRepository, campaignRepository, screenshotService, autoScreenshotScheduler, descriptionService,
-            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog, heroArtService);
+            coverArtService, steamCdnCoverArtService, settingsStore, tagCatalog, heroArtService, historyTransferService);
 
         var memoriesViewModel = new MemoriesViewModel(gameRepository, screenshotRepository, tagCatalog);
         var calendarViewModel = new CalendarViewModel(gameRepository, sessionRepository, campaignRepository, screenshotRepository, tagCatalog);
