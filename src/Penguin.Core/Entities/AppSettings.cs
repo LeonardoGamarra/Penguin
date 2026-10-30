@@ -67,4 +67,7 @@ public class AppSettings
 
     /// <summary>O tutorial de primeiro uso já foi mostrado (concluído ou dispensado) -- null/false = ainda não, abre sozinho na próxima vez que a janela aparecer.</summary>
     public bool? TutorialSeen { get; set; }
+
+    /// <summary>Esconde a janela na bandeja depois de um tempo de jogo e a traz de volta quando o jogo fecha -- null (nunca configurado) é tratado como ligado.</summary>
+    public bool? HideWindowWhilePlaying { get; set; }
 }

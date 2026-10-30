@@ -58,7 +58,7 @@ public partial class MainWindow : Window
                 return;
 
             SidebarColumn.Width = _viewModel.IsViewerImmersive ? new GridLength(0) : new GridLength(200);
-            FooterRow.Height = _viewModel.IsViewerImmersive ? new GridLength(0) : new GridLength(36);
+            FooterRow.Height = _viewModel.IsViewerImmersive ? new GridLength(0) : new GridLength(40);
         };
 
         SourceInitialized += OnSourceInitialized;
@@ -87,7 +87,16 @@ public partial class MainWindow : Window
         TutorialLayer.Finished += OnTutorialFinished;
         ScreenshotViewer.AnyViewerVisibleChanged += (_, open) => UseDarkCaptionButtons(open);
         IsVisibleChanged += OnFirstVisibleStartTutorial;
-        IsVisibleChanged += OnVisibleChangedTrimMemory;
+        // Memória na bandeja (ver MemoryTrimmer): limpa quando a janela some, quando uma sessão de jogo termina e de tempos em tempos.
+        _viewModel.Library.GameplayChanged += OnGameplayChanged;
+        _viewModel.Library.Pill.EntryAnimationRequested += (_, _) => PlayPillEntry();
+        // A pílula de status só anima/conta o tempo com a janela à vista (escondida na bandeja ou minimizada, nada roda).
+        IsVisibleChanged += (_, _) => UpdatePillVisibility();
+        StateChanged += (_, _) => UpdatePillVisibility();
+        IsVisibleChanged += (_, _) => { if (IsVisible) _hiddenByGameplay = false; };
+        MemoryTrimmer.Start(() => !IsVisible && _trayMenu?.IsVisible != true);
+        IsVisibleChanged += (_, _) => MemoryTrimmer.Request(TimeSpan.FromSeconds(5));
+        _viewModel.Library.PlaytimeChanged += (_, _) => MemoryTrimmer.Request(TimeSpan.FromSeconds(8));
 
         _viewModel.Library.NotificationRequested += (_, e) => ShowTrayNotification(e.Title, e.Message);
         _viewModel.Library.ScreenshotShortcutChanged += (_, _) => RegisterScreenshotHotkey();
@@ -104,37 +113,46 @@ public partial class MainWindow : Window
             CaptionButtons.Resources.MergedDictionaries.Add(DarkColors);
     }
 
-    // ---- Memória na bandeja ----
+    // ---- Esconder a janela durante o jogo ----
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    private static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr minimum, IntPtr maximum);
-
-    private readonly System.Windows.Threading.DispatcherTimer _trimTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private const int HideDelaySeconds = 60;
+    private readonly System.Windows.Threading.DispatcherTimer _hideWhilePlayingTimer = new() { Interval = TimeSpan.FromSeconds(HideDelaySeconds) };
+    private bool _hiddenByGameplay;
 
     /// <summary>
-    /// O app passa a maior parte do tempo escondido na bandeja. 5 s depois de a janela sumir, faz uma coleta de lixo e
-    /// devolve ao Windows as páginas de memória que não está usando (o Gerenciador de Tarefas passa a mostrar bem menos);
-    /// o que for preciso de novo volta sozinho, e a janela, ao reaparecer, recarrega as miniaturas visíveis.
+    /// Com a opção ligada: 1 minuto depois de um jogo começar, se a janela está aberta e o usuário não está nela (ela ficou
+    /// pra trás do jogo), esconde na bandeja -- o app continua contando tempo e tirando prints. Quando o último jogo fecha,
+    /// a janela volta, mas só se foi o app que a escondeu (se o usuário a abriu ou fechou por conta própria, é respeitado).
     /// </summary>
-    private void OnVisibleChangedTrimMemory(object sender, DependencyPropertyChangedEventArgs e)
+    private void OnGameplayChanged(object? sender, bool playing)
     {
-        _trimTimer.Stop();
-        if (IsVisible)
-            return;
+        _hideWhilePlayingTimer.Stop();
+        if (playing)
+        {
+            if (!_viewModel.Library.HideWindowWhilePlaying || !IsVisible)
+                return;
 
-        _trimTimer.Tick -= TrimMemory;
-        _trimTimer.Tick += TrimMemory;
-        _trimTimer.Start();
+            _hideWhilePlayingTimer.Tick -= HideWhilePlaying;
+            _hideWhilePlayingTimer.Tick += HideWhilePlaying;
+            _hideWhilePlayingTimer.Start();
+            return;
+        }
+
+        if (_hiddenByGameplay)
+        {
+            _hiddenByGameplay = false;
+            ShowMainWindow();
+        }
     }
 
-    private void TrimMemory(object? sender, EventArgs e)
+    private void HideWhilePlaying(object? sender, EventArgs e)
     {
-        _trimTimer.Stop();
-        if (IsVisible)
+        _hideWhilePlayingTimer.Stop();
+        if (!IsVisible || IsActive || TutorialLayer.IsActive || _isExiting)
             return;
 
-        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-        SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, new IntPtr(-1), new IntPtr(-1));
+        Hide();
+        _hiddenByGameplay = true;
     }
 
     // ---- Tutorial de primeiro uso ----
@@ -354,36 +372,29 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// O brilho deslizando na barrinha de status só anima enquanto a barra está visível. Antes a animação
-    /// começava no Loaded (que só dispara na primeira vez que a barra aparece) e nunca parava: depois do
-    /// primeiro jogo aberto ela continuava rodando escondida e mantinha o app em ~1% de CPU parado.
+    /// Entrada da pílula: sobe uns pixels e aparece (uma vez, ~0,3 s). FillBehavior.Stop solta os relógios quando termina,
+    /// então depois da entrada não resta nenhuma animação rodando. Não toca com a janela escondida ou minimizada.
     /// </summary>
-    private void OnStatusShineBarVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    private void PlayPillEntry()
     {
-        var visible = e.NewValue is true;
-        AnimateShineStop(ShineStop0, visible, from: -0.3, to: 1.3);
-        AnimateShineStop(ShineStop1, visible, from: -0.15, to: 1.45);
-        AnimateShineStop(ShineStop2, visible, from: 0, to: 1.6);
-    }
-
-    private static void AnimateShineStop(System.Windows.Media.GradientStop stop, bool run, double from, double to)
-    {
-        if (!run)
-        {
-            // Animação nula remove a animação e solta o relógio.
-            stop.BeginAnimation(System.Windows.Media.GradientStop.OffsetProperty, null);
-            stop.Offset = from;
+        if (!IsVisible || WindowState == WindowState.Minimized)
             return;
-        }
 
-        stop.BeginAnimation(System.Windows.Media.GradientStop.OffsetProperty, new System.Windows.Media.Animation.DoubleAnimation
+        var rise = new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(320))
         {
-            From = from,
-            To = to,
-            Duration = TimeSpan.FromSeconds(1.6),
-            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
-        });
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+        };
+        var fade = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260))
+        {
+            FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+        };
+        ((System.Windows.Media.TranslateTransform)StatusPill.RenderTransform).BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, rise);
+        StatusPill.BeginAnimation(OpacityProperty, fade);
     }
+
+    private void UpdatePillVisibility() =>
+        _viewModel.Library.Pill.SetWindowVisible(IsVisible && WindowState != WindowState.Minimized);
 
     // ---- Janela sem moldura nativa: arrastar, maximizar, cantos arredondados ----
 
@@ -484,7 +495,7 @@ public partial class MainWindow : Window
         {
             // Ex.: combinação já usada por outro programa -- não é fatal,
             // só o atalho manual de screenshot fica indisponível.
-            _viewModel.Library.StatusMessage = Loc.Instance.Format("Shortcut_RegisterFailed", _viewModel.Library.ScreenshotShortcutDisplay, ex.Message);
+            _viewModel.Library.SetStatus(Loc.Instance.Format("Shortcut_RegisterFailed", _viewModel.Library.ScreenshotShortcutDisplay, ex.Message), ViewModels.StatusKind.Warning);
         }
     }
 
@@ -514,6 +525,7 @@ public partial class MainWindow : Window
     private void InitializeTrayIcon()
     {
         _trayMenu = new TrayMenuWindow(_viewModel.Library, ShowMainWindow, ExitApplication);
+        _trayMenu.IsVisibleChanged += (_, _) => MemoryTrimmer.Request(TimeSpan.FromSeconds(4));
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {

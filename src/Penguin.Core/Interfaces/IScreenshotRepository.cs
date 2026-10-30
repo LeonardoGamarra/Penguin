@@ -8,6 +8,9 @@ public interface IScreenshotRepository
 
     IReadOnlyList<Screenshot> GetByGame(Guid gameId);
 
+    /// <summary>Quantas screenshots existem no total (o resumo da pílula de status) -- sem carregar as linhas.</summary>
+    int Count();
+
     /// <summary>Todas as screenshots de todos os jogos, mais recente primeiro — usado pela galeria de Memórias.</summary>
     IReadOnlyList<Screenshot> GetAll();
 
