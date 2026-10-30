@@ -435,7 +435,7 @@
                          vira o ScreenshotThumbnailViewModel); é assim que
                          elas alcançam de volta os comandos do visualizador,
                          que pertencem a este GameDetailViewModel. -->
-                    <Grid x:Name="GameDetailRoot" ClipToBounds="True">
+                    <Grid x:Name="GameDetailRoot">
                     <DockPanel>
                         <!-- Topo: Voltar à esquerda; à direita, o botão redondo "⋯" que abre o
                              popup de opções (status, favorito, oculto, desinstalado, screenshots
