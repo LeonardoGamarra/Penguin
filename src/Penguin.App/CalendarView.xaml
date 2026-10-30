@@ -58,7 +58,7 @@
                                 <Setter Property="Opacity" Value="0.45"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsToday}" Value="True">
-                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter Property="BorderBrush" Value="#F5A524"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
@@ -96,8 +96,8 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <!-- Ponto fixo de "hoje" (além do anel azul, que a seleção pode sobrepor). -->
-                    <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Accent}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                    <!-- Ponto fixo de "hoje" (âmbar, além do anel âmbar que a seleção azul pode sobrepor). -->
+                    <Ellipse Width="8" Height="8" Fill="#F5A524" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,2"
                              Visibility="{Binding IsToday, Converter={StaticResource BoolToVisibility}}"/>
 
                     <!-- Marcadores de campanha: 🚩 começo, 🏆 conclusão. -->
@@ -132,7 +132,7 @@
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsCurrentMonth}" Value="True">
-                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter Property="BorderBrush" Value="#F5A524"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>

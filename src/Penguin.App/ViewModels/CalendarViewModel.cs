@@ -590,7 +590,9 @@ public class CalendarViewModel : ObservableObject
 
         if (isShiftHeld && _dateSelectionAnchor is { } anchor)
         {
-            _selectedDates.Clear();
+            // Shift: troca a seleção pelo intervalo; Ctrl+Shift: SOMA o intervalo ao que já estava selecionado.
+            if (!isCtrlHeld)
+                _selectedDates.Clear();
             foreach (var d in DateRange(anchor, date))
                 _selectedDates.Add(d);
         }
@@ -664,7 +666,8 @@ public class CalendarViewModel : ObservableObject
 
         if (isShiftHeld && _monthSelectionAnchor is { } anchor)
         {
-            _selectedMonths.Clear();
+            if (!isCtrlHeld)
+                _selectedMonths.Clear();
             foreach (var m in MonthRange(anchor, monthStart))
                 _selectedMonths.Add(m);
         }
