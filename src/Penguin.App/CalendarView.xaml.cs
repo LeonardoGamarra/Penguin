@@ -146,9 +146,7 @@ public partial class CalendarView : UserControl
         if (DataContext is not CalendarViewModel viewModel)
             return;
 
-        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-            viewModel.SetMemoryCaption(screenshot, dialog.Caption);
+        CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => viewModel.SetMemoryCaption(screenshot, caption));
     }
 
 

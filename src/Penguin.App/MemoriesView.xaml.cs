@@ -52,9 +52,7 @@ public partial class MemoriesView : UserControl
         if (((FrameworkElement)sender).DataContext is not MemoryScreenshotViewModel screenshot)
             return;
 
-        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-            ViewModel.SetCaption(screenshot, dialog.Caption);
+        CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => ViewModel.SetCaption(screenshot, caption));
     }
 
 

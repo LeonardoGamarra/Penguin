@@ -150,7 +150,7 @@ public partial class LibraryView : UserControl
             return;
 
         var owner = Window.GetWindow(this);
-        var dialog = new SelectProcessWindow { Owner = owner };
+        var dialog = new SelectProcessWindow(gameViewModel.Name) { Owner = owner };
 
         if (dialog.ShowDialog() != true)
             return;
@@ -337,9 +337,7 @@ public partial class LibraryView : UserControl
         if (ViewModel.SelectedGameDetail is not { } detail)
             return;
 
-        var dialog = new ScreenshotCaptionWindow(screenshot.Caption) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-            detail.SetScreenshotCaption(screenshot, dialog.Caption);
+        CaptionPanel.ShowFor(CaptionPanel.MenuTarget(sender) ?? this, screenshot.Caption, caption => detail.SetScreenshotCaption(screenshot, caption));
     }
 
     /// <summary>Monta o submenu de tags a cada abertura (as tags e os checks mudam) -- ver TagMenuBuilder; o alvo é a selecionada(s) se a clicada faz parte da seleção.</summary>

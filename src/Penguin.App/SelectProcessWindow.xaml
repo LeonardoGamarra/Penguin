@@ -2,107 +2,187 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:Penguin.App.Localization"
-        Title="{Binding Path=[SelectProcess_Title], Source={x:Static loc:Loc.Instance}}" Width="580" Height="520"
+        Title="{Binding Path=[SelectProcess_Title], Source={x:Static loc:Loc.Instance}}" Width="580" Height="600"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="CanResizeWithGrip"
-        Background="#1E1E1E">
+        WindowStyle="None" AllowsTransparency="True" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="Transparent">
     <Window.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="6,0,0,0"/>
-        </Style>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#DDDDDD"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
         </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Padding" Value="6"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#444"/>
+
+        <!-- Campo em pílula (busca e PID). -->
+        <Style x:Key="PillTextBox" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource Brush.Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Root" Height="38" CornerRadius="19" Background="{StaticResource Brush.Bg}"
+                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="16,0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Lista de processos: cada linha é um "cartão" (iniciais, nome, caminho, PID);
+             o selecionado ganha anel azul. Sem ScrollViewer no template padrão da
+             linha pra o texto não ficar preto no hover (SystemColors). -->
+        <Style x:Key="ProcessListBox" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+                        <Setter Property="Margin" Value="0,0,0,2"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Bd" CornerRadius="14" BorderThickness="1" BorderBrush="Transparent" Padding="10,8" Background="Transparent">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#303036"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
-    <Grid Margin="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <!-- Cartão arredondado (a janela em si é transparente, sem moldura do Windows);
+         a margem dá espaço pra sombra. Arrastável pelo cabeçalho. -->
+    <Border Margin="14" CornerRadius="20" Background="{StaticResource Brush.Surface2}"
+            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="22,18">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.6"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="{Binding Path=[SelectProcess_Explanation], Source={x:Static loc:Loc.Instance}}"
-                   TextWrapping="Wrap" Opacity="0.75" FontSize="12" Margin="0,0,0,12"/>
+            <!-- Cabeçalho: título + Lista / Por PID -->
+            <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnHeaderMouseDown" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Path=[SelectProcess_Title], Source={x:Static loc:Loc.Instance}}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                <ListBox Grid.Column="1" x:Name="TabsListBox" Style="{StaticResource SegmentedListBox}" Width="190"
+                         SelectionChanged="OnTabChanged">
+                    <ListBoxItem x:Name="ListTab" Content="{Binding Path=[SelectProcess_TabList], Source={x:Static loc:Loc.Instance}}" IsSelected="True"/>
+                    <ListBoxItem x:Name="PidTab" Content="{Binding Path=[SelectProcess_TabPid], Source={x:Static loc:Loc.Instance}}"/>
+                </ListBox>
+            </Grid>
 
-        <TextBox Grid.Row="1" x:Name="SearchTextBox" TextChanged="OnSearchTextChanged" Margin="0,0,0,8"/>
-
-        <TextBlock Grid.Row="2" x:Name="EmptyListTextBlock"
-                   Text="{Binding Path=[SelectProcess_NoneFound], Source={x:Static loc:Loc.Instance}}"
-                   Opacity="0.6" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed"/>
-
-        <!-- Scroll horizontal desligado e itens esticados na largura: sem
-             isso o item mede só o tamanho do conteúdo, o corte com
-             reticências do caminho nunca dispara e aparece uma barra
-             horizontal. -->
-        <ListBox Grid.Row="3" x:Name="ProcessListBox" Background="#2D2D30" BorderThickness="1" BorderBrush="#444"
-                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  MouseDoubleClick="OnListBoxDoubleClick">
-            <!-- Sem isso, o estilo padrão do ListBoxItem pinta o texto de
-                 preto ao passar o mouse/selecionar (SystemColors.*), o que
-                 sobrepõe o Foreground dos TextBlocks do DataTemplate abaixo
-                 e some com o texto no fundo escuro da janela. -->
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Foreground" Value="#DDDDDD"/>
-                    <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                    <Style.Triggers>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Background" Value="#3D3D40"/>
-                            <Setter Property="Foreground" Value="White"/>
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Background" Value="#353538"/>
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <StackPanel Margin="4">
-                        <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"/>
-                        <TextBlock Text="{Binding DisplayPath}" Opacity="0.6" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"/>
-                    </StackPanel>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-
-        <!-- Fallback por PID: cobre o caso do processo ainda não ter janela
-             (ou nunca ter), então não aparece na lista acima mesmo sendo o
-             processo certo. Ver RunningProcessLister.TryGetByPid. -->
-        <Grid Grid.Row="4" Margin="0,16,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Path=[SelectProcess_PidLabel], Source={x:Static loc:Loc.Instance}}" VerticalAlignment="Center"/>
-                <TextBox x:Name="PidTextBox" Width="80" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
-                <Button Content="{Binding Path=[SelectProcess_UsePid], Source={x:Static loc:Loc.Instance}}" Click="OnUsePidClick"/>
+            <!-- Aba Lista -->
+            <StackPanel Grid.Row="1" x:Name="ListHeader">
+                <TextBlock Text="{Binding Path=[SelectProcess_Hint], Source={x:Static loc:Loc.Instance}}"
+                           Foreground="{StaticResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="SearchTextBox" Style="{StaticResource PillTextBox}" TextChanged="OnSearchTextChanged"/>
+                    <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="38" Height="38" Margin="8,0,0,0" Click="OnRefreshClick"
+                            ToolTip="{Binding Path=[SelectProcess_Refresh], Source={x:Static loc:Loc.Instance}}">
+                        <Image Source="{StaticResource Icon.Refresh}" Width="17" Height="17"/>
+                    </Button>
+                </Grid>
+                <TextBlock x:Name="EmptyListTextBlock"
+                           Text="{Binding Path=[SelectProcess_NoneFound], Source={x:Static loc:Loc.Instance}}"
+                           Foreground="{StaticResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="{Binding Path=[SelectProcess_Refresh], Source={x:Static loc:Loc.Instance}}" Click="OnRefreshClick"/>
-                <Button Content="{Binding Path=[SelectProcess_Cancel], Source={x:Static loc:Loc.Instance}}" Click="OnCancelClick"/>
-                <Button Content="{Binding Path=[SelectProcess_Select], Source={x:Static loc:Loc.Instance}}" Click="OnSelectClick"/>
+            <ListBox Grid.Row="2" x:Name="ProcessListBox" Style="{StaticResource ProcessListBox}"
+                     MouseDoubleClick="OnListBoxDoubleClick">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource Brush.Surface3}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding ProcessName}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <Border Background="#2646D38B" CornerRadius="9" Padding="8,1,8,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                            Visibility="{Binding LikelyVisibility}">
+                                        <TextBlock Text="{Binding Path=[SelectProcess_Likely], Source={x:Static loc:Loc.Instance}}" FontSize="10" FontWeight="Bold" Foreground="#7EE2A8"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding DisplayPath}" FontSize="11" Foreground="{StaticResource Brush.Muted}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding DisplayPath}"/>
+                                <TextBlock Text="{Binding Process.WindowTitle}" FontSize="11" Foreground="{StaticResource Brush.Muted}" Opacity="0.7" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding WindowTitleVisibility}"/>
+                            </StackPanel>
+                            <Border Grid.Column="2" Background="{StaticResource Brush.Surface3}" CornerRadius="10" Padding="9,2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PidText}" FontSize="11" Foreground="{StaticResource Brush.Muted}"/>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Aba Por PID: fallback pra quando o processo ainda não tem janela (ou nunca
+                 tem), então não aparece na lista mesmo sendo o certo. Ver RunningProcessLister.TryGetByPid. -->
+            <StackPanel Grid.Row="1" Grid.RowSpan="2" x:Name="PidPanel" Visibility="Collapsed">
+                <TextBlock Text="{Binding Path=[SelectProcess_PidHint], Source={x:Static loc:Loc.Instance}}"
+                           Foreground="{StaticResource Brush.Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="PidTextBox" Style="{StaticResource PillTextBox}" KeyDown="OnPidKeyDown"/>
+                    <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="10,0,0,0" Height="38" Click="OnUsePidClick"
+                            Content="{Binding Path=[SelectProcess_UsePid], Source={x:Static loc:Loc.Instance}}"/>
+                </Grid>
             </StackPanel>
+
+            <!-- Rodapé -->
+            <Grid Grid.Row="3" Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CountTextBlock" FontSize="11" Foreground="{StaticResource Brush.Muted}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Style="{StaticResource PillButton}" Margin="0,0,8,0" Click="OnCancelClick"
+                            Content="{Binding Path=[SelectProcess_Cancel], Source={x:Static loc:Loc.Instance}}"/>
+                    <Button x:Name="SelectButton" Style="{StaticResource PillButton}" Click="OnSelectClick"
+                            Content="{Binding Path=[SelectProcess_Select], Source={x:Static loc:Loc.Instance}}"/>
+                </StackPanel>
+            </Grid>
         </Grid>
-    </Grid>
+    </Border>
 </Window>

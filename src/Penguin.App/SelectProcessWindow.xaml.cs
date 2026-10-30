@@ -1,30 +1,38 @@
 using System.Windows;
+using System.Windows.Input;
 using Penguin.App.Localization;
 using Penguin.Infrastructure.ProcessTracking;
 
 namespace Penguin.App;
 
-/// <summary>Item exibido na lista -- só formata RunningProcessInfo pro DataTemplate, sem lógica.</summary>
+/// <summary>Item exibido na lista -- só formata RunningProcessInfo pro DataTemplate, sem lógica de negócio.</summary>
 public class ProcessListItem
 {
     public required RunningProcessInfo Process { get; init; }
 
-    public string DisplayName => $"{Process.ProcessName} (PID {Process.Pid})" +
-        (string.IsNullOrWhiteSpace(Process.WindowTitle) ? "" : $" — {Process.WindowTitle}");
+    /// <summary>True quando o nome do processo parece com o nome do jogo (palpite; ver SelectProcessWindow.LooksLikeGame).</summary>
+    public bool IsLikely { get; init; }
 
+    public string ProcessName => Process.ProcessName;
+    public string Initials => Process.ProcessName.Length >= 2 ? Process.ProcessName[..2].ToUpperInvariant() : Process.ProcessName.ToUpperInvariant();
+    public string PidText => $"PID {Process.Pid}";
     public string DisplayPath => Process.ExecutablePath ?? "";
+    public Visibility LikelyVisibility => IsLikely ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WindowTitleVisibility => string.IsNullOrWhiteSpace(Process.WindowTitle) ? Visibility.Collapsed : Visibility.Visible;
 }
 
 /// <summary>
 /// Deixa o usuário escolher manualmente qual processo em execução
 /// corresponde a um jogo -- pro caso do detector automático não achar (ou
 /// achar errado) o executável dentro da pasta do jogo (ver
-/// MainViewModel.SetProcessFromRunningInstance). Duas formas de escolher:
-/// lista dos processos com janela aberta no momento, ou informar o PID
-/// direto (fallback pra quando o processo não tem janela ainda).
+/// MainViewModel.SetProcessFromRunningInstance). Duas abas: a lista dos
+/// processos com janela aberta no momento (com um selo "provável" no que
+/// parece o do jogo, já selecionado) ou informar o PID direto (fallback pra
+/// quando o processo não tem janela ainda).
 /// </summary>
 public partial class SelectProcessWindow : Window
 {
+    private readonly string? _gameName;
     private IReadOnlyList<RunningProcessInfo> _allProcesses = Array.Empty<RunningProcessInfo>();
 
     public string? SelectedExecutablePath { get; private set; }
@@ -37,8 +45,9 @@ public partial class SelectProcessWindow : Window
     /// </summary>
     public string? SelectedProcessNameOnly { get; private set; }
 
-    public SelectProcessWindow()
+    public SelectProcessWindow(string? gameName = null)
     {
+        _gameName = gameName;
         InitializeComponent();
         RefreshList();
         SearchTextBox.Focus();
@@ -54,24 +63,102 @@ public partial class SelectProcessWindow : Window
     {
         var filter = SearchTextBox.Text?.Trim() ?? "";
 
-        var filtered = _allProcesses.Where(p =>
-            filter.Length == 0 ||
-            p.ProcessName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-            (p.WindowTitle?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false));
+        var items = _allProcesses
+            .Where(p => filter.Length == 0 ||
+                        p.ProcessName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                        (p.WindowTitle?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false))
+            .Select(p => new ProcessListItem { Process = p, IsLikely = LooksLikeGame(p) })
+            .OrderByDescending(i => i.IsLikely)
+            .ThenBy(i => i.ProcessName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        var items = filtered.Select(p => new ProcessListItem { Process = p }).ToList();
         ProcessListBox.ItemsSource = items;
+        if (items.Count > 0 && items[0].IsLikely)
+            ProcessListBox.SelectedIndex = 0;
 
         EmptyListTextBlock.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CountTextBlock.Text = Loc.Instance.Format("SelectProcess_CountFormat", items.Count, _allProcesses.Count);
+    }
+
+    /// <summary>
+    /// Palpite pro selo "provável": compara o nome do processo com o nome do jogo ignorando
+    /// maiúsculas, espaços e símbolos -- vale se um contém o outro, ou se compartilham uma
+    /// palavra com 4+ letras. Pode errar (nem todo jogo tem executável com nome parecido).
+    /// </summary>
+    private bool LooksLikeGame(RunningProcessInfo process)
+    {
+        if (string.IsNullOrWhiteSpace(_gameName))
+            return false;
+
+        var game = Normalize(_gameName);
+        var proc = Normalize(process.ProcessName);
+        if (game.Length < 3 || proc.Length < 3)
+            return false;
+
+        if (proc.Contains(game) || game.Contains(proc))
+            return true;
+
+        var gameWords = _gameName.Split(new[] { ' ', '-', ':', '_', '.', '™', '®' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(Normalize).Where(w => w.Length >= 4);
+        return gameWords.Any(w => proc.Contains(w));
+    }
+
+    private static string Normalize(string text) =>
+        new(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed)
+            DragMove();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            DialogResult = false;
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    private void OnTabChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        // Dispara já durante o InitializeComponent, antes dos outros elementos existirem.
+        if (PidPanel is null || ListHeader is null)
+            return;
+
+        var pidTab = PidTab.IsSelected;
+        PidPanel.Visibility = pidTab ? Visibility.Visible : Visibility.Collapsed;
+        ListHeader.Visibility = pidTab ? Visibility.Collapsed : Visibility.Visible;
+        ProcessListBox.Visibility = pidTab ? Visibility.Collapsed : Visibility.Visible;
+        SelectButton.Visibility = pidTab ? Visibility.Collapsed : Visibility.Visible;
+        CountTextBlock.Visibility = pidTab ? Visibility.Collapsed : Visibility.Visible;
+
+        if (pidTab)
+            PidTextBox.Focus();
+        else
+            SearchTextBox.Focus();
     }
 
     private void OnSearchTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => ApplyFilter();
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshList();
 
-    private void OnListBoxDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => TryConfirmSelection();
+    private void OnListBoxDoubleClick(object sender, MouseButtonEventArgs e) => TryConfirmSelection();
 
     private void OnSelectClick(object sender, RoutedEventArgs e) => TryConfirmSelection();
+
+    private void OnPidKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            OnUsePidClick(sender, e);
+            e.Handled = true;
+        }
+    }
 
     private void TryConfirmSelection()
     {
