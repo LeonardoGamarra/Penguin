@@ -54,6 +54,7 @@ public class GameDetailViewModel : ObservableObject, IDisposable
     private readonly System.ComponentModel.PropertyChangedEventHandler _gamePropertyChangedHandler;
 
     private readonly TagCatalog _tagCatalog;
+    public TagCatalog TagCatalog => _tagCatalog;
 
     /// <summary>Guardado pra cancelar a inscrição em Dispose() -- o TagCatalog vive o app inteiro, esta página não.</summary>
     private readonly EventHandler _tagsChangedHandler;

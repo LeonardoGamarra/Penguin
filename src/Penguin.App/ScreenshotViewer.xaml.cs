@@ -140,6 +140,54 @@ public partial class ScreenshotViewer : UserControl
             CaptionCommitted?.Invoke(this, string.IsNullOrWhiteSpace(text) ? null : text.Trim());
     }
 
+    // ---- Tags da foto aberta ----
+
+    private Penguin.App.ViewModels.TagCatalog? _catalog;
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e) => Rewire();
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_catalog is not null)
+            _catalog.Changed -= OnCatalogChanged;
+        _catalog = null;
+    }
+
+    /// <summary>Acha o TagCatalog do ViewModel da tela (propriedade TagCatalog) e acompanha as mudanças dele.</summary>
+    private void Rewire()
+    {
+        if (_catalog is not null)
+            _catalog.Changed -= OnCatalogChanged;
+
+        _catalog = DataContext?.GetType().GetProperty("TagCatalog")?.GetValue(DataContext) as Penguin.App.ViewModels.TagCatalog;
+        if (_catalog is not null)
+            _catalog.Changed += OnCatalogChanged;
+
+        UpdateAddTagVisibility();
+    }
+
+    private void OnCatalogChanged(object? sender, EventArgs e) => UpdateAddTagVisibility();
+
+    private void UpdateAddTagVisibility() =>
+        AddTagButton.Visibility = _catalog is { Tags.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Menu com as tags existentes (check nas que a foto já tem); clicar liga/desliga na hora (ver TagMenuBuilder).</summary>
+    private void OnAddTagClick(object sender, MouseButtonEventArgs e)
+    {
+        var current = DataContext?.GetType().GetProperty("ViewerCurrent")?.GetValue(DataContext);
+        if (_catalog is null || current?.GetType().GetProperty("ScreenshotId")?.GetValue(current) is not Guid id)
+            return;
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = (FrameworkElement)sender,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
+        };
+        Infrastructure.TagMenuBuilder.Populate(menu.Items, _catalog, new[] { id }, Window.GetWindow(this));
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
     // ---- Faixa de miniaturas ----
 
     /// <summary>Roda do mouse na faixa rola pros lados (ela é horizontal).</summary>

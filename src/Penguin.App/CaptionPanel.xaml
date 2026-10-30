@@ -35,9 +35,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Path=[ScreenshotCaption_Hint], Source={x:Static loc:Loc.Instance}}"
-                           Foreground="{StaticResource Brush.Muted}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0">
                     <Button Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnCancelClick"
                             Content="{Binding Path=[ScreenshotCaption_Cancel], Source={x:Static loc:Loc.Instance}}"/>
                     <Button Style="{StaticResource PillButton}" Click="OnSaveClick"

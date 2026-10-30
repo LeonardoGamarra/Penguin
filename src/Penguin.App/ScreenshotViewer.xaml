@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Penguin.App.Localization"
              xmlns:app="clr-namespace:Penguin.App.Infrastructure"
-             Focusable="True" KeyDown="OnKeyDown" IsVisibleChanged="OnIsVisibleChanged">
+             Focusable="True" KeyDown="OnKeyDown" IsVisibleChanged="OnIsVisibleChanged" DataContextChanged="OnDataContextChanged" Unloaded="OnUnloaded">
     <!-- Visualizador de screenshots em tela cheia, compartilhado por Memórias, Calendário e a
          página do jogo. O DataContext é o ViewModel da tela (contrato "Viewer*": ViewerCurrent,
          ViewerItems, ViewerCounterText, ViewerGameName, comandos e CanViewerGo*). Visual: fundo é a
@@ -70,7 +70,7 @@
 
         <!-- Topo: contador à esquerda; abrir por fora, apagar e fechar à direita. -->
         <Grid VerticalAlignment="Top" Margin="18,16,18,0">
-            <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Left" Padding="14,6" Margin="0">
+            <Border Style="{StaticResource InfoPill}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,2" Margin="0" CornerRadius="12">
                 <TextBlock Text="{Binding ViewerCounterText}" FontSize="12" FontWeight="SemiBold"/>
             </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -145,6 +145,11 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
+                <!-- "+ Tag": só existe se o usuário já criou alguma tag; abre a lista pra ligar/desligar na foto aberta. -->
+                <Border x:Name="AddTagButton" Style="{StaticResource InfoPill}" Cursor="Hand" Visibility="Collapsed"
+                        MouseLeftButtonUp="OnAddTagClick" ToolTip="{Binding Path=[Screenshot_Tags], Source={x:Static loc:Loc.Instance}}">
+                    <TextBlock Text="+ Tag" FontSize="12" FontWeight="SemiBold" Foreground="#9CC2FF"/>
+                </Border>
                 <Border Style="{StaticResource InfoPill}">
                     <TextBlock Text="{Binding ViewerGameName}" FontSize="12" FontWeight="SemiBold"/>
                 </Border>
